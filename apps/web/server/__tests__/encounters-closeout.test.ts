@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 
 const mocks = vi.hoisted(() => ({
   recordAuditLog: vi.fn(async () => undefined),
@@ -175,7 +175,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe("encounter closeout database locking", () => {
   it("locks only the appointment row when its optional type is left joined", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       new URL("../routers/encounters.ts", import.meta.url),
       "utf8"
     );
@@ -184,7 +184,7 @@ describe("encounter closeout database locking", () => {
   });
 
   it("offers an audited no-charge outcome for saved zero-dollar invoices", () => {
-    const pageSource = readFileSync(
+    const pageSource = readEnglishSource(
       new URL(
         "../../app/(dashboard)/encounters/[appointmentId]/page.tsx",
         import.meta.url,
@@ -202,7 +202,7 @@ describe("encounter closeout database locking", () => {
   });
 
   it("preserves visit-work resolver attribution after staff deactivation", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       new URL("../routers/encounters.ts", import.meta.url),
       "utf8"
     );
@@ -218,7 +218,7 @@ describe("encounter closeout database locking", () => {
 
 describe("encounter prescription lifecycle semantics", () => {
   it("retains all visit prescriptions for history but snapshots only effective-active take-home medication", () => {
-    const routerSource = readFileSync(
+    const routerSource = readEnglishSource(
       new URL("../routers/encounters.ts", import.meta.url),
       "utf8",
     );
@@ -241,7 +241,7 @@ describe("encounter prescription lifecycle semantics", () => {
     expect(routerSource).toContain("visitDispenseIdsAlreadyIncluded");
     expect(routerSource).toContain("new Map<string");
 
-    const pageSource = readFileSync(
+    const pageSource = readEnglishSource(
       new URL(
         "../../app/(dashboard)/encounters/[appointmentId]/page.tsx",
         import.meta.url,

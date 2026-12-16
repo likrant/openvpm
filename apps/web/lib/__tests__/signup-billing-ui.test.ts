@@ -1,26 +1,26 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("signup billing copy", () => {
-  const registerSource = readFileSync("app/(auth)/register/register-form.tsx", "utf8");
+  const registerSource = readEnglishSource("app/(auth)/register/register-form.tsx", "utf8");
   // The dormant WelcomePanel was replaced by the welcome surface; its copy
   // deck is now the customer-facing first-run voice to hold to account.
-  const welcomeCopySource = readFileSync(
+  const welcomeCopySource = readEnglishSource(
     "components/welcome/welcome-copy.ts",
     "utf8"
   );
-  const activationChecklistSource = readFileSync(
+  const activationChecklistSource = readEnglishSource(
     "components/dashboard/activation-checklist.tsx",
     "utf8"
   );
-  const welcomeEmailSource = readFileSync(
+  const welcomeEmailSource = readEnglishSource(
     "../../packages/email/src/templates/WelcomeEmail.tsx",
     "utf8"
   );
-  const readmeSource = readFileSync("../../README.md", "utf8");
+  const readmeSource = readEnglishSource("../../README.md", "utf8");
 
   it("discloses card-required trial terms and distinguishes pending billing in email", () => {
-    const pageSource = readFileSync("app/(auth)/register/page.tsx", "utf8");
+    const pageSource = readEnglishSource("app/(auth)/register/page.tsx", "utf8");
     expect(pageSource).toContain("hostedBilling && !noCardTrialEnabled()");
     expect(registerSource).toContain("Continue to secure checkout");
     expect(registerSource).toContain("Card required. No charge today.");

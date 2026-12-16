@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { Clock3, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -57,6 +58,7 @@ function oneHourAfter(time: string) {
 }
 
 export function ProviderHours() {
+  const tr = useTranslations("settingsProviderHours");
   const utils = trpc.useUtils();
   const setup = trpc.settings.providerScheduleSetup.useQuery();
   const [editingProviderId, setEditingProviderId] = useState<string | null>(
@@ -74,7 +76,7 @@ export function ProviderHours() {
       ]);
       setEditingProviderId(null);
       setEditingRevision(null);
-      toast.success("Provider hours saved");
+      toast.success(tr("providerHoursSaved"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -89,9 +91,9 @@ export function ProviderHours() {
   if (setup.error || !setup.data) {
     return (
       <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
-        <p className="font-medium">Provider hours could not be loaded.</p>
+        <p className="font-medium">{tr("providerHoursCouldNotBeLoaded")}</p>
         <p className="mt-1 text-muted-foreground">
-          {setup.error?.message ?? "Refresh and try again."}
+          {setup.error?.message ?? tr("refreshAndTryAgain")}
         </p>
         <Button
           className="mt-3"
@@ -99,7 +101,7 @@ export function ProviderHours() {
           variant="outline"
           onClick={() => void setup.refetch()}
         >
-          Try again
+          {tr("tryAgain")}
         </Button>
       </div>
     );
@@ -117,19 +119,17 @@ export function ProviderHours() {
         <div>
           <div className="flex items-center gap-2">
             <Clock3 className="h-4 w-4 text-primary" />
-            <h3 className="text-sm font-semibold">Provider working hours</h3>
+            <h3 className="text-sm font-semibold">{tr("providerWorkingHours")}</h3>
           </div>
           <p className="mt-1 max-w-2xl text-xs text-muted-foreground">
-            Set each veterinarian&apos;s weekly coverage at every clinic. Times
-            use {timezone}. Doctor-required client requests only show configured
-            provider coverage once your clinic saves its first hours.
+            {tr("setEachVeterinariansWeeklyCoverageAtEvery")} {timezone}{tr("doctorRequiredClientRequestsOnlyShowConfigured")}
           </p>
         </div>
         {locations.length > 0 ? (
           <label className="text-xs font-medium text-muted-foreground">
-            Clinic location
+            {tr("clinicLocation")}
             <select
-              aria-label="Provider hours clinic location"
+              aria-label={tr("providerHoursClinicLocation")}
               className="mt-1 block h-9 min-w-48 rounded-md border border-input bg-background px-3 text-sm text-foreground"
               value={selectedLocation?.id ?? ""}
               onChange={(event) => {
@@ -142,7 +142,7 @@ export function ProviderHours() {
               {locations.map((location) => (
                 <option key={location.id} value={location.id}>
                   {location.name}
-                  {location.isPrimary ? " (primary)" : ""}
+                  {location.isPrimary ? tr("primary") : ""}
                 </option>
               ))}
             </select>
@@ -152,12 +152,11 @@ export function ProviderHours() {
 
       {!selectedLocation ? (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          Add an active clinic location before setting provider hours.
+          {tr("addAnActiveClinicLocationBeforeSetting")}
         </div>
       ) : providers.length === 0 ? (
         <div className="rounded-md bg-muted/50 p-4 text-sm text-muted-foreground">
-          Mark at least one active staff member as a veterinarian provider to
-          configure appointment coverage.
+          {tr("markAtLeastOneActiveStaffMember")}
         </div>
       ) : (
         <div className="space-y-3">
@@ -182,21 +181,20 @@ export function ProviderHours() {
                     <p className="text-sm font-medium">{provider.name}</p>
                     <p className="text-xs text-muted-foreground">
                       {windows.length === 0
-                        ? `No hours set at ${selectedLocation.name}`
-                        : `${dayCount} day${dayCount === 1 ? "" : "s"} · ${windows.length} working window${windows.length === 1 ? "" : "s"}`}
+                        ? tr("noHoursSetAt", { name: String(selectedLocation.name) })
+                        : tr("dayWorkingWindow", { dayCount: String(dayCount), value: String(dayCount === 1 ? "" : "s"), length: String(windows.length), value4: String(windows.length === 1 ? "" : "s") })}
                     </p>
                     {homeLocation ? (
                       <p className="text-xs text-muted-foreground">
-                        Home base: {homeLocation.name}
+                        {tr("homeBase")} {homeLocation.name}
                       </p>
                     ) : null}
                     {provider.unspecifiedWindowCount > 0 ? (
                       <p className="text-xs text-amber-700">
-                        {provider.unspecifiedWindowCount} legacy practice-wide
-                        working{" "}
+                        {provider.unspecifiedWindowCount} {tr("legacyPracticeWideWorking")}{" "}
                         {provider.unspecifiedWindowCount === 1
-                          ? "window"
-                          : "windows"}
+                          ? tr("window")
+                          : tr("windows")}
                       </p>
                     ) : null}
                   </div>
@@ -215,7 +213,7 @@ export function ProviderHours() {
                       setDraft(windows.map((window) => ({ ...window })));
                     }}
                   >
-                    {editing ? "Close editor" : "Set hours"}
+                    {editing ? tr("closeEditor") : tr("setHours")}
                   </Button>
                 </div>
 
@@ -227,14 +225,14 @@ export function ProviderHours() {
                         variant="outline"
                         onClick={() => setDraft(weekdayPreset())}
                       >
-                        Use Mon–Fri, 8–6
+                        {tr("useMonFri86")}
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => setDraft([])}
                       >
-                        Mark all closed
+                        {tr("markAllClosed")}
                       </Button>
                     </div>
 
@@ -259,7 +257,7 @@ export function ProviderHours() {
                               </span>
                               {windows.length === 0 ? (
                                 <span className="text-xs text-muted-foreground">
-                                  Closed
+                                  {tr("closed")}
                                 </span>
                               ) : null}
                             </div>
@@ -270,7 +268,7 @@ export function ProviderHours() {
                                   className="flex items-center gap-2"
                                 >
                                   <Input
-                                    aria-label={`${dayName} start time`}
+                                    aria-label={tr("startTime", { dayName: String(dayName) })}
                                     className="h-8 w-32"
                                     type="time"
                                     value={window.startTime}
@@ -289,10 +287,10 @@ export function ProviderHours() {
                                     }
                                   />
                                   <span className="text-xs text-muted-foreground">
-                                    to
+                                    {tr("to")}
                                   </span>
                                   <Input
-                                    aria-label={`${dayName} end time`}
+                                    aria-label={tr("endTime", { dayName: String(dayName) })}
                                     className="h-8 w-32"
                                     type="time"
                                     value={window.endTime}
@@ -311,7 +309,7 @@ export function ProviderHours() {
                                     }
                                   />
                                   <Button
-                                    aria-label={`Remove ${dayName} working window`}
+                                    aria-label={tr("removeWorkingWindow", { dayName: String(dayName) })}
                                     size="sm"
                                     variant="ghost"
                                     onClick={() =>
@@ -349,7 +347,7 @@ export function ProviderHours() {
                                   }
                                 >
                                   <Plus className="mr-1 h-3.5 w-3.5" />
-                                  Add window
+                                  {tr("addWindow")}
                                 </Button>
                               ) : null}
                             </div>
@@ -383,7 +381,7 @@ export function ProviderHours() {
                         {save.isPending ? (
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         ) : null}
-                        Save provider hours
+                        {tr("saveProviderHours")}
                       </Button>
                       <Button
                         size="sm"
@@ -394,7 +392,7 @@ export function ProviderHours() {
                           setEditingRevision(null);
                         }}
                       >
-                        Cancel
+                        {tr("cancel")}
                       </Button>
                     </div>
                   </div>

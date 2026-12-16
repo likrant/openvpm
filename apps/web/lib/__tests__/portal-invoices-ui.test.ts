@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("portal invoices UI", () => {
-  const source = readFileSync("app/portal/[token]/invoices/page.tsx", "utf8");
-  const route = readFileSync("app/portal/invoices/page.tsx", "utf8");
+  const source = readEnglishSource("app/portal/[token]/invoices/page.tsx", "utf8");
+  const route = readEnglishSource("app/portal/invoices/page.tsx", "utf8");
 
   it("wraps query-string state in the Next.js suspense boundary", () => {
     expect(source).toContain("useSearchParams()");

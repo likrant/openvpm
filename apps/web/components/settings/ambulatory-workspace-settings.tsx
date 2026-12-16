@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Loader2, Save, Stethoscope } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ export function AmbulatoryWorkspaceSettingsCard({
   settings: unknown;
   rolloutEnabled: boolean;
 }) {
+  const tr = useTranslations("settingsAmbulatoryWorkspaceSettings");
   const utils = trpc.useUtils();
   const [draft, setDraft] = useState<AmbulatoryWorkspaceSettings | null>(null);
   const persisted = ambulatoryWorkspaceSettings(settings);
@@ -26,7 +28,7 @@ export function AmbulatoryWorkspaceSettingsCard({
     onSuccess: async (saved) => {
       setDraft(saved);
       await utils.settings.getPractice.invalidate();
-      toast.success("Ambulatory workspace settings saved");
+      toast.success(tr("ambulatoryWorkspaceSettingsSaved"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -40,11 +42,9 @@ export function AmbulatoryWorkspaceSettingsCard({
           <Stethoscope className="h-5 w-5" />
         </div>
         <div>
-          <h3 className="text-sm font-semibold">Ambulatory workspace</h3>
+          <h3 className="text-sm font-semibold">{tr("ambulatoryWorkspace")}</h3>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            A field-first patient workflow with direct visit start, one-page
-            clinical entry, large-animal measurements, and compact closeout.
-            Existing clinic workflows stay unchanged until this is enabled.
+            {tr("aFieldFirstPatientWorkflowWithDirect")}
           </p>
         </div>
       </div>
@@ -59,18 +59,17 @@ export function AmbulatoryWorkspaceSettingsCard({
         />
         <span>
           <span className="block text-sm font-medium">
-            Enable ambulatory workspace
+            {tr("enableAmbulatoryWorkspace")}
           </span>
           <span className="mt-1 block text-xs text-muted-foreground">
-            Adds “Start field visit” to active patient charts. Scheduled clinic
-            workflows remain unchanged.
+            {tr("addsStartFieldVisitToActivePatient")}
           </span>
         </span>
       </label>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="space-y-1.5">
-          <span className="text-sm font-medium">Measurements</span>
+          <span className="text-sm font-medium">{tr("measurements")}</span>
           <select
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
             value={current.measurementSystem}
@@ -84,13 +83,13 @@ export function AmbulatoryWorkspaceSettingsCard({
               })
             }
           >
-            <option value="metric">Kilograms / Celsius</option>
-            <option value="us_customary">Pounds / Fahrenheit</option>
+            <option value="metric">{tr("kilogramsCelsius")}</option>
+            <option value="us_customary">{tr("poundsFahrenheit")}</option>
           </select>
         </label>
 
         <label className="space-y-1.5">
-          <span className="text-sm font-medium">Body condition scale</span>
+          <span className="text-sm font-medium">{tr("bodyConditionScale")}</span>
           <select
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
             value={current.bodyConditionScale}
@@ -118,7 +117,7 @@ export function AmbulatoryWorkspaceSettingsCard({
               })
             }
           />
-          <span className="text-sm font-medium">Compact closeout</span>
+          <span className="text-sm font-medium">{tr("compactCloseout")}</span>
         </label>
       </div>
 
@@ -133,7 +132,7 @@ export function AmbulatoryWorkspaceSettingsCard({
           ) : (
             <Save className="mr-2 h-4 w-4" />
           )}
-          Save ambulatory settings
+          {tr("saveAmbulatorySettings")}
         </Button>
       </div>
     </section>

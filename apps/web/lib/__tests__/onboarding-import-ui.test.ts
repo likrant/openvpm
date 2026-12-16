@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   IMPORT_CSV_MAX_BYTES,
@@ -8,19 +8,19 @@ import {
 import { MIGRATION_STEPS } from "../import/sources";
 
 describe("onboarding import UI", () => {
-  const source = readFileSync(
+  const source = readEnglishSource(
     "components/onboarding/steps/bring-data.tsx",
     "utf8",
   );
-  const journeySource = readFileSync(
+  const journeySource = readEnglishSource(
     "components/onboarding/journey-overlay.tsx",
     "utf8",
   );
-  const journeyPlanSource = readFileSync(
+  const journeyPlanSource = readEnglishSource(
     "lib/onboarding/journey-plan.ts",
     "utf8",
   );
-  const migrationHelpSource = readFileSync(
+  const migrationHelpSource = readEnglishSource(
     "components/onboarding/migration-help-request.tsx",
     "utf8",
   );

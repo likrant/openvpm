@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { MouseEvent, ReactNode } from "react";
 import {
   Calendar,
@@ -28,6 +29,7 @@ export function FieldShell({
   checkConnection: () => void;
   busy: boolean;
 }) {
+  const tr = useTranslations("offlineFieldShell");
   const connected = online && connection === "connected";
   const focusWorkspace = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -51,11 +53,11 @@ export function FieldShell({
         onClick={focusWorkspace}
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-background focus:p-3"
       >
-        Skip to field workspace
+        {tr("skipToFieldWorkspace")}
       </a>
       <aside
         className="border-r bg-background md:fixed md:inset-y-0 md:left-0 md:flex md:w-60 md:flex-col"
-        aria-label="OpenVPM navigation"
+        aria-label={tr("openVPMNavigation")}
       >
         <div className="flex h-14 items-center gap-2 border-b px-4">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -65,7 +67,7 @@ export function FieldShell({
         </div>
         <nav
           className="grid grid-cols-4 gap-1 p-2 md:block md:space-y-1"
-          aria-label="Clinic navigation"
+          aria-label={tr("clinicNavigation")}
         >
           {(
             [
@@ -89,7 +91,7 @@ export function FieldShell({
                 href={href}
                 target="_blank"
                 rel="noreferrer"
-                title="Opens clinic in a new tab"
+                title={tr("opensClinicInANewTab")}
               >
                 {content}
               </a>
@@ -98,7 +100,7 @@ export function FieldShell({
                 key={label}
                 className={`${classes} text-muted-foreground opacity-50`}
                 aria-disabled="true"
-                title="Reconnect to open the clinic"
+                title={tr("reconnectToOpenTheClinic")}
               >
                 {content}
               </span>
@@ -111,16 +113,15 @@ export function FieldShell({
             aria-current="page"
           >
             <WifiOff className="h-4 w-4" aria-hidden="true" />
-            Field Visits
+            {tr("fieldVisits")}
           </a>
         </nav>
         <div className="mt-auto hidden border-t p-4 text-xs leading-relaxed text-muted-foreground md:block">
-          Field visits stay on this device until you synchronize. Clinic
-          navigation opens in a separate tab.
+          {tr("fieldVisitsStayOnThisDeviceUntil")}
         </div>
       </aside>
       <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b bg-background px-4 py-2 sm:px-6">
-        <h1 className="font-heading text-lg font-semibold">Field Visits</h1>
+        <h1 className="font-heading text-lg font-semibold">{tr("fieldVisits")}</h1>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span
             className={`rounded-full px-3 py-1 text-xs font-medium ${connected ? "bg-primary/10 text-primary" : "bg-amber-50 text-amber-900"}`}
@@ -133,7 +134,7 @@ export function FieldShell({
             disabled={!online || busy || connection === "checking"}
             onClick={checkConnection}
           >
-            Check connection
+            {tr("checkConnection")}
           </button>
           {connected ? (
             <a
@@ -142,7 +143,7 @@ export function FieldShell({
               target="_blank"
               rel="noreferrer"
             >
-              Back to clinic
+              {tr("backToClinic")}
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </a>
           ) : online && connection === "signed-out" ? (
@@ -152,7 +153,7 @@ export function FieldShell({
               rel="noreferrer"
               className="text-primary underline"
             >
-              Sign in online
+              {tr("signInOnline")}
             </a>
           ) : null}
         </div>

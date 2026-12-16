@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   PATIENT_WEIGHT_MAX_KG,
@@ -34,7 +34,7 @@ import {
 
 describe("patient detail UI states", () => {
   it("resolves merged source charts to the canonical identity with attribution", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -65,7 +65,7 @@ describe("patient detail UI states", () => {
   });
 
   it("keeps viewer access read-only for patient detail writes", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -109,7 +109,7 @@ describe("patient detail UI states", () => {
   });
 
   it("uses shared empty states for patient clinical-history tabs", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -126,11 +126,11 @@ describe("patient detail UI states", () => {
   });
 
   it("gives the chart medical-history tabs backed by tenant-scoped queries", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
-    const appointmentsRouter = readFileSync(
+    const appointmentsRouter = readEnglishSource(
       "server/routers/appointments.ts",
       "utf8",
     );
@@ -158,7 +158,7 @@ describe("patient detail UI states", () => {
   });
 
   it("surfaces Vitals and Vaccinations load errors before empty states", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -210,7 +210,7 @@ describe("patient detail UI states", () => {
   });
 
   it("fails closed when medical summary clinical payloads are incomplete", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -239,7 +239,7 @@ describe("patient detail UI states", () => {
   });
 
   it("renders patient clinical dates through the practice timezone contract", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -311,7 +311,7 @@ describe("patient detail UI states", () => {
   });
 
   it("bounds the vitals form before record mutation", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -364,7 +364,7 @@ describe("patient detail UI states", () => {
   });
 
   it("bounds and wires the patient weight history form", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -390,7 +390,7 @@ describe("patient detail UI states", () => {
   });
 
   it("applies ambulatory units and the stored BCS scale across chart entry and history", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -429,7 +429,7 @@ describe("patient detail UI states", () => {
   });
 
   it("fails the ambulatory snapshot closed and excludes corrected clinical observations", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -452,7 +452,7 @@ describe("patient detail UI states", () => {
   });
 
   it("requires an explicit active location for multi-location field visits", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
@@ -471,7 +471,7 @@ describe("patient detail UI states", () => {
   });
 
   it("keeps allergy reactions visible and uses permanent clinician corrections", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );

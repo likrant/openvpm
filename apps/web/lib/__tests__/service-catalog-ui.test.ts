@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   BILLING_SERVICE_CATEGORY_MAX_LENGTH,
@@ -8,11 +8,11 @@ import {
 } from "../billing/policy";
 
 describe("service catalog settings UX", () => {
-  const settingsSource = readFileSync(
+  const settingsSource = readEnglishSource(
     "app/(dashboard)/settings/page.tsx",
     "utf8"
   );
-  const source = readFileSync("components/settings/services-tab.tsx", "utf8");
+  const source = readEnglishSource("components/settings/services-tab.tsx", "utf8");
 
   it("wires an administrator service-pricing section into settings", () => {
     expect(settingsSource).toContain(

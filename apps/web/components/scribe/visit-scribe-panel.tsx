@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
@@ -115,6 +116,7 @@ export function VisitScribePanel({
   /** Opened from the visit page's "Record visit" button. */
   startOpen?: boolean;
 }) {
+  const tr = useTranslations("scribeVisitScribePanel");
   const utils = trpc.useUtils();
   const plan = useScribePlanBlock();
   const [mode, setMode] = useState<Mode>(startOpen ? "consent" : "idle");
@@ -182,7 +184,7 @@ export function VisitScribePanel({
       }
       onDraft(draft);
       showNote();
-      toast.success("Note drafted from the visit. Check every line before you finalize.");
+      toast.success(tr("noteDraftedFromTheVisitCheckEvery"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -240,7 +242,7 @@ export function VisitScribePanel({
       if (
         askFirst &&
         noteHasTextRef.current &&
-        !window.confirm("Replace what is in the note with the Scribe draft?")
+        !window.confirm(tr("replaceWhatIsInTheNoteWith"))
       ) {
         return;
       }
@@ -321,8 +323,7 @@ export function VisitScribePanel({
             Scribe
           </h3>
           <p className="text-xs text-muted-foreground">
-            Record the visit and Scribe drafts this note for you to check. The
-            transcript is kept with the visit until the note is finalized.
+            {tr("recordTheVisitAndScribeDraftsThis")}
           </p>
         </div>
         {segments.length > 0 && !capturing && !phoneLive && !plan.blocked ? (
@@ -336,7 +337,7 @@ export function VisitScribePanel({
             ) : (
               <NotebookPen className="mr-2 h-4 w-4" />
             )}
-            {draftPending ? "Writing note..." : "Write note"}
+            {draftPending ? tr("writingNote") : tr("writeNote")}
           </Button>
         ) : null}
       </div>
@@ -344,7 +345,7 @@ export function VisitScribePanel({
       {!inExam ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          Scribe works while the visit is in exam.
+          {tr("scribeWorksWhileTheVisitIsIn")}
         </p>
       ) : plan.blocked && !capturing && !phoneLive ? (
         <ScribePlanNotice blocked={plan.blocked} canManage={plan.canManage} />
@@ -365,23 +366,23 @@ export function VisitScribePanel({
               }}
             >
               <Square className="mr-2 h-4 w-4" />
-              Stop and write note
+              {tr("stopAndWriteNote")}
             </Button>
             {recording && !recorder.interrupted ? (
               <Button variant="outline" onClick={() => void recorder.pause()}>
                 <Pause className="mr-2 h-4 w-4" />
-                Pause
+                {tr("pause")}
               </Button>
             ) : (
               <Button variant="outline" onClick={() => void recorder.resume()}>
                 <Play className="mr-2 h-4 w-4" />
-                Resume
+                {tr("resume")}
               </Button>
             )}
           </div>
           {remainingSeconds <= 300 ? (
             <p className="text-xs text-muted-foreground">
-              Recording stops by itself in {formatClock(Math.max(0, remainingSeconds))}.
+              {tr("recordingStopsByItselfIn")} {formatClock(Math.max(0, remainingSeconds))}.
             </p>
           ) : null}
         </div>
@@ -408,7 +409,7 @@ export function VisitScribePanel({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={qrDataUrl}
-                  alt="QR code that opens the visit recorder on a phone"
+                  alt={tr("qRCodeThatOpensTheVisitRecorder")}
                   width={220}
                   height={220}
                 />
@@ -420,37 +421,36 @@ export function VisitScribePanel({
           <div className="min-w-0 flex-1 space-y-3 text-sm">
             {phoneUrl ? (
               <>
-                <p className="font-medium">Scan with the phone&apos;s camera</p>
+                <p className="font-medium">{tr("scanWithThePhonesCamera")}</p>
                 <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-                  <li>Open the link and tap Record on the phone.</li>
-                  <li>Leave the phone near the conversation.</li>
-                  <li>Tap Finish on the phone. The note is written here.</li>
+                  <li>{tr("openTheLinkAndTapRecordOn")}</li>
+                  <li>{tr("leaveThePhoneNearTheConversation")}</li>
+                  <li>{tr("tapFinishOnThePhoneTheNote")}</li>
                 </ol>
                 <p
                   className="flex items-center gap-2 text-muted-foreground"
                   role="status"
                 >
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Waiting for the phone. The code works on one phone only.
+                  {tr("waitingForThePhoneTheCodeWorks")}
                 </p>
               </>
             ) : phoneRecording.connected ? (
               <p className="flex items-center gap-2 font-medium" role="status">
                 <CheckCircle2 className="h-4 w-4 text-primary" />
                 {segments.length > 0
-                  ? "The phone is recording. The transcript is coming in below."
-                  : "Phone connected. Tap Record on the phone."}
+                  ? tr("thePhoneIsRecordingTheTranscriptIs")
+                  : tr("phoneConnectedTapRecordOnThePhone")}
               </p>
             ) : (
               <p className="flex items-center gap-2 font-medium" role="status">
                 <Smartphone className="h-4 w-4 text-primary" />
-                A phone code is open for this visit. Stop it to show a new one.
+                {tr("aPhoneCodeIsOpenForThis")}
               </p>
             )}
             {phoneRecording.connected ? (
               <p className="text-muted-foreground">
-                Tap Finish on the phone when the visit is over and the note is
-                written here.
+                {tr("tapFinishOnThePhoneWhenThe")}
               </p>
             ) : null}
             <Button
@@ -462,14 +462,14 @@ export function VisitScribePanel({
                 startPhone.reset();
               }}
             >
-              Stop phone recording
+              {tr("stopPhoneRecording")}
             </Button>
           </div>
         </div>
       ) : reading ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Reading the audio file.
+          {tr("readingTheAudioFile")}
         </p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
@@ -479,7 +479,7 @@ export function VisitScribePanel({
             ) : (
               <Laptop className="mr-2 h-4 w-4" />
             )}
-            {segments.length > 0 ? "Record more" : "Record on this computer"}
+            {segments.length > 0 ? tr("recordMore") : tr("recordOnThisComputer")}
           </Button>
           <Button
             variant="outline"
@@ -487,7 +487,7 @@ export function VisitScribePanel({
             disabled={locked || working}
           >
             <Smartphone className="mr-2 h-4 w-4" />
-            Record on a phone
+            {tr("recordOnAPhone")}
           </Button>
           <Button
             variant="ghost"
@@ -495,7 +495,7 @@ export function VisitScribePanel({
             disabled={locked || working}
           >
             <Upload className="mr-2 h-4 w-4" />
-            Use an audio file
+            {tr("useAnAudioFile")}
           </Button>
           <input
             ref={fileInputRef}
@@ -503,7 +503,7 @@ export function VisitScribePanel({
             accept={AUDIO_FILE_TYPES}
             className="sr-only"
             tabIndex={-1}
-            aria-label="Audio file of the visit"
+            aria-label={tr("audioFileOfTheVisit")}
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
@@ -525,24 +525,24 @@ export function VisitScribePanel({
         <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           {capturing
-            ? "Writing down what was said as you go."
+            ? tr("writingDownWhatWasSaidAsYou")
             : recorder.pendingSegments > 1
-              ? `Finishing the transcript: ${recorder.pendingSegments} parts to go.`
-              : "Finishing the transcript."}
+              ? tr("finishingTheTranscriptPartsToGo", { pendingSegments: String(recorder.pendingSegments) })
+              : tr("finishingTheTranscript")}
         </p>
       ) : null}
       {recorder.failed ? (
         <div className="flex flex-wrap items-center gap-2 text-sm text-destructive" role="alert">
           <span>
-            Part of the recording could not be transcribed. It is kept on this page.
+            {tr("partOfTheRecordingCouldNotBe")}
           </span>
           <Button size="sm" variant="outline" onClick={() => recorder.retry()}>
-            Try again
+            {tr("tryAgain")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => {
               if (window.confirm(SCRIBE_SKIP_CONFIRM)) recorder.skip();
             }}>
-            Skip this part
+            {tr("skipThisPart")}
           </Button>
         </div>
       ) : null}
@@ -552,7 +552,7 @@ export function VisitScribePanel({
           role="status"
         >
           <span className="min-w-0 flex-1">
-            The Scribe draft is ready, but the note has text in it now.
+            {tr("theScribeDraftIsReadyButThe")}
           </span>
           <Button
             size="sm"
@@ -562,10 +562,10 @@ export function VisitScribePanel({
               setHeldDraft(null);
             }}
           >
-            Replace with the draft
+            {tr("replaceWithTheDraft")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setHeldDraft(null)}>
-            Keep what I typed
+            {tr("keepWhatITyped")}
           </Button>
         </div>
       ) : null}
@@ -584,10 +584,10 @@ export function VisitScribePanel({
               ) : (
                 <ChevronDown className="h-4 w-4" />
               )}
-              Transcript
+              {tr("transcript")}
               <span className="font-normal text-muted-foreground">
                 · {transcriptWords.toLocaleString()}{" "}
-                {transcriptWords === 1 ? "word" : "words"}
+                {transcriptWords === 1 ? tr("word") : tr("words")}
               </span>
             </button>
             <Button
@@ -596,12 +596,12 @@ export function VisitScribePanel({
               className="text-muted-foreground"
               disabled={capturing || phoneLive || recorder.busy || clearTranscript.isPending}
               onClick={() => {
-                if (window.confirm("Delete this visit's transcript?")) {
+                if (window.confirm(tr("deleteThisVisitsTranscript"))) {
                   clearTranscript.mutate({ appointmentId });
                 }
               }}
             >
-              Clear transcript
+              {tr("clearTranscript")}
             </Button>
           </div>
           {showTranscript || capturing || phoneLive ? (
@@ -614,7 +614,7 @@ export function VisitScribePanel({
                   {segment.source === "phone" ? (
                     <Smartphone
                       className="mr-1.5 inline h-3 w-3 text-muted-foreground"
-                      aria-label="From the phone"
+                      aria-label={tr("fromThePhone")}
                     />
                   ) : null}
                   {segment.text}
@@ -640,6 +640,7 @@ export function RecordVisitButton({
   appointmentId: string;
   size?: "sm" | "default";
 }) {
+  const tr = useTranslations("scribeVisitScribePanel");
   const usable = useVisitScribe(role);
   if (!usable) return null;
   return (
@@ -648,7 +649,7 @@ export function RecordVisitButton({
         href={`/records/new-soap/${patientId}?appointmentId=${appointmentId}&scribe=1`}
       >
         <Mic className="mr-2 h-4 w-4" />
-        Record visit
+        {tr("recordVisit")}
       </a>
     </Button>
   );

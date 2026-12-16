@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,26 +61,26 @@ const DashboardCharts = dynamic(
   },
 );
 
-function formatTime(date: Date | string, timeZone?: string | null) {
+function formatTime(locale: string, date: Date | string, timeZone?: string | null) {
   const options: Intl.DateTimeFormatOptions = {
     hour: "numeric",
     minute: "2-digit",
     timeZone: timeZone ?? undefined,
   };
   try {
-    return new Date(date).toLocaleTimeString("en-US", options);
+    return new Date(date).toLocaleTimeString(locale, options);
   } catch {
-    return new Date(date).toLocaleTimeString("en-US", {
+    return new Date(date).toLocaleTimeString(locale, {
       ...options,
       timeZone: undefined,
     });
   }
 }
 
-function formatDueDate(dateInput: string) {
+function formatDueDate(locale: string, dateInput: string) {
   const [year, month, day] = dateInput.split("-").map(Number);
   return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString(
-    "en-US",
+    locale,
     {
       year: "numeric",
       month: "short",
@@ -102,36 +103,39 @@ function addDateInputDays(dateInput: string, days: number): string {
   )}-${String(date.getUTCDate()).padStart(2, "0")}`;
 }
 
-const kpiConfig = [
-  {
-    key: "todayAppointments" as const,
-    label: "Today's Appointments",
-    description: "Scheduled for today",
-    icon: Calendar,
-    isCurrency: false,
-  },
-  {
-    key: "patientsSeen" as const,
-    label: "Patients Seen Today",
-    description: "Checked out today",
-    icon: PawPrint,
-    isCurrency: false,
-  },
-  {
-    key: "revenueMtd" as const,
-    label: "Net collections (MTD)",
-    description: "Payments less refunds this month",
-    icon: DollarSign,
-    isCurrency: true,
-  },
-  {
-    key: "pendingInvoices" as const,
-    label: "Pending Invoices",
-    description: "Sent or overdue",
-    icon: FileText,
-    isCurrency: false,
-  },
-];
+function getKpiConfigLabels(tr: ReturnType<typeof useTranslations<"dashboard">>) {
+  const kpiConfig = [
+    {
+      key: "todayAppointments" as const,
+      label: tr("labelTodaySAppointments"),
+      description: tr("labelScheduledForToday"),
+      icon: Calendar,
+      isCurrency: false,
+    },
+    {
+      key: "patientsSeen" as const,
+      label: tr("labelPatientsSeenToday"),
+      description: tr("labelCheckedOutToday"),
+      icon: PawPrint,
+      isCurrency: false,
+    },
+    {
+      key: "revenueMtd" as const,
+      label: tr("labelNetCollectionsMtd"),
+      description: tr("labelPaymentsLessRefundsThisMonth"),
+      icon: DollarSign,
+      isCurrency: true,
+    },
+    {
+      key: "pendingInvoices" as const,
+      label: tr("labelPendingInvoices"),
+      description: tr("labelSentOrOverdue"),
+      icon: FileText,
+      isCurrency: false,
+    },
+  ];
+  return kpiConfig;
+}
 
 function KpiSkeleton() {
   return (
@@ -168,6 +172,10 @@ function AppointmentRowSkeleton() {
 }
 
 export default function DashboardPage() {
+  const tr = useTranslations("dashboard");
+  const locale = useLocale();
+  const schedule = useTranslations("schedule");
+  const kpiConfig = getKpiConfigLabels(tr);
   const router = useRouter();
   const stats = trpc.dashboard.getStats.useQuery();
   const charts = trpc.dashboard.getCharts.useQuery();
@@ -270,8 +278,8 @@ export default function DashboardPage() {
       {/* KPI Cards */}
       {statsError || statsDisplayMissing ? (
         <div className="rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-          Unable to load dashboard metrics.
-          {statsError ? ` ${statsError.message}` : " Please retry."}
+          {tr("unableToLoadDashboardMetrics")}
+          {statsError ? ` ${statsError.message}` : tr("pleaseRetry")}
         </div>
       ) : isStatsLoading ? (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -319,23 +327,22 @@ export default function DashboardPage() {
               id="pending-follow-ups-heading"
               className="font-heading text-lg font-semibold"
             >
-              Follow-up work queue
+              {tr("followUpWorkQueue")}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Signed visit obligations that still need an owner.
+              {tr("signedVisitObligationsThatStillNeedAn")}
             </p>
           </div>
           {pendingFollowUps.data?.length ? (
             <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-              {pendingFollowUps.data.length} open
+              {tr("openTasks", { count: pendingFollowUps.data.length })}
             </span>
           ) : null}
         </div>
         <div className="space-y-2 p-4">
           {pendingFollowUps.error ? (
             <div className="rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-              Follow-up obligations could not be loaded. Refresh before ending
-              the shift.
+              {tr("followUpObligationsCouldNotBeLoaded")}
             </div>
           ) : pendingFollowUps.isLoading ? (
             Array.from({ length: 2 }).map((_, index) => (
@@ -359,13 +366,13 @@ export default function DashboardPage() {
                     />
                     <div className="min-w-0">
                       <p className="font-medium">
-                        {followUp.patientName} · due {formatDueDate(dueDate)}
+                        {followUp.patientName} {tr("due")} {formatDueDate(locale, dueDate)}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        Owner: {followUp.clientFirstName}{" "}
+                        {tr("owner")} {followUp.clientFirstName}{" "}
                         {followUp.clientLastName}
                         {followUp.assigneeName
-                          ? ` · Assigned to ${followUp.assigneeName}`
+                          ? tr("assignedTo", { assigneeName: String(followUp.assigneeName) })
                           : ""}
                       </p>
                       {followUp.followUpNotes ? (
@@ -379,7 +386,7 @@ export default function DashboardPage() {
                     href={`/encounters/${followUp.appointmentId}#visit-closeout`}
                     className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline"
                   >
-                    Resolve follow-up
+                    {tr("resolveFollowUp")}
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -387,7 +394,7 @@ export default function DashboardPage() {
             })
           ) : (
             <p className="py-4 text-center text-sm text-muted-foreground">
-              No pending follow-up obligations.
+              {tr("noPendingFollowUpObligations")}
             </p>
           )}
         </div>
@@ -397,14 +404,14 @@ export default function DashboardPage() {
       <div className="rounded-lg border border-border bg-card">
         <div className="border-b border-border px-6 py-4">
           <h2 className="font-heading text-lg font-semibold">
-            Upcoming Appointments
+            {tr("upcomingAppointments")}
           </h2>
         </div>
         <div className="space-y-2 p-4">
           {upcomingError || isUpcomingMissing ? (
             <div className="rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-              Unable to load upcoming appointments.
-              {upcomingError ? ` ${upcomingError.message}` : " Please retry."}
+              {tr("unableToLoadUpcomingAppointments")}
+              {upcomingError ? ` ${upcomingError.message}` : tr("pleaseRetry")}
             </div>
           ) : isUpcomingLoading ? (
             Array.from({ length: 3 }).map((_, i) => (
@@ -414,10 +421,10 @@ export default function DashboardPage() {
             <EmptyState
               className="border-0 bg-transparent py-8"
               icon={Calendar}
-              title="No visits booked yet"
-              description="Book your first visit and it shows up here."
+              title={tr("noVisitsBookedYet")}
+              description={tr("bookYourFirstVisitAndItShows")}
               action={{
-                label: "Book your first visit",
+                label: tr("bookYourFirstVisit"),
                 onClick: () => router.push("/schedule"),
                 icon: CalendarPlus,
               }}
@@ -430,7 +437,7 @@ export default function DashboardPage() {
               >
                 <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   <Clock className="h-3.5 w-3.5" />
-                  <span>{formatTime(appt.startTime, dashboardTimeZone)}</span>
+                  <span>{formatTime(locale, appt.startTime, dashboardTimeZone)}</span>
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
@@ -439,9 +446,9 @@ export default function DashboardPage() {
                         href={`/patients/${appt.patientId}`}
                         className="text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                       >
-                        {appt.patientName ?? "Open patient"}
+                        {appt.patientName ?? tr("openPatient")}
                       </Link>
-                    ) : "Unknown Patient"}
+                    ) : tr("unknownPatient")}
                     {appt.clientLastName && (
                       <span className="ml-1 font-normal text-muted-foreground">
                         ({appt.clientFirstName} {appt.clientLastName})
@@ -451,7 +458,7 @@ export default function DashboardPage() {
                   {appt.typeName && (
                     <p className="text-xs text-muted-foreground">
                       {appt.typeName}
-                      {appt.doctorName ? ` with ${appt.doctorName}` : ""}
+                      {appt.doctorName ? tr("with", { doctorName: String(appt.doctorName) }) : ""}
                     </p>
                   )}
                 </div>
@@ -467,7 +474,9 @@ export default function DashboardPage() {
                           : "bg-muted text-muted-foreground",
                   )}
                 >
-                  {appt.status.replace("_", " ")}
+                  {schedule.has(`status.${appt.status}` as Parameters<typeof schedule.has>[0])
+                    ? schedule(`status.${appt.status}` as Parameters<typeof schedule>[0])
+                    : appt.status.replaceAll("_", " ")}
                 </span>
               </div>
             ))
@@ -478,8 +487,8 @@ export default function DashboardPage() {
       {/* Charts */}
       {chartsError || chartsDisplayMissing ? (
         <div className="rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-          Unable to load dashboard charts.
-          {chartsError ? ` ${chartsError.message}` : " Please retry."}
+          {tr("unableToLoadDashboardCharts")}
+          {chartsError ? ` ${chartsError.message}` : tr("pleaseRetry")}
         </div>
       ) : isChartsLoading ? (
         <>
@@ -495,8 +504,8 @@ export default function DashboardPage() {
       ) : chartData && !hasChartData ? (
         <EmptyState
           icon={TrendingUp}
-          title="Your charts show up once you start"
-          description="As you book visits and send bills, your trends and totals fill in here."
+          title={tr("yourChartsShowUpOnceYouStart")}
+          description={tr("asYouBookVisitsAndSendBills")}
         />
       ) : chartData ? (
         <DashboardCharts

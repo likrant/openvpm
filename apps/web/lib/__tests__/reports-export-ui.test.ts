@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("reports export UI", () => {
-  const source = readFileSync("app/(dashboard)/reports/page.tsx", "utf8");
-  const routerSource = readFileSync("server/routers/reports.ts", "utf8");
+  const source = readEnglishSource("app/(dashboard)/reports/page.tsx", "utf8");
+  const routerSource = readEnglishSource("server/routers/reports.ts", "utf8");
 
   it("keeps CSV export reachable for empty services reports", () => {
     const servicesBlock = source.slice(
@@ -148,7 +148,7 @@ describe("reports export UI", () => {
       source.indexOf("function InventoryTab"),
       source.indexOf("export default function ReportsPage")
     );
-    const apiDocs = readFileSync("app/api-docs/page.tsx", "utf8");
+    const apiDocs = readEnglishSource("app/api-docs/page.tsx", "utf8");
 
     expect(inventoryBlock).toContain("data.expired.length");
     expect(inventoryBlock).toContain("data.expiringSoon.length");

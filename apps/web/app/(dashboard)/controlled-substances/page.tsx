@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -96,6 +97,7 @@ function InlineLookupError({ message }: { message: string }) {
 }
 
 function LogEntryForm({ onClose }: { onClose: () => void }) {
+  const tr = useTranslations("controlledSubstances");
   const utils = trpc.useUtils();
   // A regulated entry must be written once. The ref blocks a second click
   // before React re-renders the disabled button, and the operation id lets
@@ -108,7 +110,7 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
     },
     onSuccess: () => {
       operationIdRef.current = null;
-      toast.success("Log entry recorded");
+      toast.success(tr("logEntryRecorded"));
       utils.controlledSubstances.list.invalidate();
       utils.controlledSubstances.summary.invalidate();
       onClose();
@@ -187,8 +189,8 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
       toast.error(
         patientsQuery.error?.message ??
           (patientsMissing
-            ? "Patient lookup is unavailable. Please retry."
-            : "Patient lookup is still loading")
+            ? tr("patientLookupIsUnavailablePleaseRetry")
+            : tr("patientLookupIsStillLoading"))
       );
       return;
     }
@@ -196,17 +198,17 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
       toast.error(
         witnessesQuery.error?.message ??
           (witnessesMissing
-            ? "Witness lookup is unavailable. Please retry."
-            : "Witness lookup is still loading")
+            ? tr("witnessLookupIsUnavailablePleaseRetry")
+            : tr("witnessLookupIsStillLoading"))
       );
       return;
     }
     if (form.action === "administered" && !form.patientId) {
-      toast.error("Patient is required for administered entries");
+      toast.error(tr("patientIsRequiredForAdministeredEntries"));
       return;
     }
     if (form.action === "wasted" && !form.witnessedBy) {
-      toast.error("Witness is required for wasted entries");
+      toast.error(tr("witnessIsRequiredForWastedEntries"));
       return;
     }
     if (submittingRef.current) return;
@@ -231,14 +233,14 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
       onSubmit={handleSubmit}
       className="mt-4 rounded-lg border border-border bg-card p-4 space-y-3"
     >
-      <h3 className="font-medium text-sm">New Log Entry</h3>
+      <h3 className="font-medium text-sm">{tr("newLogEntry")}</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Drug Name *
+            {tr("drugName")}
           </label>
           <Input
-            placeholder="Drug name"
+            placeholder={tr("drugName2")}
             value={form.drugName}
             maxLength={CONTROLLED_SUBSTANCE_DRUG_NAME_MAX_LENGTH}
             onChange={(e) => setForm({ ...form, drugName: e.target.value })}
@@ -247,7 +249,7 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
         </div>
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">
-            DEA Schedule
+            {tr("dEASchedule")}
           </label>
           <select
             value={form.deaSchedule}
@@ -263,7 +265,7 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
         </div>
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Action
+            {tr("action")}
           </label>
           <select
             value={form.action}
@@ -280,14 +282,14 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Quantity *
+              {tr("quantity")}
             </label>
             <Input
               type="number"
               step={CONTROLLED_SUBSTANCE_QUANTITY_STEP}
               min={CONTROLLED_SUBSTANCE_QUANTITY_MIN}
               max={CONTROLLED_SUBSTANCE_QUANTITY_MAX}
-              placeholder="Qty"
+              placeholder={tr("qty")}
               value={form.quantity}
               onChange={(e) => setForm({ ...form, quantity: e.target.value })}
               required
@@ -295,7 +297,7 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
           </div>
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">
-              Unit
+              {tr("unit")}
             </label>
             <select
               value={form.unit}
@@ -314,7 +316,7 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Patient {form.action === "administered" && "*"}
+            {tr("patient")} {form.action === "administered" && "*"}
           </label>
           <select
             value={form.patientId}
@@ -332,10 +334,10 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
           >
             <option value="">
               {patientsQuery.error || patientsMissing
-                ? "Unable to load patients"
+                ? tr("unableToLoadPatients")
                 : patientsQuery.isLoading
-                  ? "Loading patients..."
-                  : "No patient"}
+                  ? tr("loadingPatients")
+                  : tr("noPatient")}
             </option>
             {patientOptions.map((patient) => (
               <option key={patient.id} value={patient.id}>
@@ -359,7 +361,7 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
         </div>
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Witness {form.action === "wasted" && "*"}
+            {tr("witness")} {form.action === "wasted" && "*"}
           </label>
           <select
             value={form.witnessedBy}
@@ -377,10 +379,10 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
           >
             <option value="">
               {witnessesQuery.error || witnessesMissing
-                ? "Unable to load witnesses"
+                ? tr("unableToLoadWitnesses")
                 : witnessesQuery.isLoading
-                  ? "Loading witnesses..."
-                  : "No witness"}
+                  ? tr("loadingWitnesses")
+                  : tr("noWitness")}
             </option>
             {witnessOptions.map((user) => (
               <option key={user.id} value={user.id}>
@@ -399,10 +401,10 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
         </div>
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Lot Number
+            {tr("lotNumber")}
           </label>
           <Input
-            placeholder="Lot #"
+            placeholder={tr("lot")}
             value={form.lotNumber}
             maxLength={CONTROLLED_SUBSTANCE_LOT_NUMBER_MAX_LENGTH}
             onChange={(e) => setForm({ ...form, lotNumber: e.target.value })}
@@ -410,10 +412,10 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
         </div>
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Notes
+            {tr("notes")}
           </label>
           <Input
-            placeholder="Optional notes"
+            placeholder={tr("optionalNotes")}
             value={form.notes}
             maxLength={CONTROLLED_SUBSTANCE_NOTES_MAX_LENGTH}
             onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -422,10 +424,10 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
       </div>
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={!canSubmit}>
-          {createMutation.isPending ? "Submitting..." : "Submit Entry"}
+          {createMutation.isPending ? tr("submitting") : tr("submitEntry")}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onClose}>
-          Cancel
+          {tr("cancel")}
         </Button>
       </div>
       {createMutation.error && (
@@ -438,6 +440,7 @@ function LogEntryForm({ onClose }: { onClose: () => void }) {
 }
 
 function SummarySection() {
+  const tr = useTranslations("controlledSubstances");
   const [expanded, setExpanded] = useState(false);
   const { data, isLoading, error } = trpc.controlledSubstances.summary.useQuery({});
   const summaryMissing = !isLoading && !error && !data;
@@ -448,7 +451,7 @@ function SummarySection() {
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium hover:bg-muted/30 transition-colors"
       >
-        <span>Drug Balance Summary</span>
+        <span>{tr("drugBalanceSummary")}</span>
         {expanded ? (
           <ChevronDown className="h-4 w-4 text-muted-foreground" />
         ) : (
@@ -460,12 +463,12 @@ function SummarySection() {
           {error || summaryMissing ? (
             <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive">
               {error?.message ??
-                "Unable to load controlled-substance balances. Please retry."}
+                tr("unableToLoadControlledSubstanceBalancesPlease")}
             </div>
           ) : isLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading summary...
+              {tr("loadingSummary")}
             </div>
           ) : data && data.length > 0 ? (
             <TableScroll>
@@ -473,22 +476,22 @@ function SummarySection() {
                 <thead>
                   <tr className="border-b border-border">
                     <th className="py-2 text-left font-medium text-muted-foreground">
-                      Drug
+                      {tr("drug")}
                     </th>
                     <th className="py-2 text-right font-medium text-muted-foreground">
-                      Received
+                      {tr("received")}
                     </th>
                     <th className="py-2 text-right font-medium text-muted-foreground">
-                      Administered
+                      {tr("administered")}
                     </th>
                     <th className="py-2 text-right font-medium text-muted-foreground">
-                      Wasted
+                      {tr("wasted")}
                     </th>
                     <th className="py-2 text-right font-medium text-muted-foreground">
-                      Returned
+                      {tr("returned")}
                     </th>
                     <th className="py-2 text-right font-medium text-muted-foreground">
-                      Net Balance
+                      {tr("netBalance")}
                     </th>
                   </tr>
                 </thead>
@@ -523,8 +526,8 @@ function SummarySection() {
             <EmptyState
               className="border-0 bg-transparent py-6"
               icon={ShieldAlert}
-              title="No balance data yet"
-              description="Balance totals will appear once controlled-substance entries are logged."
+              title={tr("noBalanceDataYet")}
+              description={tr("balanceTotalsWillAppearOnceControlledSubstance")}
             />
           )}
         </div>
@@ -534,6 +537,7 @@ function SummarySection() {
 }
 
 export default function ControlledSubstancesPage() {
+  const tr = useTranslations("controlledSubstances");
   const router = useRouter();
   const { data: session, status } = useSession();
 
@@ -542,7 +546,7 @@ export default function ControlledSubstancesPage() {
       <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
         <div className="flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Checking controlled-substance access...
+          {tr("checkingControlledSubstanceAccess")}
         </div>
       </div>
     );
@@ -552,10 +556,10 @@ export default function ControlledSubstancesPage() {
     return (
       <EmptyState
         icon={ShieldAlert}
-        title="Controlled substance log is restricted"
-        description="Only administrators and veterinarians can view or record controlled-substance activity."
+        title={tr("controlledSubstanceLogIsRestricted")}
+        description={tr("onlyAdministratorsAndVeterinariansCanViewOr")}
         action={{
-          label: "Back to dashboard",
+          label: tr("backToDashboard"),
           onClick: () => router.push("/"),
         }}
       />
@@ -566,6 +570,7 @@ export default function ControlledSubstancesPage() {
 }
 
 function ControlledSubstancesLogPage() {
+  const tr = useTranslations("controlledSubstances");
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
@@ -605,10 +610,10 @@ function ControlledSubstancesLogPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-heading text-xl font-semibold">
-            Controlled Substance Log
+            {tr("controlledSubstanceLog")}
           </h2>
           <p className="text-sm text-muted-foreground">
-            DEA-required tracking for scheduled drugs
+            {tr("dEARequiredTrackingForScheduledDrugs")}
           </p>
         </div>
         <Button
@@ -619,7 +624,7 @@ function ControlledSubstancesLogPage() {
           }}
         >
           <Plus className="mr-1 h-4 w-4" />
-          Log Entry
+          {tr("logEntry")}
         </Button>
       </div>
 
@@ -637,7 +642,7 @@ function ControlledSubstancesLogPage() {
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Filter by drug name..."
+            placeholder={tr("filterByDrugName")}
             value={search}
             maxLength={CONTROLLED_SUBSTANCE_DRUG_NAME_MAX_LENGTH}
             onChange={(e) => {
@@ -652,16 +657,16 @@ function ControlledSubstancesLogPage() {
       {logError || controlledSubstanceLogMissing ? (
         <div className="mt-4 rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
           {logError?.message ??
-            "Unable to load controlled-substance entries. Please retry."}
+            tr("unableToLoadControlledSubstanceEntriesPlease")}
         </div>
       ) : isLogLoading ? (
         <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading controlled-substance entries...
+          {tr("loadingControlledSubstanceEntries")}
         </div>
       ) : !verifiedLogPayload ? (
         <div className="mt-4 rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-          Unable to load controlled-substance entries. Please retry.
+          {tr("unableToLoadControlledSubstanceEntriesPlease")}
         </div>
       ) : verifiedLogPayload.log.items.length > 0 ? (
         <>
@@ -670,31 +675,31 @@ function ControlledSubstancesLogPage() {
               <thead>
                 <tr className="border-b border-border bg-muted/50">
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                    Date/Time
+                    {tr("dateTime")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                    Drug Name
+                    {tr("drugName3")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                    Schedule
+                    {tr("schedule")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                    Action
+                    {tr("action")}
                   </th>
                   <th className="px-4 py-3 text-right font-medium text-muted-foreground">
-                    Qty/Unit
+                    {tr("qtyUnit")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                    Patient
+                    {tr("patient")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                    Performed By
+                    {tr("performedBy")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                    Witness
+                    {tr("witness")}
                   </th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                    Notes
+                    {tr("notes")}
                   </th>
                 </tr>
               </thead>
@@ -751,8 +756,8 @@ function ControlledSubstancesLogPage() {
           {/* Pagination */}
           <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
             <p>
-              Showing {offset + 1}&ndash;
-              {Math.min(offset + limit, verifiedLogPayload.log.total)} of{" "}
+              {tr("showing")} {offset + 1}&ndash;
+              {Math.min(offset + limit, verifiedLogPayload.log.total)} {tr("of")}{" "}
               {verifiedLogPayload.log.total}
             </p>
             <div className="flex gap-2">
@@ -762,7 +767,7 @@ function ControlledSubstancesLogPage() {
                 disabled={offset === 0}
                 onClick={() => setOffset(Math.max(0, offset - limit))}
               >
-                Previous
+                {tr("previous")}
               </Button>
               <Button
                 variant="outline"
@@ -770,7 +775,7 @@ function ControlledSubstancesLogPage() {
                 disabled={offset + limit >= verifiedLogPayload.log.total}
                 onClick={() => setOffset(offset + limit)}
               >
-                Next
+                {tr("next")}
               </Button>
             </div>
           </div>
@@ -781,19 +786,19 @@ function ControlledSubstancesLogPage() {
           icon={ShieldAlert}
           title={
             search
-              ? "No entries match your filter"
-              : "No controlled substance entries yet"
+              ? tr("noEntriesMatchYourFilter")
+              : tr("noControlledSubstanceEntriesYet")
           }
           description={
             search
-              ? "Try a different drug name or clear the filter."
-              : "Record each received, administered, wasted, or returned scheduled-drug event here."
+              ? tr("tryADifferentDrugNameOrClear")
+              : tr("recordEachReceivedAdministeredWastedOrReturned")
           }
           action={
             search
               ? undefined
               : {
-                  label: "Log first entry",
+                  label: tr("logFirstEntry"),
                   onClick: () => {
                     if (!canRecordControlledSubstance) return;
                     setShowForm(true);

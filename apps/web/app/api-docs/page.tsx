@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
 import { WEBHOOK_EVENT_DEFINITIONS } from "@/lib/webhook-events";
 
@@ -1383,6 +1384,7 @@ function MethodBadge({ method }: { method: "GET" | "POST" }) {
 }
 
 function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
+  const tr = useTranslations("appApiDocs");
   return (
     <div className="rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
       <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-700">
@@ -1403,7 +1405,7 @@ function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
         {endpoint.input && (
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">
-              Input
+              {tr("input")}
             </p>
             <pre className="overflow-x-auto rounded bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300">
               {endpoint.input}
@@ -1413,7 +1415,7 @@ function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
         {endpoint.response && (
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">
-              Response
+              {tr("response")}
             </p>
             <pre className="overflow-x-auto rounded bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300">
               {endpoint.response}
@@ -1428,15 +1430,16 @@ function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
 // ── Page ─────────────────────────────────────────────────────
 
 export default function ApiDocsPage() {
+  const tr = useTranslations("appApiDocs");
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Sidebar */}
       <nav className="sticky top-0 hidden h-screen w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 lg:block">
         <div className="mb-6">
           <h2 className="text-lg font-bold text-teal-600 dark:text-teal-400">
-            OpenVPM API
+            {tr("openVPMAPI")}
           </h2>
-          <p className="text-xs text-slate-500">v1.0 Reference</p>
+          <p className="text-xs text-slate-500">{tr("v10Reference")}</p>
         </div>
         <ul className="space-y-1">
           {sections.map((s) => (
@@ -1457,21 +1460,20 @@ export default function ApiDocsPage() {
               href="#webhook-events"
               className="block rounded px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
-              Webhook Events
+              {tr("webhookEvents")}
             </a>
           </li>
         </ul>
 
         <div className="mt-8 border-t border-slate-200 pt-4 dark:border-slate-700">
           <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
-            Base URL
+            {tr("baseURL")}
           </h3>
           <code className="block rounded bg-slate-50 p-2 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             /api/trpc/ + /api/v1/
           </code>
           <p className="mt-3 text-xs text-slate-500">
-            Dashboard procedures use tRPC under <code>/api/trpc</code>. External
-            integrations use API-key REST endpoints under <code>/api/v1</code>.
+            {tr.rich("apiPaths", { code: (chunks) => <code>{chunks}</code> })}
           </p>
         </div>
       </nav>
@@ -1482,42 +1484,36 @@ export default function ApiDocsPage() {
           {/* Header */}
           <div className="mb-12">
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-              OpenVPM API Reference
+              {tr("openVPMAPIReference")}
             </h1>
             <p className="mt-3 text-lg text-slate-600 dark:text-slate-400">
-              Complete API documentation for the OpenVPM veterinary practice
-              management system. The dashboard API uses tRPC, client portal
-              flows use portal tokens, and external integrations use API keys
-              with REST endpoints under <code>/api/v1</code>.
+              {tr.rich("apiIntroduction", { code: (chunks) => <code>{chunks}</code> })}
             </p>
 
             {/* Quick info cards */}
             <div className="mt-6 grid gap-4 sm:grid-cols-3">
               <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
                 <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  Authentication
+                  {tr("authentication")}
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  Dashboard calls use NextAuth session cookies, portal flows use
-                  client tokens, and REST integrations use API keys.
+                  {tr("dashboardCallsUseNextAuthSessionCookiesPortal")}
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
                 <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  Multi-tenancy
+                  {tr("multiTenancy")}
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  All data is scoped to the authenticated user&apos;s practice.
-                  No cross-practice data access is possible.
+                  {tr("allDataIsScopedToTheAuthenticated")}
                 </p>
               </div>
               <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
                 <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  Real-time Events
+                  {tr("realTimeEvents")}
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  Subscribe to the live webhook catalog. Events are HMAC signed
-                  with each subscription secret.
+                  {tr("subscribeToTheLiveWebhookCatalogEvents")}
                 </p>
               </div>
             </div>
@@ -1546,11 +1542,10 @@ export default function ApiDocsPage() {
           <section id="webhook-events" className="mb-12">
             <div className="mb-4 border-b border-slate-200 pb-2 dark:border-slate-700">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                Webhook Events
+                {tr("webhookEvents")}
               </h2>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                Available event types for webhook subscriptions. Payloads are
-                signed with HMAC-SHA256 using the webhook secret.
+                {tr("availableEventTypesForWebhookSubscriptionsPayloads")}
               </p>
             </div>
             <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
@@ -1558,10 +1553,10 @@ export default function ApiDocsPage() {
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800">
                     <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                      Event
+                      {tr("event")}
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                      Description
+                      {tr("description")}
                     </th>
                   </tr>
                 </thead>
@@ -1585,7 +1580,7 @@ export default function ApiDocsPage() {
             {/* Payload example */}
             <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
               <h3 className="mb-2 text-sm font-medium text-slate-900 dark:text-slate-100">
-                Webhook Payload Format
+                {tr("webhookPayloadFormat")}
               </h3>
               <pre className="overflow-x-auto rounded bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300">
                 {`POST https://your-server.com/webhook
@@ -1611,7 +1606,7 @@ X-Webhook-Signature: <hmac-sha256-hex>
             {/* Signature verification */}
             <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
               <h3 className="mb-2 text-sm font-medium text-slate-900 dark:text-slate-100">
-                Verifying Signatures
+                {tr("verifyingSignatures")}
               </h3>
               <pre className="overflow-x-auto rounded bg-slate-50 p-3 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-300">
                 {`import crypto from "crypto";
@@ -1636,16 +1631,16 @@ function verifySignature(
 
           {/* Footer */}
           <footer className="mt-16 border-t border-slate-200 pt-6 text-center text-sm text-slate-500 dark:border-slate-700">
-            <p>OpenVPM &mdash; Open-source veterinary practice management.</p>
+            <p>{tr("openVPMMdashOpenSourceVeterinaryPracticeManagement")}</p>
             <p className="mt-1">
-              API questions? Check the{" "}
+              {tr("aPIQuestionsCheckThe")}{" "}
               <a
                 href="https://github.com/evangauer/openvpm"
                 className="text-teal-600 hover:underline dark:text-teal-400"
               >
-                GitHub repository
+                {tr("gitHubRepository")}
               </a>{" "}
-              or open an issue.
+              {tr("orOpenAnIssue")}
             </p>
           </footer>
         </div>

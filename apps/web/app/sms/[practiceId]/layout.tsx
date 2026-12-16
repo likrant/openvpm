@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PawMark } from "@/components/brand/paw-mark";
@@ -18,6 +19,7 @@ export default async function SmsProgramLayout({
   children: React.ReactNode;
   params: Promise<{ practiceId: string }>;
 }) {
+  const tr = await getTranslations("appSmsPracticeIdLayout");
   const { practiceId } = await params;
   const root = "/sms/" + encodeURIComponent(practiceId);
 
@@ -32,17 +34,17 @@ export default async function SmsProgramLayout({
             <span className="font-heading text-lg font-semibold">OpenVPM</span>
           </Link>
           <nav
-            aria-label="Text messaging policies"
+            aria-label={tr("textMessagingPolicies")}
             className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground"
           >
             <Link href={root + "/opt-in"} className="hover:text-foreground">
-              Consent
+              {tr("consent")}
             </Link>
             <Link href={root + "/privacy"} className="hover:text-foreground">
-              Privacy
+              {tr("privacy")}
             </Link>
             <Link href={root + "/terms"} className="hover:text-foreground">
-              Terms
+              {tr("terms")}
             </Link>
           </nav>
         </div>
@@ -54,7 +56,7 @@ export default async function SmsProgramLayout({
       </main>
       <footer className="border-t border-border bg-card">
         <div className="mx-auto max-w-3xl px-4 py-6 text-center text-xs text-muted-foreground">
-          Text messaging powered by OpenVPM
+          {tr("textMessagingPoweredByOpenVPM")}
         </div>
       </footer>
     </div>

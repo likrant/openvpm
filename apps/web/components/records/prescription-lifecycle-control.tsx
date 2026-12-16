@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import {
   Check,
@@ -57,6 +58,7 @@ export function PrescriptionLifecycleControl({
   timeZone,
   onChanged,
 }: PrescriptionLifecycleControlProps) {
+  const tr = useTranslations("recordsPrescriptionLifecycleControl");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [mode, setMode] = useState<ActionMode | null>(null);
   const [reason, setReason] = useState("");
@@ -143,7 +145,7 @@ export function PrescriptionLifecycleControl({
           ) : (
             <ChevronDown className="mr-1 h-3.5 w-3.5" />
           )}
-          History
+          {tr("history")}
         </Button>
         {canManage && isActive ? (
           <>
@@ -155,16 +157,16 @@ export function PrescriptionLifecycleControl({
               title={
                 canRefill
                   ? isExternalPrescription
-                    ? "Authorize one external-pharmacy refill"
-                    : "Dispense one clinic-stock refill"
+                    ? tr("authorizeOneExternalPharmacyRefill")
+                    : tr("dispenseOneClinicStockRefill")
                   : hasInvalidInventoryLink
-                    ? "The linked inventory prescription is missing a positive dispensing quantity"
-                    : "This prescription has no remaining refills"
+                    ? tr("theLinkedInventoryPrescriptionIsMissingA")
+                    : tr("thisPrescriptionHasNoRemainingRefills")
               }
               onClick={() => openAction("refill")}
             >
               <RotateCcw className="mr-1 h-3.5 w-3.5" />
-              {isExternalPrescription ? "Authorize refill" : "Refill"}
+              {isExternalPrescription ? tr("authorizeRefill") : tr("refill")}
             </Button>
             <Button
               type="button"
@@ -174,7 +176,7 @@ export function PrescriptionLifecycleControl({
               onClick={() => openAction("complete")}
             >
               <Check className="mr-1 h-3.5 w-3.5" />
-              Complete
+              {tr("complete")}
             </Button>
             <Button
               type="button"
@@ -184,7 +186,7 @@ export function PrescriptionLifecycleControl({
               onClick={() => openAction("cancel")}
             >
               <X className="mr-1 h-3.5 w-3.5" />
-              Cancel
+              {tr("cancel")}
             </Button>
           </>
         ) : null}
@@ -195,24 +197,24 @@ export function PrescriptionLifecycleControl({
           <p className="text-sm font-medium">
             {mode === "refill"
               ? isExternalPrescription
-                ? "Authorize external-pharmacy refill"
-                : `Dispense ${prescription.quantity ?? "--"} from inventory`
+                ? tr("authorizeExternalPharmacyRefill")
+                : tr("dispenseFromInventory", { value: String(prescription.quantity ?? "--") })
               : mode === "complete"
-                ? "Complete prescription"
-                : "Cancel prescription"}
+                ? tr("completePrescription")
+                : tr("cancelPrescription")}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {mode === "refill"
               ? isExternalPrescription
-                ? "This records authorization and uses one refill. It does not dispense stock or contact the pharmacy. An optional note is retained in history."
-                : "This deducts the original quantity from stock, records the refill, uses one refill, and creates an unbilled dispense in Billing. Billing staff still confirm the draft invoice or an admin records a no-charge reason."
-              : "Enter a clinical reason (at least 5 characters). The status change is permanent and audited."}
+                ? tr("thisRecordsAuthorizationAndUsesOneRefill")
+                : tr("thisDeductsTheOriginalQuantityFromStock")
+              : tr("enterAClinicalReasonAtLeast5")}
           </p>
           <Textarea
             className="mt-2 min-h-16"
             value={reason}
             maxLength={PRESCRIPTION_LIFECYCLE_REASON_MAX_LENGTH}
-            aria-label={mode === "refill" ? "Refill note" : "Clinical reason"}
+            aria-label={mode === "refill" ? tr("refillNote") : tr("clinicalReason")}
             aria-invalid={
               mode !== "refill" &&
               reason.length > 0 &&
@@ -220,8 +222,8 @@ export function PrescriptionLifecycleControl({
             }
             placeholder={
               mode === "refill"
-                ? "Optional dispensing note"
-                : "Required clinical reason"
+                ? tr("optionalDispensingNote")
+                : tr("requiredClinicalReason")
             }
             onChange={(event) => {
               setReason(event.target.value);
@@ -230,9 +232,7 @@ export function PrescriptionLifecycleControl({
           />
           {mode === "refill" && !isExternalPrescription ? (
             <p className="mt-2 rounded bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
-              Controlled-substance log entries are not automated. If applicable,
-              complete the required controlled drug record separately before
-              dispensing.
+              {tr("controlledSubstanceLogEntriesAreNotAutomated")}
             </p>
           ) : null}
           <div className="mt-2 flex justify-end gap-2">
@@ -243,7 +243,7 @@ export function PrescriptionLifecycleControl({
               disabled={isPending}
               onClick={resetAction}
             >
-              Back
+              {tr("back")}
             </Button>
             <Button
               type="button"
@@ -258,7 +258,7 @@ export function PrescriptionLifecycleControl({
               {isPending ? (
                 <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
               ) : null}
-              Confirm
+              {tr("confirm")}
             </Button>
           </div>
         </div>
@@ -268,13 +268,13 @@ export function PrescriptionLifecycleControl({
         <div className="ml-auto max-w-sm rounded-md border border-border bg-muted/30 p-3">
           {history.isLoading ? (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading history…
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> {tr("loadingHistory")}
             </p>
           ) : history.error || !history.data ? (
             <div className="space-y-2">
               <p className="text-xs text-destructive">
                 {history.error?.message ??
-                  "Unable to load prescription history."}
+                  tr("unableToLoadPrescriptionHistory")}
               </p>
               <Button
                 type="button"
@@ -282,12 +282,12 @@ export function PrescriptionLifecycleControl({
                 size="sm"
                 onClick={() => history.refetch()}
               >
-                Retry
+                {tr("retry")}
               </Button>
             </div>
           ) : history.data.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              No lifecycle history recorded.
+              {tr("noLifecycleHistoryRecorded")}
             </p>
           ) : (
             <ol className="space-y-3">
@@ -309,19 +309,17 @@ export function PrescriptionLifecycleControl({
                   </p>
                   {event.eventType === "refill_dispensed" ? (
                     <p className="text-muted-foreground">
-                      Dispensed {event.quantity}; {event.refillsAfter} refill
-                      {event.refillsAfter === 1 ? "" : "s"} remaining
+                      {tr("dispensed")} {event.quantity}; {tr("refillsLeft", { count: event.refillsAfter })}
                     </p>
                   ) : event.eventType === "refill_authorized" ? (
                     <p className="text-muted-foreground">
-                      External refill authorized; {event.refillsAfter} refill
-                      {event.refillsAfter === 1 ? "" : "s"} remaining
+                      {tr("externalRefillAuthorized")} {tr("refillsLeft", { count: event.refillsAfter })}
                     </p>
                   ) : null}
                   {event.dispenseChargeStatus ? (
                     <p className="mt-1 font-medium">
-                      Billing: {event.dispenseChargeStatus}
-                      {event.dispenseChargeInvoiceId ? " on invoice" : ""}
+                      {tr("billing")} {event.dispenseChargeStatus}
+                      {event.dispenseChargeInvoiceId ? tr("onInvoice") : ""}
                     </p>
                   ) : null}
                   {event.reason ? <p className="mt-1">{event.reason}</p> : null}

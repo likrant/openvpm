@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("whiteboard appointment workflow UI", () => {
   it("does not offer status transitions that the appointment lifecycle rejects", () => {
-    const source = readFileSync("app/(dashboard)/whiteboard/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/whiteboard/page.tsx", "utf8");
 
     expect(source).toContain("Review closeout");
     expect(source).toContain("`/encounters/${appointment.id}#visit-closeout`");
@@ -24,7 +24,7 @@ describe("whiteboard appointment workflow UI", () => {
   });
 
   it("keeps status updates hidden for read-only viewer access", () => {
-    const source = readFileSync("app/(dashboard)/whiteboard/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/whiteboard/page.tsx", "utf8");
 
     expect(source).toContain('import { useSession } from "next-auth/react"');
     expect(source).toContain("function canUpdateWhiteboardStatusRole");
@@ -43,7 +43,7 @@ describe("whiteboard appointment workflow UI", () => {
   });
 
   it("renders whiteboard times in the practice timezone", () => {
-    const source = readFileSync("app/(dashboard)/whiteboard/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/whiteboard/page.tsx", "utf8");
 
     expect(source).toContain("function formatCurrentTime(date: Date, timeZone?: string | null)");
     expect(source).toContain("function formatCurrentDate(date: Date, timeZone?: string | null)");

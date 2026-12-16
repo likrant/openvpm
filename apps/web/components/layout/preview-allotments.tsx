@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
@@ -27,10 +28,11 @@ export function StartFreeTrial({
   disabled?: boolean;
   resumeSetup?: boolean;
 }) {
+  const tr = useTranslations("layoutPreviewAllotments");
   const checkout = trpc.subscription.createCheckout.useMutation({
     onSuccess: ({ url }) => {
       if (isSafeCheckoutRedirectUrl(url)) window.location.assign(url);
-      else toast.error("Checkout is unavailable. Try again in a moment.");
+      else toast.error(tr("checkoutIsUnavailableTryAgainInA"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -51,7 +53,7 @@ export function StartFreeTrial({
         });
       }}
     >
-      {checkout.isPending ? "Opening checkout…" : "Start free trial"}
+      {checkout.isPending ? tr("openingCheckout") : tr("startFreeTrial")}
     </Button>
   );
 }
@@ -61,20 +63,20 @@ export function PreviewAllotments({
 }: {
   remaining: PreviewBalance;
 }) {
+  const tr = useTranslations("layoutPreviewAllotments");
   return (
     <div className="space-y-2 text-sm">
       <ul className="space-y-1">
         {(Object.keys(PREVIEW_LIMITS) as PreviewResource[]).map((resource) => (
           <li key={resource}>
             {resource === "uploadBytes"
-              ? `${Number((remaining.uploadBytes / 1048576).toFixed(2))} of ${PREVIEW_LIMITS.uploadBytes / 1048576} MB of uploads left`
-              : `${remaining[resource]} of ${PREVIEW_LIMITS[resource]} ${PREVIEW_LABELS[resource]} left`}
+              ? tr("ofMBOfUploadsLeft", { value: String(Number((remaining.uploadBytes / 1048576).toFixed(2))), uploadBytes1048576: String(PREVIEW_LIMITS.uploadBytes / 1048576) })
+              : tr("ofLeft", { remainingResource: String(remaining[resource]), pREVIEWLIMITSResource: String(PREVIEW_LIMITS[resource]), pREVIEWLABELSResource: String(PREVIEW_LABELS[resource]) })}
           </li>
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">
-        Each assistant request, Scribe draft, or transcribed audio segment uses
-        one AI action.
+        {tr("eachAssistantRequestScribeDraftOrTranscribed")}
       </p>
       <p className="text-xs text-muted-foreground">{PREVIEW_VERIFY_ADMIN}</p>
     </div>
@@ -82,12 +84,13 @@ export function PreviewAllotments({
 }
 
 export function PreviewRefusalAction({ message }: { message: string | null }) {
+  const tr = useTranslations("layoutPreviewAllotments");
   const { data } = useSession();
   if (!message?.endsWith(TRIAL_ACTION)) return null;
   return data?.user?.role === "admin" ? (
     <StartFreeTrial />
   ) : (
-    <span>Ask your administrator to start the trial.</span>
+    <span>{tr("askYourAdministratorToStartTheTrial")}</span>
   );
 }
 
@@ -100,6 +103,7 @@ export function PreviewPill({
   remaining: PreviewBalance | null;
   refresh: () => void;
 }) {
+  const tr = useTranslations("layoutPreviewAllotments");
   const details = useRef<HTMLDetailsElement>(null);
   const queryClient = useQueryClient();
   useEffect(
@@ -127,12 +131,12 @@ export function PreviewPill({
       }}
     >
       <summary className="cursor-pointer rounded-full border px-3 py-1 text-xs font-medium">
-        <span className="sm:hidden">Preview</span>
+        <span className="sm:hidden">{tr("preview")}</span>
         <span className="hidden sm:inline">{label}</span>
       </summary>
       <div className="fixed right-3 z-50 mt-2 w-64 space-y-3 rounded-lg border bg-card p-4 shadow-lg sm:absolute sm:right-0">
         {remaining && <PreviewAllotments remaining={remaining} />}
-        <p className="text-xs">No charge today. Everything you set up stays.</p>
+        <p className="text-xs">{tr("noChargeTodayEverythingYouSetUp")}</p>
         <StartFreeTrial />
       </div>
     </details>

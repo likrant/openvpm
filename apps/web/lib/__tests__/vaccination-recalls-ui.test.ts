@@ -1,15 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const pageSource = readFileSync(
+const pageSource = readEnglishSource(
   new URL("../../app/(dashboard)/recalls/page.tsx", import.meta.url),
   "utf8"
 );
-const routerSource = readFileSync(
+const routerSource = readEnglishSource(
   new URL("../../server/routers/notifications.ts", import.meta.url),
   "utf8"
 );
-const serviceSource = readFileSync(
+const serviceSource = readEnglishSource(
   new URL("../../server/vaccination-recalls.ts", import.meta.url),
   "utf8"
 );

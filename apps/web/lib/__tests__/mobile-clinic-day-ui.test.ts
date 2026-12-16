@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 const readDashboardPage = (name: string) =>
-  readFileSync(`app/(dashboard)/${name}/page.tsx`, "utf8");
+  readEnglishSource(`app/(dashboard)/${name}/page.tsx`, "utf8");
 
 describe("mobile clinic-day UI", () => {
   it("uses a touch-friendly phone agenda while preserving the full schedule at larger viewports", () => {

@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { fieldPreparationTarget } from "../lib/offline/field-navigation";
 import { FieldShell, type ClinicConnection } from "./field-shell";
 import { createPortal } from "react-dom";
@@ -65,6 +66,7 @@ function download(contents: string, filename: string) {
 }
 
 export function FieldApp() {
+  const tr = useTranslations("offlineFieldApp");
   const online = useOnlineStatus();
   const [connection, setConnection] = useState<ClinicConnection>("checking");
   const [connectionCheck, setConnectionCheck] = useState(0);
@@ -218,7 +220,7 @@ export function FieldApp() {
         vault.current = null;
         setWorkspace(null);
         setNotice(
-          "Offline access expired. Reconnect and sign in to recover and synchronize your work.",
+          tr("offlineAccessExpiredReconnectAndSignIn"),
         );
       });
   }, [clock, workspace, onlineRecovery]);
@@ -248,7 +250,7 @@ export function FieldApp() {
       if (current.current === value) {
         dirtyRef.current = false;
         setDirty(false);
-        setNotice("Encrypted device copy saved");
+        setNotice(tr("encryptedDeviceCopySaved"));
       }
     } catch (e) {
       failed.current = true;
@@ -285,7 +287,7 @@ export function FieldApp() {
     show(next);
     dirtyRef.current = true;
     setDirty(true);
-    setNotice("Saving encrypted device copy…");
+    setNotice(tr("savingEncryptedDeviceCopy"));
   }
   async function unlock() {
     const secret = passphrase;
@@ -405,7 +407,7 @@ export function FieldApp() {
       ),
     });
     setNotice(
-      "Receipt saved on this device. You can print it now and synchronize after reconnecting.",
+      tr("receiptSavedOnThisDeviceYouCan"),
     );
   }
   async function sync(item: FieldEntry) {
@@ -425,7 +427,7 @@ export function FieldApp() {
       ),
     });
     setNotice(
-      "Visit synchronized. Review and sign the note online. The original receipt is unchanged.",
+      tr("visitSynchronizedReviewAndSignTheNote"),
     );
   }
   async function backup() {
@@ -440,7 +442,7 @@ export function FieldApp() {
       `openvpm-field-backup-${new Date().toISOString().slice(0, 10)}.json`,
     );
     setNotice(
-      "Encrypted backup downloaded. Keep it with your passphrase stored separately; restore it only in an empty field workspace.",
+      tr("encryptedBackupDownloadedKeepItWithYour"),
     );
   }
   const canEdit = entry && !locked;
@@ -460,26 +462,25 @@ export function FieldApp() {
         <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-primary">
-              Mobile care
+              {tr("mobileCare")}
             </p>
             <h2 className="mt-1 font-heading text-2xl font-semibold">
-              Your field day
+              {tr("yourFieldDay")}
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Prepare while connected. Record care offline. Synchronize when you
-              return.
+              {tr("prepareWhileConnectedRecordCareOfflineSynchronize")}
             </p>
           </div>
           {workspace && (
             <div
               className="flex flex-wrap gap-3 text-sm"
-              aria-label="Field day status"
+              aria-label={tr("fieldDayStatus")}
             >
               <div className="rounded-lg border bg-background px-4 py-2">
                 <strong>
                   {workspace.entries.filter((e) => !e.started).length}
                 </strong>{" "}
-                ready
+                {tr("ready")}
               </div>
               <div className="rounded-lg border bg-background px-4 py-2">
                 <strong>
@@ -488,7 +489,7 @@ export function FieldApp() {
                       .length
                   }
                 </strong>{" "}
-                in progress
+                {tr("inProgress")}
               </div>
               <div className="rounded-lg border bg-background px-4 py-2">
                 <strong>
@@ -497,7 +498,7 @@ export function FieldApp() {
                       .length
                   }
                 </strong>{" "}
-                awaiting sync
+                {tr("awaitingSync")}
               </div>
             </div>
           )}
@@ -505,19 +506,19 @@ export function FieldApp() {
         {workspace && (
           <div
             className="mb-4 flex flex-wrap justify-between gap-2 rounded-lg border bg-background px-4 py-3 text-sm"
-            aria-label="Device save status"
+            aria-label={tr("deviceSaveStatus")}
           >
             <span>
               {storageFailed
-                ? "Device save failed — keep this tab open"
+                ? tr("deviceSaveFailedKeepThisTabOpen")
                 : dirty
-                  ? "Saving to this device…"
-                  : "Saved on this device · encrypted"}
+                  ? tr("savingToThisDevice")
+                  : tr("savedOnThisDeviceEncrypted")}
             </span>
             <span className="text-muted-foreground">
               {entry?.result
-                ? "Selected visit synced to clinic"
-                : "Device saves are not yet clinic records"}
+                ? tr("selectedVisitSyncedToClinic")
+                : tr("deviceSavesAreNotYetClinicRecords")}
             </span>
           </div>
         )}
@@ -543,42 +544,36 @@ export function FieldApp() {
         )}
         {recovery.current && (
           <p className="mb-4 text-red-800">
-            The newest recovery copy exists only in this tab. Keep it open or
-            download an encrypted backup.
+            {tr("theNewestRecoveryCopyExistsOnlyIn")}
             <Button onClick={() => void run(backup)}>
-              Download recovery backup
+              {tr("downloadRecoveryBackup")}
             </Button>
           </p>
         )}
         {!workspace ? (
           <section className="mx-auto max-w-xl rounded-xl border bg-background p-6 sm:p-8">
             <p className="mb-2 text-xs font-medium uppercase tracking-wider text-primary">
-              {exists ? "Welcome back" : "One-time device setup"}
+              {exists ? tr("welcomeBack") : tr("oneTimeDeviceSetup")}
             </p>
             <h2 className="text-xl font-semibold">
-              {exists ? "Unlock field workspace" : "Prepare a trusted device"}
+              {exists ? tr("unlockFieldWorkspace") : tr("prepareATrustedDevice")}
             </h2>
             <p className="my-3 text-sm">
-              Prepare patients before leaving internet access. Use the same
-              device and browser for the day. Your passphrase encrypts the
-              device copy and cannot be reset. Offline access lasts 24 hours
-              after preparation.
+              {tr("preparePatientsBeforeLeavingInternetAccessUse")}
             </p>
             {!exists && (
               <p className="mb-4 rounded-md bg-surface p-3 text-sm">
-                Choose at least 12 characters. Keep the passphrase somewhere
-                safe; OpenVPM cannot reset it. Next time, you only need to
-                unlock this device.
+                {tr("chooseAtLeast12CharactersKeepThe")}
               </p>
             )}
             {target && (
               <p className="mb-4 text-sm text-primary">
-                Your selected {target.appointmentId ? "appointment" : "patient"}{" "}
-                is ready to prepare after you unlock.
+                {tr("yourSelected")} {target.appointmentId ? tr("appointment") : tr("patient")}{" "}
+                {tr("isReadyToPrepareAfterYouUnlock")}
               </p>
             )}
             <label>
-              Field passphrase
+              {tr("fieldPassphrase")}
               <input
                 className={control}
                 type="password"
@@ -589,7 +584,7 @@ export function FieldApp() {
             </label>
             {!exists && !restore && (
               <label className="mt-3 block">
-                Confirm field passphrase
+                {tr("confirmFieldPassphrase")}
                 <input
                   className={control}
                   type="password"
@@ -610,16 +605,16 @@ export function FieldApp() {
               onClick={() => void run(unlock)}
             >
               {exists || restore
-                ? "Unlock field workspace"
-                : "Create field workspace"}
+                ? tr("unlockFieldWorkspace")
+                : tr("createFieldWorkspace")}
             </Button>
             {!exists && (
               <details className="mt-5">
                 <summary className="cursor-pointer text-sm text-muted-foreground">
-                  Restore a saved backup
+                  {tr("restoreASavedBackup")}
                 </summary>
                 <label className="mt-5 block text-sm">
-                  Restore an encrypted field backup
+                  {tr("restoreAnEncryptedFieldBackup")}
                   <input
                     className={control}
                     type="file"
@@ -632,7 +627,7 @@ export function FieldApp() {
                             throw new Error("Backup is too large.");
                           setRestore(parseFieldBackup(await f.text()));
                           setNotice(
-                            "Enter the backup's original passphrase to restore it.",
+                            tr("enterTheBackupsOriginalPassphraseToRestore"),
                           );
                         });
                     }}
@@ -646,7 +641,7 @@ export function FieldApp() {
               target="_blank"
               rel="noreferrer"
             >
-              Sign in online
+              {tr("signInOnline")}
             </a>
           </section>
         ) : (
@@ -654,11 +649,10 @@ export function FieldApp() {
             <div className="mb-4 grid items-start gap-3 lg:grid-cols-2">
               <details className="rounded-lg border bg-background px-4 py-3">
                 <summary className="cursor-pointer text-sm font-medium">
-                  Device &amp; recovery
+                  {tr("deviceRecovery")}
                 </summary>
                 <p className="mt-3 text-sm text-muted-foreground">
-                  Download a backup before leaving and after important work.
-                  Keep your passphrase separately.
+                  {tr("downloadABackupBeforeLeavingAndAfter")}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
@@ -666,7 +660,7 @@ export function FieldApp() {
                     disabled={busy}
                     onClick={() => void run(backup)}
                   >
-                    Download encrypted backup
+                    {tr("downloadEncryptedBackup")}
                   </Button>
                   <Button
                     variant="outline"
@@ -677,29 +671,27 @@ export function FieldApp() {
                       setWorkspace(null);
                     }}
                   >
-                    Lock workspace
+                    {tr("lockWorkspace")}
                   </Button>
                   <a
                     className="self-center px-2 text-sm underline"
                     href="/offline/index.html"
                   >
-                    Offline chart notes
+                    {tr("offlineChartNotes")}
                   </a>
                 </div>
               </details>
               {target && (
                 <section
                   className="rounded-xl border border-primary/30 bg-background p-4 lg:col-span-2 lg:order-first"
-                  aria-label="Selected field preparation"
+                  aria-label={tr("selectedFieldPreparation")}
                 >
                   <h3 className="font-semibold">
-                    Prepare selected{" "}
-                    {target.appointmentId ? "appointment" : "patient"}
+                    {tr("prepareSelected")}{" "}
+                    {target.appointmentId ? tr("appointment") : tr("patient")}
                   </h3>
                   <p className="my-2 text-sm text-muted-foreground">
-                    Save this chart and service prices on this device for a
-                    field visit. Nothing is prepared until you select the button
-                    below.
+                    {tr("saveThisChartAndServicePricesOn")}
                   </p>
                   <Button
                     disabled={!online || busy || dirty || storageFailed}
@@ -725,8 +717,8 @@ export function FieldApp() {
                       })
                     }
                   >
-                    Prepare selected{" "}
-                    {target.appointmentId ? "appointment" : "patient"}
+                    {tr("prepareSelected")}{" "}
+                    {target.appointmentId ? tr("appointment") : tr("patient")}
                   </Button>
                 </section>
               )}
@@ -735,16 +727,14 @@ export function FieldApp() {
                 open={!workspace.entries.length}
               >
                 <summary className="cursor-pointer font-semibold">
-                  Prepare visits while connected
+                  {tr("prepareVisitsWhileConnected")}
                 </summary>
                 <p className="my-3 text-sm">
-                  Preparation saves a dated snapshot. Select each patient or
-                  appointment you need before leaving. Start the visit in the
-                  field.
+                  {tr("preparationSavesADatedSnapshotSelectEach")}
                 </p>
                 <div className="flex flex-wrap items-end gap-2">
                   <label className="flex-1">
-                    Patient or owner surname
+                    {tr("patientOrOwnerSurname")}
                     <input
                       className={control}
                       value={query}
@@ -761,7 +751,7 @@ export function FieldApp() {
                       )
                     }
                   >
-                    Find patients
+                    {tr("findPatients")}
                   </Button>
                 </div>
                 <ul className="my-3 space-y-2">
@@ -778,14 +768,14 @@ export function FieldApp() {
                         disabled={busy || !online || dirty || storageFailed}
                         onClick={() => void run(() => prepare(p.id))}
                       >
-                        Prepare {p.name}
+                        {tr("prepare")} {p.name}
                       </Button>
                     </li>
                   ))}
                 </ul>
                 <div className="flex flex-wrap items-end gap-2">
                   <label>
-                    Appointments on this device's date
+                    {tr("appointmentsOnThisDevicesDate")}
                     <input
                       className={control}
                       type="date"
@@ -810,7 +800,7 @@ export function FieldApp() {
                       })
                     }
                   >
-                    Find my appointments
+                    {tr("findMyAppointments")}
                   </Button>
                 </div>
                 <ul>
@@ -829,7 +819,7 @@ export function FieldApp() {
                           void run(() => prepare(v.patientId, v.id))
                         }
                       >
-                        Prepare appointment
+                        {tr("prepareAppointment")}
                       </Button>
                     </li>
                   ))}
@@ -837,14 +827,13 @@ export function FieldApp() {
               </details>
             </div>
             <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-              <nav aria-label="Prepared visits" className="space-y-2">
+              <nav aria-label={tr("preparedVisits")} className="space-y-2">
                 <h3 className="mb-3 text-sm font-semibold">
-                  Patients on this device
+                  {tr("patientsOnThisDevice")}
                 </h3>
                 {!workspace.entries.length && (
                   <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-                    No patients prepared yet. Use the preparation panel above
-                    while connected.
+                    {tr("noPatientsPreparedYetUseThePreparation")}
                   </p>
                 )}
                 {workspace.entries.map((e) => (
@@ -862,12 +851,12 @@ export function FieldApp() {
                     <strong className="block">{e.packet.patient.name}</strong>
                     <span className="text-sm text-muted-foreground">
                       {e.result
-                        ? "Synchronized"
+                        ? tr("synchronized")
                         : e.submission
-                          ? "Receipt saved · awaiting sync"
+                          ? tr("receiptSavedAwaitingSync")
                           : e.started
-                            ? "Visit in progress"
-                            : "Ready to start"}
+                            ? tr("visitInProgress")
+                            : tr("readyToStart")}
                     </span>
                   </button>
                 ))}
@@ -880,21 +869,20 @@ export function FieldApp() {
                     </h2>
                     <p>
                       {entry.packet.patient.species} ·{" "}
-                      {entry.packet.patient.breed ?? "Breed not recorded"}
+                      {entry.packet.patient.breed ?? tr("breedNotRecorded")}
                     </p>
                     <p className="mt-2">
                       {entry.packet.client.name} ·{" "}
-                      {entry.packet.client.phone ?? "No phone recorded"}
+                      {entry.packet.client.phone ?? tr("noPhoneRecorded")}
                     </p>
                     <p>{entry.packet.client.address}</p>
                     <p className="mt-3 text-sm text-muted-foreground">
-                      Prepared{" "}
-                      {new Date(entry.packet.preparedAt).toLocaleString()} ·
-                      Offline until{" "}
+                      {tr("prepared")}{" "}
+                      {new Date(entry.packet.preparedAt).toLocaleString()} {tr("offlineUntil")}{" "}
                       {new Date(entry.packet.expiresAt).toLocaleString()}
                     </p>
                     <div className="mt-4 rounded-lg bg-amber-50 p-3">
-                      <strong>Recorded allergies</strong>
+                      <strong>{tr("recordedAllergies")}</strong>
                       {entry.packet.allergies.length ? (
                         <ul>
                           {entry.packet.allergies.map((a, i) => (
@@ -904,15 +892,15 @@ export function FieldApp() {
                           ))}
                         </ul>
                       ) : (
-                        <p>No allergies recorded in this snapshot.</p>
+                        <p>{tr("noAllergiesRecordedInThisSnapshot")}</p>
                       )}
                     </div>
                     <details className="mt-4">
                       <summary className="cursor-pointer font-medium">
-                        Medication, vaccination and chart history
+                        {tr("medicationVaccinationAndChartHistory")}
                       </summary>
                       <h3 className="mt-3 font-semibold">
-                        Medications recorded active at preparation
+                        {tr("medicationsRecordedActiveAtPreparation")}
                       </h3>
                       <ul>
                         {entry.packet.medications.map((m, i) => (
@@ -923,19 +911,18 @@ export function FieldApp() {
                         ))}
                       </ul>
                       <h3 className="mt-3 font-semibold">
-                        Latest recorded vaccinations
+                        {tr("latestRecordedVaccinations")}
                       </h3>
                       <ul>
                         {entry.packet.vaccinations.map((v, i) => (
                           <li key={i}>
                             {v.name} ·{" "}
-                            {new Date(v.administeredAt).toLocaleDateString()} ·
-                            Due {v.nextDueDate ?? "not recorded"}
+                            {new Date(v.administeredAt).toLocaleDateString()} {tr("due")} {v.nextDueDate ?? tr("notRecorded")}
                           </li>
                         ))}
                       </ul>
                       <h3 className="mt-3 font-semibold">
-                        Latest finalized visit notes
+                        {tr("latestFinalizedVisitNotes")}
                       </h3>
                       {entry.packet.history.map((n, i) => (
                         <div key={i} className="my-3">
@@ -948,7 +935,7 @@ export function FieldApp() {
                           ))}
                         </div>
                       ))}
-                      <h3 className="mt-3 font-semibold">Latest chart notes</h3>
+                      <h3 className="mt-3 font-semibold">{tr("latestChartNotes")}</h3>
                       {entry.packet.notes.map((n, i) => (
                         <p key={i} className="my-2 whitespace-pre-wrap">
                           {n.content}
@@ -979,20 +966,19 @@ export function FieldApp() {
                           })
                         }
                       >
-                        Start field visit
+                        {tr("startFieldVisit")}
                       </Button>
                     )}
                     {expired && (
                       <p className="mt-3 text-amber-900">
-                        Offline preparation expired. Existing issued receipts
-                        can still be synchronized after signing in online.
+                        {tr("offlinePreparationExpiredExistingIssuedReceiptsCan")}
                       </p>
                     )}
                   </section>
                   {entry.started && (
                     <nav
                       className="sticky top-0 z-10 flex flex-wrap gap-2 rounded-xl border bg-background p-2 shadow-sm"
-                      aria-label="Visit sections"
+                      aria-label={tr("visitSections")}
                     >
                       {(
                         [
@@ -1014,13 +1000,12 @@ export function FieldApp() {
                   )}
                   <section
                     hidden={!entry.started || section !== "notes"}
-                    aria-label="Visit note"
+                    aria-label={tr("visitNote")}
                     className="rounded-xl border bg-background p-4 sm:p-5"
                   >
-                    <h2 className="text-xl font-semibold">Visit note</h2>
+                    <h2 className="text-xl font-semibold">{tr("visitNote")}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Notes save on this device. Review and sign online after
-                      synchronization.
+                      {tr("notesSaveOnThisDeviceReviewAnd")}
                     </p>
                     {Object.entries(labels).map(([key, label]) => (
                       <label key={key} className="mt-3 block">
@@ -1049,27 +1034,27 @@ export function FieldApp() {
                       variant="outline"
                       onClick={() => setSection("treatments")}
                     >
-                      Continue to treatments
+                      {tr("continueToTreatments")}
                     </Button>
                   </section>
                   <section
                     hidden={!entry.started || section !== "treatments"}
-                    aria-label="Services and charges"
+                    aria-label={tr("servicesAndCharges")}
                     className="rounded-xl border bg-background p-4 sm:p-5"
                   >
                     <h2 className="text-xl font-semibold">
-                      Services and charges
+                      {tr("servicesAndCharges")}
                     </h2>
                     <div className="my-3 flex items-end gap-2">
                       <label className="flex-1">
-                        Prepared service
+                        {tr("preparedService")}
                         <select
                           className={control}
                           disabled={locked}
                           value={serviceId}
                           onChange={(e) => setServiceId(e.target.value)}
                         >
-                          <option value="">Choose a service</option>
+                          <option value="">{tr("chooseAService")}</option>
                           {entry.packet.services
                             .filter(
                               (s) =>
@@ -1096,7 +1081,7 @@ export function FieldApp() {
                           setServiceId("");
                         }}
                       >
-                        Add charge
+                        {tr("addCharge")}
                       </Button>
                     </div>
                     {totals?.lines.map((line) => (
@@ -1108,10 +1093,10 @@ export function FieldApp() {
                           {line.name} · {dollars(line.lineTotalCents)}
                         </span>
                         <label className="w-24">
-                          Quantity
+                          {tr("quantity")}
                           <input
                             className={control}
-                            aria-label={`Quantity for ${line.name}`}
+                            aria-label={tr("quantityFor", { name: String(line.name) })}
                             type="number"
                             min="1"
                             max="100"
@@ -1146,31 +1131,29 @@ export function FieldApp() {
                             })
                           }
                         >
-                          Remove
+                          {tr("remove")}
                         </Button>
                       </div>
                     ))}
                     <p className="mt-4">
-                      Subtotal {dollars(totals?.subtotalCents ?? 0)} · Tax{" "}
+                      {tr("subtotal")} {dollars(totals?.subtotalCents ?? 0)} {tr("tax")}{" "}
                       {dollars(totals?.taxCents ?? 0)} ·{" "}
-                      <strong>Total {dollars(totals?.totalCents ?? 0)}</strong>
+                      <strong>{tr("total")} {dollars(totals?.totalCents ?? 0)}</strong>
                     </p>
                     <p className="mt-2 text-sm text-muted-foreground">
-                      Service charges only. Product stock and medication
-                      dispensing remain online.
+                      {tr("serviceChargesOnlyProductStockAndMedication")}
                     </p>
                   </section>
                   <section
                     hidden={!entry.started || section !== "treatments"}
-                    aria-label="Vaccinations given"
+                    aria-label={tr("vaccinationsGiven")}
                     className="rounded-xl border bg-background p-4 sm:p-5"
                   >
                     <h2 className="text-xl font-semibold">
-                      Vaccinations given
+                      {tr("vaccinationsGiven")}
                     </h2>
                     <p className="my-2 text-sm">
-                      Each vaccination must match a charge. Administration time
-                      is preserved when synchronized.
+                      {tr("eachVaccinationMustMatchAChargeAdministration")}
                     </p>
                     {entry.draft.vaccinations.map((v, i) => (
                       <fieldset
@@ -1178,7 +1161,7 @@ export function FieldApp() {
                         disabled={locked}
                         className="my-4 rounded-lg border p-4"
                       >
-                        <legend>Vaccination {i + 1}</legend>
+                        <legend>{tr("vaccination")} {i + 1}</legend>
                         <div className="grid gap-3 sm:grid-cols-2">
                           {(
                             [
@@ -1216,7 +1199,7 @@ export function FieldApp() {
                             </label>
                           ))}
                           <label>
-                            Service charge
+                            {tr("serviceCharge")}
                             <select
                               className={control}
                               value={v.serviceId}
@@ -1275,7 +1258,7 @@ export function FieldApp() {
                             </label>
                           ))}
                           <label>
-                            Dose type
+                            {tr("doseType")}
                             <select
                               className={control}
                               value={v.doseType}
@@ -1295,13 +1278,13 @@ export function FieldApp() {
                                 })
                               }
                             >
-                              <option value="initial">Initial</option>
-                              <option value="booster">Booster</option>
+                              <option value="initial">{tr("initial")}</option>
+                              <option value="booster">{tr("booster")}</option>
                             </select>
                           </label>
                         </div>
                         <p className="my-2 text-sm">
-                          Recorded at{" "}
+                          {tr("recordedAt")}{" "}
                           {new Date(v.administeredAt).toLocaleString()}
                         </p>
                         <Button
@@ -1314,7 +1297,7 @@ export function FieldApp() {
                             })
                           }
                         >
-                          Remove vaccination
+                          {tr("removeVaccination")}
                         </Button>
                       </fieldset>
                     ))}
@@ -1357,28 +1340,28 @@ export function FieldApp() {
                         });
                       }}
                     >
-                      Add vaccination
+                      {tr("addVaccination")}
                     </Button>
                     <Button
                       className="ml-2 mt-4"
                       variant="outline"
                       onClick={() => setSection("checkout")}
                     >
-                      Continue to checkout
+                      {tr("continueToCheckout")}
                     </Button>
                   </section>
                   <section
                     hidden={!entry.started || section !== "checkout"}
-                    aria-label="Payment and receipt"
+                    aria-label={tr("paymentAndReceipt")}
                     className="rounded-xl border bg-background p-4 sm:p-5"
                   >
                     <h2 className="text-xl font-semibold">
-                      Payment and receipt
+                      {tr("paymentAndReceipt")}
                     </h2>
                     {!entry.submission && (
                       <>
                         <label className="my-3 block">
-                          Payment received
+                          {tr("paymentReceived")}
                           <select
                             className={control}
                             disabled={locked}
@@ -1402,16 +1385,16 @@ export function FieldApp() {
                             }
                           >
                             <option value="none">
-                              No payment — itemized bill
+                              {tr("noPaymentItemizedBill")}
                             </option>
-                            <option value="cash">Cash</option>
-                            <option value="check">Check</option>
+                            <option value="cash">{tr("cash")}</option>
+                            <option value="check">{tr("check")}</option>
                           </select>
                         </label>
                         {entry.draft.payment && (
                           <>
                             <label>
-                              Amount received
+                              {tr("amountReceived")}
                               <input
                                 className={control}
                                 disabled={locked}
@@ -1436,14 +1419,14 @@ export function FieldApp() {
                                     e.target.value =
                                       entry.draft.payment!.amount;
                                     setError(
-                                      "Enter a positive payment no greater than the visit total.",
+                                      tr("enterAPositivePaymentNoGreaterThan"),
                                     );
                                   }
                                 }}
                               />
                             </label>
                             <label className="mt-3 block">
-                              Check/reference (optional)
+                              {tr("checkReferenceOptional")}
                               <input
                                 className={control}
                                 disabled={locked}
@@ -1464,7 +1447,7 @@ export function FieldApp() {
                       </>
                     )}
                     <div className="my-4 rounded-lg bg-surface p-4 text-sm">
-                      <h3 className="mb-2 font-semibold">Review this visit</h3>
+                      <h3 className="mb-2 font-semibold">{tr("reviewThisVisit")}</h3>
                       {totals?.lines.map((line) => (
                         <p key={line.id} className="flex justify-between gap-4">
                           <span>
@@ -1474,41 +1457,39 @@ export function FieldApp() {
                         </p>
                       ))}
                       <p className="mt-2 flex justify-between border-t pt-2">
-                        <span>Tax</span>
+                        <span>{tr("tax2")}</span>
                         <span>{dollars(totals?.taxCents ?? 0)}</span>
                       </p>
                       <p className="flex justify-between font-semibold">
-                        <span>Total</span>
+                        <span>{tr("total")}</span>
                         <span>{dollars(totals?.totalCents ?? 0)}</span>
                       </p>
                       {entry.submission && (
                         <p className="mt-3">
                           {entry.draft.payment
-                            ? `Received ${dollars(Math.round(Number(entry.draft.payment.amount) * 100))} by ${entry.draft.payment.method}${entry.draft.payment.reference ? ` · ${entry.draft.payment.reference}` : ""}`
-                            : "No payment received"}
+                            ? tr("receivedBy", { value: String(dollars(Math.round(Number(entry.draft.payment.amount) * 100))), method: String(entry.draft.payment.method), value3: String(entry.draft.payment.reference ? ` · ${entry.draft.payment.reference}` : "") })
+                            : tr("noPaymentReceived")}
                         </p>
                       )}
                       <p className="mt-3 text-muted-foreground">
-                        {entry.draft.vaccinations.length} vaccination records ·{" "}
+                        {entry.draft.vaccinations.length} {tr("vaccinationRecords")}{" "}
                         {entry.result
-                          ? "Synced to clinic"
+                          ? tr("syncedToClinic")
                           : entry.submission
-                            ? "Receipt issued · awaiting sync"
-                            : "Not yet issued"}
+                            ? tr("receiptIssuedAwaitingSync")
+                            : tr("notYetIssued")}
                       </p>
                     </div>
                     <p className="my-3">
-                      Balance for this visit:{" "}
-                      <strong>{dollars(totals?.balanceCents ?? 0)}</strong>.
-                      Prior account balances are not included.
+                      {tr.rich("visitBalance", {
+                        strong: (chunks) => <strong>{chunks}</strong>,
+                        balance: dollars(totals?.balanceCents ?? 0),
+                      })}
                     </p>
                     {!entry.submission ? (
                       <>
                         <p className="my-3 text-sm">
-                          Review the details before issuing. Issuing saves an
-                          immutable bill/receipt on this device; corrections
-                          need online reconciliation. Clinical signing remains
-                          online.
+                          {tr("reviewTheDetailsBeforeIssuingIssuingSaves")}
                         </p>
                         <Button
                           disabled={
@@ -1516,7 +1497,7 @@ export function FieldApp() {
                           }
                           onClick={() => void run(seal)}
                         >
-                          Issue field receipt
+                          {tr("issueFieldReceipt")}
                         </Button>
                       </>
                     ) : (
@@ -1526,14 +1507,14 @@ export function FieldApp() {
                           disabled={busy || dirty || storageFailed}
                           onClick={() => window.print()}
                         >
-                          Print receipt / Save PDF
+                          {tr("printReceiptSavePDF")}
                         </Button>
                         {!entry.result && (
                           <Button
                             disabled={!online || busy || dirty || storageFailed}
                             onClick={() => void run(() => sync(entry))}
                           >
-                            Synchronize visit
+                            {tr("synchronizeVisit")}
                           </Button>
                         )}
                         {entry.result && (
@@ -1543,7 +1524,7 @@ export function FieldApp() {
                             target="_blank"
                             rel="noreferrer"
                           >
-                            Review and sign online
+                            {tr("reviewAndSignOnline")}
                           </a>
                         )}
                       </div>
@@ -1565,7 +1546,7 @@ export function FieldApp() {
                           })
                         }
                       >
-                        Remove synchronized device copy
+                        {tr("removeSynchronizedDeviceCopy")}
                       </Button>
                     )}
                   </section>
@@ -1573,7 +1554,7 @@ export function FieldApp() {
                     createPortal(<FieldReceipt entry={entry} />, document.body)}
                 </article>
               ) : (
-                <p className="p-5">Prepare or select a visit to begin.</p>
+                <p className="p-5">{tr("prepareOrSelectAVisitToBegin")}</p>
               )}
             </div>
           </>
@@ -1584,6 +1565,7 @@ export function FieldApp() {
 }
 
 function FieldReceipt({ entry }: { entry: FieldEntry }) {
+  const tr = useTranslations("offlineFieldApp");
   const { packet, visit } = entry.submission!;
   const total = validateFieldSubmission(entry.submission!);
   return (
@@ -1595,25 +1577,25 @@ function FieldReceipt({ entry }: { entry: FieldEntry }) {
           .join(" · ")}
       </p>
       <h2 className="my-4 text-xl">
-        {visit.payment ? "Payment receipt" : "Itemized bill"}
+        {visit.payment ? tr("paymentReceipt") : tr("itemizedBill")}
       </h2>
-      <p>Field reference: {packet.id}</p>
+      <p>{tr("fieldReference")} {packet.id}</p>
       <p>
-        Issued:{" "}
+        {tr("issued")}{" "}
         {new Date(visit.issuedAt).toLocaleString("en-US", {
           timeZone: packet.practice.timezone,
         })}{" "}
         ({packet.practice.timezone})
       </p>
       <p>
-        {packet.client.name} · Patient: {packet.patient.name}
+        {packet.client.name} {tr("patient2")} {packet.patient.name}
       </p>
       <table className="my-5 w-full text-left">
         <thead>
           <tr>
-            <th>Service</th>
-            <th>Quantity</th>
-            <th>Amount</th>
+            <th>{tr("service")}</th>
+            <th>{tr("quantity")}</th>
+            <th>{tr("amount")}</th>
           </tr>
         </thead>
         <tbody>
@@ -1626,18 +1608,16 @@ function FieldReceipt({ entry }: { entry: FieldEntry }) {
           ))}
         </tbody>
       </table>
-      <p>Subtotal {dollars(total.subtotalCents)}</p>
-      <p>Tax {dollars(total.taxCents)}</p>
-      <p>Total {dollars(total.totalCents)}</p>
+      <p>{tr("subtotal")} {dollars(total.subtotalCents)}</p>
+      <p>{tr("tax2")} {dollars(total.taxCents)}</p>
+      <p>{tr("total")} {dollars(total.totalCents)}</p>
       <p>
-        Received {dollars(total.paidCents)}{" "}
-        {visit.payment ? `by ${visit.payment.method}` : ""}
+        {tr("received")} {dollars(total.paidCents)}{" "}
+        {visit.payment ? tr("by", { method: String(visit.payment.method) }) : ""}
       </p>
-      <p>Remaining for this visit {dollars(total.balanceCents)}</p>
+      <p>{tr("remainingForThisVisit")} {dollars(total.balanceCents)}</p>
       <p className="mt-5 text-sm">
-        Recorded in the field. Clinic synchronization was pending when issued.
-        This reference identifies the same receipt after synchronization. Prior
-        account balances are excluded.
+        {tr("recordedInTheFieldClinicSynchronizationWas")}
       </p>
     </section>
   );

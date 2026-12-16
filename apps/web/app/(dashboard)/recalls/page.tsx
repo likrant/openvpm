@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -43,6 +44,7 @@ function clinicalDate(value: string): string {
 }
 
 export default function VaccinationRecallsPage() {
+  const tr = useTranslations("recalls");
   const { data: session, status: sessionStatus } = useSession();
   const canOperate = canOperateRecalls(session?.user?.role);
   const utils = trpc.useUtils();
@@ -92,7 +94,7 @@ export default function VaccinationRecallsPage() {
     const count = patientIds.length;
     if (
       !window.confirm(
-        `Send vaccination reminders to ${count} ${count === 1 ? "patient" : "patients"} now? Delivery will use each client's eligible channel and will be logged in Communications.`
+        tr("sendVaccinationRemindersToNowDeliveryWill", { count: String(count), value: String(count === 1 ? "patient" : "patients") })
       )
     ) {
       return;
@@ -104,7 +106,7 @@ export default function VaccinationRecallsPage() {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Checking recall access...
+        {tr("checkingRecallAccess")}
       </div>
     );
   }
@@ -113,8 +115,8 @@ export default function VaccinationRecallsPage() {
     return (
       <EmptyState
         icon={ShieldCheck}
-        title="Vaccination recalls are restricted"
-        description="Administrators, veterinarians, and front desk staff can review and send recalls."
+        title={tr("vaccinationRecallsAreRestricted")}
+        description={tr("administratorsVeterinariansAndFrontDeskStaffCan")}
       />
     );
   }
@@ -123,7 +125,7 @@ export default function VaccinationRecallsPage() {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Building the recall preview...
+        {tr("buildingTheRecallPreview")}
       </div>
     );
   }
@@ -132,9 +134,9 @@ export default function VaccinationRecallsPage() {
     return (
       <EmptyState
         icon={AlertTriangle}
-        title="Could not load vaccination recalls"
-        description={preview.error?.message ?? "The preview returned no data."}
-        action={{ label: "Retry", onClick: () => preview.refetch() }}
+        title={tr("couldNotLoadVaccinationRecalls")}
+        description={preview.error?.message ?? tr("thePreviewReturnedNoData")}
+        action={{ label: tr("retry"), onClick: () => preview.refetch() }}
       />
     );
   }
@@ -145,12 +147,10 @@ export default function VaccinationRecallsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="font-heading text-xl font-semibold">
-            Vaccination recalls
+            {tr("vaccinationRecalls")}
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Review overdue patients before anything sends. Sample records,
-            reserved contacts, opt-outs, suppressions, and repeat sends are
-            blocked automatically.
+            {tr("reviewOverduePatientsBeforeAnythingSendsSample")}
           </p>
         </div>
         <Button
@@ -163,20 +163,20 @@ export default function VaccinationRecallsPage() {
           <RefreshCw
             className={`h-4 w-4 ${preview.isFetching ? "animate-spin" : ""}`}
           />
-          Refresh preview
+          {tr("refreshPreview")}
         </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <RecallMetric label="Overdue patients" value={data.total} icon={Syringe} />
+        <RecallMetric label={tr("overduePatients")} value={data.total} icon={Syringe} />
         <RecallMetric
-          label="Ready to send"
+          label={tr("readyToSend")}
           value={data.eligible}
           icon={CheckCircle2}
         />
-        <RecallMetric label="Blocked" value={data.blocked} icon={AlertTriangle} />
+        <RecallMetric label={tr("blocked")} value={data.blocked} icon={AlertTriangle} />
         <RecallMetric
-          label="Already reminded"
+          label={tr("alreadyReminded")}
           value={data.alreadySent}
           icon={Clock3}
         />
@@ -185,12 +185,9 @@ export default function VaccinationRecallsPage() {
       <Card>
         <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
           <div>
-            <CardTitle>Recipient preview</CardTitle>
+            <CardTitle>{tr("recipientPreview")}</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              Select up to {MAX_BATCH_SIZE} eligible patients. Sending is always
-              a deliberate action and requires confirmation. The same exact
-              overdue-vaccine set can only be sent once; a newly overdue or
-              newly recorded vaccine creates a new recall snapshot.
+              {tr("selectUpTo")} {MAX_BATCH_SIZE} {tr("eligiblePatientsSendingIsAlwaysADeliberate")}
             </p>
           </div>
           <Button
@@ -203,15 +200,15 @@ export default function VaccinationRecallsPage() {
             ) : (
               <Send className="h-4 w-4" />
             )}
-            Send selected ({selectedEligibleIds.length})
+            {tr("sendSelected")}{selectedEligibleIds.length})
           </Button>
         </CardHeader>
         <CardContent>
           {data.recipients.length === 0 ? (
             <EmptyState
               icon={CheckCircle2}
-              title="No overdue vaccination recalls"
-              description="Active patients with a latest vaccination due date in the past will appear here."
+              title={tr("noOverdueVaccinationRecalls")}
+              description={tr("activePatientsWithALatestVaccinationDue")}
             />
           ) : (
             <div className="overflow-x-auto">
@@ -220,7 +217,7 @@ export default function VaccinationRecallsPage() {
                   <tr className="border-b border-border text-left text-muted-foreground">
                     <th className="w-10 py-3 pr-3 font-medium">
                       <Checkbox
-                        aria-label="Select all eligible recall recipients"
+                        aria-label={tr("selectAllEligibleRecallRecipients")}
                         checked={allEligibleSelected}
                         disabled={eligibleRecipients.length === 0}
                         onChange={(event) => {
@@ -238,11 +235,11 @@ export default function VaccinationRecallsPage() {
                         }}
                       />
                     </th>
-                    <th className="py-3 pr-4 font-medium">Patient / client</th>
-                    <th className="py-3 pr-4 font-medium">Overdue vaccines</th>
-                    <th className="py-3 pr-4 font-medium">Delivery</th>
-                    <th className="py-3 pr-4 font-medium">Eligibility</th>
-                    <th className="py-3 text-right font-medium">Action</th>
+                    <th className="py-3 pr-4 font-medium">{tr("patientClient")}</th>
+                    <th className="py-3 pr-4 font-medium">{tr("overdueVaccines")}</th>
+                    <th className="py-3 pr-4 font-medium">{tr("delivery")}</th>
+                    <th className="py-3 pr-4 font-medium">{tr("eligibility")}</th>
+                    <th className="py-3 text-right font-medium">{tr("action")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -255,7 +252,7 @@ export default function VaccinationRecallsPage() {
                       >
                         <td className="py-4 pr-3">
                           <Checkbox
-                            aria-label={`Select ${recipient.patientName}`}
+                            aria-label={tr("select", { patientName: String(recipient.patientName) })}
                             checked={eligible && selected.has(recipient.patientId)}
                             disabled={!eligible || sendReminders.isPending}
                             onChange={(event) =>
@@ -287,7 +284,7 @@ export default function VaccinationRecallsPage() {
                                   {vaccine.vaccineName}
                                 </span>{" "}
                                 <span className="text-xs text-muted-foreground">
-                                  due {clinicalDate(vaccine.nextDueDate)}
+                                  {tr("due")} {clinicalDate(vaccine.nextDueDate)}
                                 </span>
                               </li>
                             ))}
@@ -300,7 +297,7 @@ export default function VaccinationRecallsPage() {
                             </Badge>
                           ) : recipient.channel === "email" ? (
                             <Badge variant="secondary" className="gap-1">
-                              <Mail className="h-3 w-3" /> Email
+                              <Mail className="h-3 w-3" /> {tr("email")}
                             </Badge>
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
@@ -313,10 +310,10 @@ export default function VaccinationRecallsPage() {
                         </td>
                         <td className="py-4 pr-4">
                           {eligible ? (
-                            <Badge variant="success">Ready</Badge>
+                            <Badge variant="success">{tr("ready")}</Badge>
                           ) : recipient.status === "already_sent" ? (
                             <div>
-                              <Badge variant="outline">Already reminded</Badge>
+                              <Badge variant="outline">{tr("alreadyReminded")}</Badge>
                               {recipient.lastSentAt ? (
                                 <p className="mt-1 text-xs text-muted-foreground">
                                   {new Date(recipient.lastSentAt).toLocaleString()}
@@ -325,7 +322,7 @@ export default function VaccinationRecallsPage() {
                             </div>
                           ) : (
                             <div className="max-w-xs">
-                              <Badge variant="warning">Blocked</Badge>
+                              <Badge variant="warning">{tr("blocked")}</Badge>
                               <p className="mt-1 text-xs text-muted-foreground">
                                 {recipient.blockMessage}
                               </p>
@@ -339,7 +336,7 @@ export default function VaccinationRecallsPage() {
                             disabled={!eligible || sendReminders.isPending}
                             onClick={() => sendPatients([recipient.patientId])}
                           >
-                            Send
+                            {tr("send")}
                           </Button>
                         </td>
                       </tr>

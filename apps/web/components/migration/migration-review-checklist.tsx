@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCopy, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ function readCompleted(): StepId[] {
 }
 
 export function MigrationReviewChecklist() {
+  const tr = useTranslations("migrationMigrationReviewChecklist");
   const [completed, setCompleted] = useState<StepId[]>([]);
   const [ready, setReady] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -102,17 +104,15 @@ export function MigrationReviewChecklist() {
           <div>
             <div className="flex items-center gap-2 text-primary">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              <CardTitle>Data validation guide</CardTitle>
+              <CardTitle>{tr("dataValidationGuide")}</CardTitle>
             </div>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-              Work through a small, representative sample before relying on the
-              imported history. Your checklist stays in this browser session
-              and is never written to clinic records.
+              {tr("workThroughASmallRepresentativeSampleBefore")}
             </p>
           </div>
           <div className="min-w-40 rounded-lg border border-border bg-background p-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="font-medium">Review progress</span>
+              <span className="font-medium">{tr("reviewProgress")}</span>
               <span className="tabular-nums text-muted-foreground">
                 {completed.length}/{reviewSteps.length}
               </span>
@@ -120,7 +120,7 @@ export function MigrationReviewChecklist() {
             <div
               className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
               role="progressbar"
-              aria-label="Migration review progress"
+              aria-label={tr("migrationReviewProgress")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progress}
@@ -134,15 +134,15 @@ export function MigrationReviewChecklist() {
         </div>
       </CardHeader>
       <CardContent className="space-y-5 p-4 sm:p-6">
-        <nav aria-label="Data validation shortcuts" className="flex flex-wrap gap-2">
+        <nav aria-label={tr("dataValidationShortcuts")} className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
-            <Link href="/clients">Find a familiar client</Link>
+            <Link href="/clients">{tr("findAFamiliarClient")}</Link>
           </Button>
           <Button asChild variant="outline">
-            <Link href="/patients">Find a familiar patient</Link>
+            <Link href="/patients">{tr("findAFamiliarPatient")}</Link>
           </Button>
           <Button asChild variant="ghost">
-            <Link href="#archive-records">Browse imported history</Link>
+            <Link href="#archive-records">{tr("browseImportedHistory")}</Link>
           </Button>
         </nav>
 
@@ -188,25 +188,22 @@ export function MigrationReviewChecklist() {
 
         <div className="flex flex-col gap-3 rounded-lg border border-dashed border-border p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-medium">Found something that looks wrong?</p>
+            <p className="font-medium">{tr("foundSomethingThatLooksWrong")}</p>
             <p className="mt-1 text-sm leading-5 text-muted-foreground">
-              Copy a privacy-safe report outline. Use only the OpenVPM record
-              reference—never paste names, contact information, medical detail,
-              or old-system identifiers into email or chat.
+              {tr("copyAPrivacySafeReportOutlineUse")}
             </p>
             <p className="mt-2 text-sm font-medium text-foreground">
-              Completing this checklist records no approval and never releases
-              protected review mode.
+              {tr("completingThisChecklistRecordsNoApprovalAnd")}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={copyIssueTemplate}>
               <ClipboardCopy className="mr-2 h-4 w-4" aria-hidden="true" />
               {copyState === "copied"
-                ? "Template copied"
+                ? tr("templateCopied")
                 : copyState === "failed"
-                  ? "Copy unavailable"
-                  : "Copy safe issue template"}
+                  ? tr("copyUnavailable")
+                  : tr("copySafeIssueTemplate")}
             </Button>
             {completed.length ? (
               <Button
@@ -215,7 +212,7 @@ export function MigrationReviewChecklist() {
                 onClick={() => setCompleted([])}
               >
                 <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
-                Reset
+                {tr("reset")}
               </Button>
             ) : null}
           </div>

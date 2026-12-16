@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { PreviewAllotments, PreviewRefusalAction, StartFreeTrial } from "@/components/layout/preview-allotments";
 import { ImportRowIssues } from "@/components/settings/import-row-issues";
 
@@ -59,10 +60,9 @@ import {
 import { useWelcome } from "@/components/welcome/welcome-provider";
 import { cn, isValidEmail } from "@/lib/utils";
 import { toast } from "sonner";
-import { regionDefaults } from "@/lib/locale/format";
+import { CLINIC_CURRENCIES, regionDefaults } from "@/lib/locale/format";
 import {
   supportsInvoiceCardCurrency,
-  UNSUPPORTED_INVOICE_CARD_CURRENCY_MESSAGE,
 } from "@/lib/billing/invoice-card-currency";
 import {
   CLINIC_REGION_OPTIONS,
@@ -169,22 +169,24 @@ type Tab =
   | "booking"
   | "billing";
 
-const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
-  { id: "practice", label: "Practice Info", icon: Settings },
-  { id: "locations", label: "Locations", icon: MapPin },
-  { id: "staff", label: "Staff", icon: Users },
-  { id: "appointmentTypes", label: "Appointment Types", icon: Calendar },
-  { id: "rooms", label: "Rooms", icon: DoorOpen },
-  { id: "services", label: "Services & Pricing", icon: ReceiptText },
-  { id: "data", label: "Data", icon: Database },
-  { id: "templates", label: "Templates", icon: Layers },
-  { id: "wellness", label: "Wellness Plans", icon: HeartPulse },
-  { id: "messaging", label: "Messaging", icon: MessageSquare },
-  { id: "booking", label: "Online Booking", icon: Globe },
-  { id: "billing", label: "Plan & Billing", icon: CreditCard },
-];
+function getTabsLabels(tr: ReturnType<typeof useTranslations<"settings">>) {
+  const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
+    { id: "practice", label: tr("labelPracticeInfo"), icon: Settings },
+    { id: "locations", label: tr("labelLocations"), icon: MapPin },
+    { id: "staff", label: tr("labelStaff"), icon: Users },
+    { id: "appointmentTypes", label: tr("labelAppointmentTypes"), icon: Calendar },
+    { id: "rooms", label: tr("labelRooms"), icon: DoorOpen },
+    { id: "services", label: tr("labelServicesPricing"), icon: ReceiptText },
+    { id: "data", label: tr("labelData"), icon: Database },
+    { id: "templates", label: tr("labelTemplates"), icon: Layers },
+    { id: "wellness", label: tr("labelWellnessPlans"), icon: HeartPulse },
+    { id: "messaging", label: tr("labelMessaging"), icon: MessageSquare },
+    { id: "booking", label: tr("labelOnlineBooking"), icon: Globe },
+    { id: "billing", label: tr("labelPlanBilling"), icon: CreditCard },
+  ];
+  return tabs;
+}
 
-const CURRENCIES = ["usd", "gbp", "eur", "cad", "aud", "jpy", "mxn"];
 
 const PRESET_COLORS = [
   "#0d9488",
@@ -287,6 +289,7 @@ function SettingsLoadError({
   title?: string;
   onRetry?: () => void;
 }) {
+  const tr = useTranslations("settings");
   return (
     <div className="rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
       <div className="flex items-start gap-2">
@@ -301,7 +304,7 @@ function SettingsLoadError({
               onClick={onRetry}
               className="mt-3"
             >
-              Retry
+              {tr("retry")}
             </Button>
           ) : null}
         </div>
@@ -311,6 +314,7 @@ function SettingsLoadError({
 }
 
 function TrustedProxyNotice() {
+  const tr = useTranslations("settings");
   const notices = trpc.settings.deploymentNotices.useQuery(undefined, {
     staleTime: Infinity,
   });
@@ -323,32 +327,22 @@ function TrustedProxyNotice() {
         {data.proxyNotForwarding ? (
           <>
             <p className="font-medium">
-              Your proxy isn&apos;t forwarding client addresses
+              {tr("yourProxyIsntForwardingClientAddresses")}
             </p>
             <p className="mt-1">
-              <code>OPENVPM_TRUSTED_PROXY_HOPS</code> is set, but requests
-              arrive from{" "}
+              <code>{tr("oPENVPMTRUSTEDPROXYHOPS")}</code> {tr("isSetButRequestsArriveFrom")}{" "}
               {data.proxyNotForwarding.address
-                ? `an internal address (${data.proxyNotForwarding.address})`
-                : "no client address"}
-              , which is usually the proxy itself. Per-IP sign-in limits are
-              off until the proxy sends <code>X-Forwarded-For</code>;
-              per-account limits still apply. If staff only connect from
-              inside your network, this is expected. See &ldquo;Reverse
-              proxies and sign-in limits&rdquo; in the README.
+                ? tr("anInternalAddress", { address: String(data.proxyNotForwarding.address) })
+                : tr("noClientAddress")}
+              {tr("whichIsUsuallyTheProxyItselfPer")} <code>{tr("xForwardedFor")}</code>{tr("perAccountLimitsStillApplyIfStaff")}
             </p>
           </>
         ) : (
           <>
-            <p className="font-medium">Reverse proxy not configured</p>
+            <p className="font-medium">{tr("reverseProxyNotConfigured")}</p>
             <p className="mt-1">
-              OpenVPM can&apos;t verify client addresses, so per-IP sign-in
-              limits are off; per-account limits still apply. Only if you
-              run a reverse proxy in front of OpenVPM: set{" "}
-              <code>OPENVPM_TRUSTED_PROXY_HOPS</code> to the number of proxies
-              in front of the app and restart. See &ldquo;Reverse proxies and
-              sign-in limits&rdquo; in the README for nginx, Caddy, and Traefik
-              settings.
+              {tr("openVPMCantVerifyClientAddressesSoPer")}{" "}
+              <code>{tr("oPENVPMTRUSTEDPROXYHOPS")}</code> {tr("toTheNumberOfProxiesInFront")}
             </p>
           </>
         )}
@@ -373,6 +367,8 @@ export default function SettingsPage() {
 }
 
 function SettingsPageInner() {
+  const tr = useTranslations("settings");
+  const tabs = getTabsLabels(tr);
   const { data: session, status } = useSession();
   const { openWelcome } = useWelcome();
   const searchParams = useSearchParams();
@@ -385,7 +381,7 @@ function SettingsPageInner() {
     return (
       <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Checking settings access...
+        {tr("checkingSettingsAccess")}
       </div>
     );
   }
@@ -394,9 +390,9 @@ function SettingsPageInner() {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <ShieldAlert className="h-12 w-12 text-muted-foreground mb-4" />
-        <h2 className="font-heading text-xl font-semibold">Access Denied</h2>
+        <h2 className="font-heading text-xl font-semibold">{tr("accessDenied")}</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Only administrators can access practice settings.
+          {tr("onlyAdministratorsCanAccessPracticeSettings")}
         </p>
       </div>
     );
@@ -406,9 +402,9 @@ function SettingsPageInner() {
     <div className="min-w-0 w-full max-w-full overflow-hidden">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-heading text-xl font-semibold">Settings</h2>
+          <h2 className="font-heading text-xl font-semibold">{tr("settings")}</h2>
           <p className="text-sm text-muted-foreground">
-            Practice configuration and staff management
+            {tr("practiceConfigurationAndStaffManagement")}
           </p>
         </div>
         <Button
@@ -418,7 +414,7 @@ function SettingsPageInner() {
           onClick={openWelcome}
         >
           <Compass className="mr-2 h-4 w-4" />
-          Guides
+          {tr("guides")}
         </Button>
       </div>
 
@@ -428,7 +424,7 @@ function SettingsPageInner() {
         {/* Section nav: horizontal scroll on small screens, vertical on lg+ */}
         <nav
           className="min-w-0 max-w-full overflow-hidden lg:w-56 lg:shrink-0"
-          aria-label="Settings sections"
+          aria-label={tr("settingsSections")}
         >
           <div className="flex w-full max-w-full gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
             {tabs.map((tab) => {
@@ -473,6 +469,7 @@ function SettingsPageInner() {
 }
 
 function DemoEmailPreferencePreview() {
+  const tr = useTranslations("settings");
   const [enabled, setEnabled] = useState(false);
   return (
     <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3">
@@ -482,12 +479,12 @@ function DemoEmailPreferencePreview() {
         aria-describedby="demo-email-preference-description"
       />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">Product guidance and feedback</span>
+        <span className="block text-sm font-medium">{tr("productGuidanceAndFeedback")}</span>
         <span
           id="demo-email-preference-description"
           className="mt-1 block text-xs leading-5 text-muted-foreground"
         >
-          Setup tips, product updates, and requests for feedback.
+          {tr("setupTipsProductUpdatesAndRequestsFor")}
         </span>
       </span>
     </label>
@@ -496,6 +493,8 @@ function DemoEmailPreferencePreview() {
 
 // ── Practice Info ───────────────────────────────────────────
 function PracticeInfoTab() {
+  const regions = new Intl.DisplayNames([useLocale()], { type: "region" });
+  const tr = useTranslations("settings");
   const utils = trpc.useUtils();
   const {
     data: practice,
@@ -515,7 +514,7 @@ function PracticeInfoTab() {
         utils.settings.getPractice.invalidate(),
         utils.settings.getMarketingEmailPreference.invalidate(),
       ]);
-      toast.success("Practice info updated");
+      toast.success(tr("practiceInfoUpdated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -528,7 +527,7 @@ function PracticeInfoTab() {
     onSuccess: () => {
       utils.settings.getPractice.invalidate();
       utils.settings.getBranding.invalidate();
-      toast.success("Branding updated");
+      toast.success(tr("brandingUpdated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -540,8 +539,8 @@ function PracticeInfoTab() {
         utils.settings.getMarketingEmailPreference.invalidate();
         toast.success(
           preference.enabled
-            ? "Optional OpenVPM emails turned on"
-            : "Optional OpenVPM emails turned off",
+            ? tr("optionalOpenVPMEmailsTurnedOn")
+            : tr("optionalOpenVPMEmailsTurnedOff"),
         );
       },
       onError: (err) => toast.error(err.message),
@@ -599,7 +598,7 @@ function PracticeInfoTab() {
         utils.settings.getPractice.invalidate(),
         utils.settings.getBranding.invalidate(),
       ]);
-      toast.success("Logo saved");
+      toast.success(tr("logoSaved"));
     } catch (err) {
       if (logoUploadAttemptRef.current === attempt) {
         logoUploadAttemptRef.current = settleManagedUploadAttempt(attempt, {
@@ -645,8 +644,8 @@ function PracticeInfoTab() {
     return (
       <EmptyState
         icon={Settings}
-        title="Practice settings unavailable"
-        description="The practice profile could not be found for this account."
+        title={tr("practiceSettingsUnavailable")}
+        description={tr("thePracticeProfileCouldNotBeFound")}
       />
     );
   }
@@ -699,14 +698,14 @@ function PracticeInfoTab() {
         {/* ── Practice details ── */}
         <div className="space-y-6 rounded-lg border border-border bg-card p-6">
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Practice details</h3>
+            <h3 className="text-sm font-semibold">{tr("practiceDetails")}</h3>
             <p className="text-xs text-muted-foreground">
-              Your practice name, contact info, and timezone.
+              {tr("yourPracticeNameContactInfoAndTimezone")}
             </p>
           </div>
           <div className="grid gap-4">
             <label className="space-y-1.5">
-              <span className="text-sm font-medium">Practice Name</span>
+              <span className="text-sm font-medium">{tr("practiceName")}</span>
               <Input
                 maxLength={PRACTICE_NAME_MAX_LENGTH}
                 value={current.name}
@@ -714,7 +713,7 @@ function PracticeInfoTab() {
               />
             </label>
             <label className="space-y-1.5">
-              <span className="text-sm font-medium">Address</span>
+              <span className="text-sm font-medium">{tr("address")}</span>
               <Input
                 maxLength={SETTINGS_ADDRESS_MAX_LENGTH}
                 value={current.address}
@@ -723,7 +722,7 @@ function PracticeInfoTab() {
             </label>
             <div className="grid grid-cols-2 gap-4">
               <label className="space-y-1.5">
-                <span className="text-sm font-medium">Phone</span>
+                <span className="text-sm font-medium">{tr("phone")}</span>
                 <Input
                   maxLength={SETTINGS_PHONE_MAX_LENGTH}
                   value={current.phone}
@@ -731,7 +730,7 @@ function PracticeInfoTab() {
                 />
               </label>
               <label className="space-y-1.5">
-                <span className="text-sm font-medium">Email</span>
+                <span className="text-sm font-medium">{tr("email")}</span>
                 <Input
                   type="email"
                   maxLength={SETTINGS_EMAIL_MAX_LENGTH}
@@ -741,7 +740,7 @@ function PracticeInfoTab() {
               </label>
             </div>
             <label className="space-y-1.5">
-              <span className="text-sm font-medium">Website</span>
+              <span className="text-sm font-medium">{tr("website")}</span>
               <Input
                 maxLength={SETTINGS_WEBSITE_MAX_LENGTH}
                 value={current.website}
@@ -749,7 +748,7 @@ function PracticeInfoTab() {
               />
             </label>
             <label className="space-y-1.5">
-              <span className="text-sm font-medium">Timezone</span>
+              <span className="text-sm font-medium">{tr("timezone")}</span>
               <select
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 value={current.timezone}
@@ -768,43 +767,42 @@ function PracticeInfoTab() {
         {/* ── Region & Tax ── */}
         <div className="space-y-6 rounded-lg border border-border bg-card p-6">
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Region &amp; Tax</h3>
+            <h3 className="text-sm font-semibold">{tr("regionTax")}</h3>
             <p className="text-xs text-muted-foreground">
-              Controls invoice currency, tax rate, and date formatting. Choosing
-              a country prefills the usual defaults — adjust as needed.
+              {tr("controlsInvoiceCurrencyTaxRateAndDate")}
             </p>
             {!supportsInvoiceCardCurrency(current.currency) ? (
               <p className="text-xs text-muted-foreground" role="status">
-                {UNSUPPORTED_INVOICE_CARD_CURRENCY_MESSAGE}
+                {tr("unsupportedCardCurrency")}
               </p>
             ) : null}
           </div>
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-4">
               <label className="space-y-1.5">
-                <span className="text-sm font-medium">Country</span>
+                <span className="text-sm font-medium">{tr("country")}</span>
                 <select
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   value={current.country}
                   onChange={(e) => handleCountryChange(e.target.value)}
                   required
                 >
-                  <option value="">Choose your clinic country</option>
+                  <option value="">{tr("chooseYourClinicCountry")}</option>
                   {CLINIC_REGION_OPTIONS.map((c) => (
                     <option key={c.code} value={c.code}>
-                      {c.label}
+                      {regions.of(c.code) ?? c.label}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="space-y-1.5">
-                <span className="text-sm font-medium">Currency</span>
+                <span className="text-sm font-medium">{tr("currency")}</span>
                 <select
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   value={current.currency}
                   onChange={(e) => handleChange("currency", e.target.value)}
                 >
-                  {CURRENCIES.map((c) => (
+                  {CLINIC_CURRENCIES.map((c) => (
                     <option key={c} value={c}>
                       {c.toUpperCase()}
                     </option>
@@ -814,7 +812,7 @@ function PracticeInfoTab() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <label className="space-y-1.5">
-                <span className="text-sm font-medium">Tax / VAT rate (%)</span>
+                <span className="text-sm font-medium">{tr("taxVATRate")}</span>
                 <Input
                   type="number"
                   step="0.01"
@@ -828,7 +826,7 @@ function PracticeInfoTab() {
               </label>
               <label className="space-y-1.5">
                 <span className="text-sm font-medium">
-                  VAT number (optional)
+                  {tr("vATNumberOptional")}
                 </span>
                 <Input
                   maxLength={SETTINGS_VAT_NUMBER_MAX_LENGTH}
@@ -843,22 +841,21 @@ function PracticeInfoTab() {
         {/* ── Branding ── */}
         <div className="space-y-6 rounded-lg border border-border bg-card p-6">
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Branding</h3>
+            <h3 className="text-sm font-semibold">{tr("branding")}</h3>
             <p className="text-xs text-muted-foreground">
-              Your logo and accent color appear across OpenVPM. Changes save
-              immediately.
+              {tr("yourLogoAndAccentColorAppearAcross")}
             </p>
           </div>
           <div className="grid gap-5">
             {/* Logo */}
             <div className="space-y-2">
-              <span className="text-sm font-medium">Logo</span>
+              <span className="text-sm font-medium">{tr("logo")}</span>
               <div className="flex items-center gap-4">
                 {practice.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={practice.logoUrl}
-                    alt="Practice logo"
+                    alt={tr("practiceLogo")}
                     className="h-14 w-14 rounded-lg border border-border object-cover"
                   />
                 ) : (
@@ -889,10 +886,10 @@ function PracticeInfoTab() {
                     ) : (
                       <Upload className="mr-2 h-4 w-4" />
                     )}
-                    {practice.logoUrl ? "Replace logo" : "Upload logo"}
+                    {practice.logoUrl ? tr("replaceLogo") : tr("uploadLogo")}
                   </Button>
                   <p className="mt-1.5 text-xs text-muted-foreground">
-                    PNG, JPG, or WebP. Square images work best.
+                    {tr("pNGJPGOrWebPSquareImagesWork")}
                   </p>
                   {logoUploadError ? (
                     <div className="mt-2 flex items-center gap-2 text-xs text-destructive">
@@ -905,7 +902,7 @@ function PracticeInfoTab() {
                           onClick={() => void handleLogoUpload()}
                           className="font-medium underline underline-offset-2 disabled:opacity-50"
                         >
-                          Try again
+                          {tr("tryAgain")}
                         </button>
                       ) : null}
                     </div>
@@ -916,7 +913,7 @@ function PracticeInfoTab() {
 
             {/* Accent color */}
             <div className="space-y-2">
-              <span className="text-sm font-medium">Accent color</span>
+              <span className="text-sm font-medium">{tr("accentColor")}</span>
               <AccentColorPicker
                 value={currentBrandColor}
                 onChange={(c) => brandingMutation.mutate({ brandColor: c })}
@@ -929,11 +926,11 @@ function PracticeInfoTab() {
         {/* ── OpenVPM email preferences ── */}
         <div className="space-y-5 rounded-lg border border-border bg-card p-6">
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold">Emails from OpenVPM</h3>
+            <h3 className="text-sm font-semibold">{tr("emailsFromOpenVPM")}</h3>
             <p className="text-xs text-muted-foreground">
               {marketingEmailPreference?.preview
-                ? "Try the sample clinic’s email setting. Your choice applies only to this preview and resets when you leave Practice Info."
-                : "Controls optional email OpenVPM sends to your clinic, not messages your clinic sends to pet owners."}
+                ? tr("tryTheSampleClinicsEmailSettingYour")
+                : tr("controlsOptionalEmailOpenVPMSendsToYour")}
             </p>
           </div>
 
@@ -942,7 +939,7 @@ function PracticeInfoTab() {
           ) : marketingEmailPreferenceError ? (
             <div className="space-y-3" role="alert">
               <p className="text-sm text-destructive">
-                We couldn&apos;t load this email preference.
+                {tr("weCouldntLoadThisEmailPreference")}
               </p>
               <Button
                 type="button"
@@ -950,7 +947,7 @@ function PracticeInfoTab() {
                 size="sm"
                 onClick={() => void refetchMarketingEmailPreference()}
               >
-                Try again
+                {tr("tryAgain")}
               </Button>
             </div>
           ) : (
@@ -974,17 +971,15 @@ function PracticeInfoTab() {
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">
-                    Product guidance and feedback
+                    {tr("productGuidanceAndFeedback")}
                   </span>
                   <span
                     id="marketing-email-preference-description"
                     className="mt-1 block text-xs leading-5 text-muted-foreground"
                   >
-                    Occasional setup tips, product updates, trial guidance, and
-                    requests for feedback. Turn this off to stop marketing and
-                    research email
+                    {tr("occasionalSetupTipsProductUpdatesTrialGuidance")}
                     {marketingEmailPreference?.recipientEmail
-                      ? ` to ${marketingEmailPreference.recipientEmail}`
+                      ? tr("to", { recipientEmail: String(marketingEmailPreference.recipientEmail) })
                       : ""}
                     .
                   </span>
@@ -1007,25 +1002,23 @@ function PracticeInfoTab() {
                   marketingEmailPreference?.enabled ? (
                 <p className="text-xs text-emerald-700" role="status">
                   {marketingEmailMutation.data.enabled
-                    ? "Optional OpenVPM emails are on."
-                    : "Optional OpenVPM emails are off."}
+                    ? tr("optionalOpenVPMEmailsAreOn")
+                    : tr("optionalOpenVPMEmailsAreOff")}
                 </p>
               ) : null}
 
               <div className="rounded-md bg-muted/50 p-3">
                 <p className="text-sm font-medium">
-                  Account, security, and billing email
+                  {tr("accountSecurityAndBillingEmail")}
                 </p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Required for sign-in, receipts, payment issues, and critical
-                  service notices. These cannot be turned off here.
+                  {tr("requiredForSignInReceiptsPaymentIssues")}
                 </p>
               </div>
 
               {marketingEmailPreference?.configurable === false ? (
                 <p className="text-xs text-amber-700" role="status">
-                  Add a practice email above, save your changes, then manage
-                  optional email here.
+                  {tr("addAPracticeEmailAboveSaveYour")}
                 </p>
               ) : null}
             </div>
@@ -1054,7 +1047,7 @@ function PracticeInfoTab() {
         ) : (
           <Save className="mr-2 h-4 w-4" />
         )}
-        Save Changes
+        {tr("saveChanges")}
       </Button>
     </div>
   );
@@ -1069,6 +1062,7 @@ type LocationForm = {
 };
 
 function LocationsTab() {
+  const tr = useTranslations("settings");
   const utils = trpc.useUtils();
   const {
     data: locationList,
@@ -1089,7 +1083,7 @@ function LocationsTab() {
       invalidateLocationState();
       setShowAdd(false);
       setAddForm({ name: "", address: "", phone: "", isPrimary: false });
-      toast.success("Location created");
+      toast.success(tr("locationCreated"));
     },
     onError: (err) => toast.error(err.message),
   });
@@ -1097,14 +1091,14 @@ function LocationsTab() {
     onSuccess: () => {
       invalidateLocationState();
       setEditingId(null);
-      toast.success("Location updated");
+      toast.success(tr("locationUpdated"));
     },
     onError: (err) => toast.error(err.message),
   });
   const setPrimaryMutation = trpc.settings.setPrimaryLocation.useMutation({
     onSuccess: () => {
       invalidateLocationState();
-      toast.success("Primary location updated");
+      toast.success(tr("primaryLocationUpdated"));
     },
     onError: (err) => toast.error(err.message),
   });
@@ -1112,7 +1106,7 @@ function LocationsTab() {
     onSuccess: () => {
       invalidateLocationState();
       setConfirmDelete(null);
-      toast.success("Location retired");
+      toast.success(tr("locationRetired"));
     },
     onError: (err) => toast.error(err.message),
   });
@@ -1158,7 +1152,7 @@ function LocationsTab() {
   if (locationsMissing) {
     return (
       <SettingsLoadError
-        title="Could not load locations"
+        title={tr("couldNotLoadLocations")}
         message="The locations request finished without returning data. Try loading it again before editing practice locations."
         onRetry={() => void refetchLocations()}
       />
@@ -1195,10 +1189,9 @@ function LocationsTab() {
     <div className="max-w-4xl space-y-4">
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-sm font-semibold">Practice Locations</h3>
+          <h3 className="text-sm font-semibold">{tr("practiceLocations")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Locations power texting setup, room assignment, reminders, and
-            hosted billing quantity.
+            {tr("locationsPowerTextingSetupRoomAssignmentReminders")}
           </p>
         </div>
         <Button
@@ -1211,22 +1204,22 @@ function LocationsTab() {
           className="gap-2"
         >
           <Plus className="h-4 w-4" />
-          Add Location
+          {tr("addLocation")}
         </Button>
       </div>
 
       {showAdd ? (
         <div className="rounded-lg border border-border bg-card p-4">
-          <h3 className="text-sm font-semibold">New Location</h3>
+          <h3 className="text-sm font-semibold">{tr("newLocation")}</h3>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Input
-              placeholder="Location name"
+              placeholder={tr("locationName")}
               maxLength={LOCATION_NAME_MAX_LENGTH}
               value={addForm.name}
               onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
             />
             <Input
-              placeholder="Phone"
+              placeholder={tr("phone")}
               maxLength={SETTINGS_PHONE_MAX_LENGTH}
               value={addForm.phone}
               onChange={(e) =>
@@ -1234,7 +1227,7 @@ function LocationsTab() {
               }
             />
             <Input
-              placeholder="Address"
+              placeholder={tr("address")}
               maxLength={SETTINGS_ADDRESS_MAX_LENGTH}
               value={addForm.address}
               onChange={(e) =>
@@ -1251,7 +1244,7 @@ function LocationsTab() {
                 setAddForm({ ...addForm, isPrimary: e.target.checked })
               }
             />
-            Make this the primary location
+            {tr("makeThisThePrimaryLocation")}
           </label>
           <div className="mt-4 flex gap-2">
             <Button
@@ -1266,10 +1259,10 @@ function LocationsTab() {
               ) : (
                 <Save className="mr-2 h-4 w-4" />
               )}
-              Create
+              {tr("create")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowAdd(false)}>
-              Cancel
+              {tr("cancel")}
             </Button>
           </div>
         </div>
@@ -1279,9 +1272,9 @@ function LocationsTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="px-4 py-3 text-left font-medium">Location</th>
-              <th className="px-4 py-3 text-left font-medium">Contact</th>
-              <th className="px-4 py-3 text-right font-medium">Actions</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("location")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("contact")}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr("actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1306,7 +1299,7 @@ function LocationsTab() {
                         />
                         <Input
                           value={editForm.address}
-                          placeholder="Address"
+                          placeholder={tr("address")}
                           maxLength={SETTINGS_ADDRESS_MAX_LENGTH}
                           onChange={(e) =>
                             setEditForm({
@@ -1323,12 +1316,12 @@ function LocationsTab() {
                           {location.isPrimary ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                               <Star className="h-3 w-3" />
-                              Primary
+                              {tr("primary")}
                             </span>
                           ) : null}
                         </div>
                         <p className="mt-1 text-muted-foreground">
-                          {location.address || "No address on file"}
+                          {location.address || tr("noAddressOnFile")}
                         </p>
                       </div>
                     )}
@@ -1337,14 +1330,14 @@ function LocationsTab() {
                     {isEditing ? (
                       <Input
                         value={editForm.phone}
-                        placeholder="Phone"
+                        placeholder={tr("phone")}
                         maxLength={SETTINGS_PHONE_MAX_LENGTH}
                         onChange={(e) =>
                           setEditForm({ ...editForm, phone: e.target.value })
                         }
                       />
                     ) : (
-                      location.phone || "No phone"
+                      location.phone || tr("noPhone")
                     )}
                   </td>
                   <td className="px-4 py-3 align-top">
@@ -1428,8 +1421,8 @@ function LocationsTab() {
                   <EmptyState
                     className="border-0 bg-transparent p-8"
                     icon={MapPin}
-                    title="No active locations configured"
-                    description="Add a location to power rooms, reminders, texting setup, and hosted billing quantities."
+                    title={tr("noActiveLocationsConfigured")}
+                    description={tr("addALocationToPowerRoomsReminders")}
                   />
                 </td>
               </tr>
@@ -1439,7 +1432,7 @@ function LocationsTab() {
       </div>
       {activeLocationCount <= 1 ? (
         <p className="text-xs text-muted-foreground">
-          A practice must keep at least one active location.
+          {tr("aPracticeMustKeepAtLeastOne")}
         </p>
       ) : null}
     </div>
@@ -1478,6 +1471,7 @@ function redirectToClientPaymentUrl(url: unknown) {
 const CHECKOUT_CONFIRM_WAIT_MS = 60_000;
 
 function BillingTab() {
+  const tr = useTranslations("settings");
   const utils = trpc.useUtils();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1529,7 +1523,7 @@ function BillingTab() {
   const refreshPaymentAccount = trpc.billing.refreshPaymentAccount.useMutation({
     onSuccess: () => {
       utils.billing.paymentAccountStatus.invalidate();
-      toast.success("Client payment status refreshed");
+      toast.success(tr("clientPaymentStatusRefreshed"));
     },
     onError: (e) => toast.error(e.message),
   });
@@ -1550,7 +1544,7 @@ function BillingTab() {
   if (billingError) {
     return (
       <SettingsLoadError
-        title="Could not load billing details"
+        title={tr("couldNotLoadBillingDetails")}
         message={billingError.message}
         onRetry={() => void refetchBilling()}
       />
@@ -1568,7 +1562,7 @@ function BillingTab() {
   if (!data) {
     return (
       <SettingsLoadError
-        title="Could not load billing details"
+        title={tr("couldNotLoadBillingDetails")}
         message="The billing details request finished without returning data. Try loading it again."
         onRetry={() => void refetchBilling()}
       />
@@ -1584,14 +1578,11 @@ function BillingTab() {
             <div className="flex items-center gap-3">
               <Check className="h-5 w-5 text-green-600" />
               <h3 className="font-heading text-lg font-semibold">
-                Self-hosted — all features unlocked
+                {tr("selfHostedAllFeaturesUnlocked")}
               </h3>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">
-              You&apos;re running OpenVPM on your own infrastructure. Every
-              feature is available and there&apos;s no subscription — free
-              forever. Plans below are how the managed OpenVPM Cloud is priced,
-              for reference.
+              {tr("youreRunningOpenVPMOnYourOwnInfrastructure")}
             </p>
           </div>
           <ClientPaymentProcessingSection
@@ -1637,16 +1628,16 @@ function BillingTab() {
     <div className="min-w-0 w-full max-w-full space-y-6">
       {checkoutStatus === "cancelled" && checkoutReturn?.from === "signup" && pendingTrial ? (
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
-          <p className="font-medium">Your clinic is saved</p>
+          <p className="font-medium">{tr("yourClinicIsSaved")}</p>
           <p className="mt-1 text-muted-foreground">
-            {`Checkout was canceled and nothing was charged. Start your ${TRIAL_DAYS}-day free trial below whenever you're ready, and your clinic opens with everything you set up.`}
+            {tr("checkoutWasCanceledAndNothingWasCharged", { tRIALDAYS: String(TRIAL_DAYS) })}
           </p>
         </div>
       ) : checkoutStatus === "cancelled" ? (
         <div className="rounded-lg border border-border bg-muted/50 p-4 text-sm">
-          <p className="font-medium">Checkout was canceled</p>
+          <p className="font-medium">{tr("checkoutWasCanceled")}</p>
           <p className="mt-1 text-muted-foreground">
-            Nothing changed. Choose a schedule whenever you are ready.
+            {tr("nothingChangedChooseAScheduleWheneverYou")}
           </p>
         </div>
       ) : null}
@@ -1655,13 +1646,13 @@ function BillingTab() {
           role="status"
           className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
         >
-          <p className="font-medium">Your billing details were received</p>
+          <p className="font-medium">{tr("yourBillingDetailsWereReceived")}</p>
           <p className="mt-1">
             {data.hasFullAccess
-              ? "Your subscription is confirmed."
+              ? tr("yourSubscriptionIsConfirmed")
               : checkoutReturn?.from === "signup"
-                ? "OpenVPM is confirming your trial with Stripe. Your clinic opens as soon as it's confirmed, usually within a few seconds. If it takes longer, refresh this page."
-                : "OpenVPM is confirming the subscription now."}
+                ? tr("openVPMIsConfirmingYourTrialWithStripe")
+                : tr("openVPMIsConfirmingTheSubscriptionNow")}
           </p>
         </div>
       ) : null}
@@ -1675,37 +1666,37 @@ function BillingTab() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-medium text-primary">
-                  OpenVPM Cloud
+                  {tr("openVPMCloud")}
                 </p>
                 <Badge
                   variant={data.billingStatus === "active" ? "success" : "info"}
                 >
                   {pendingTrial
-                    ? "Trial not started"
+                    ? tr("trialNotStarted")
                     : data.billingStatus === "trialing"
-                    ? `${daysLeft} trial day${daysLeft === 1 ? "" : "s"} left`
+                    ? tr("trialDayLeft", { daysLeft: String(daysLeft), value: String(daysLeft === 1 ? "" : "s") })
                     : data.billingStatus.replace("_", " ")}
                 </Badge>
               </div>
               <h3 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
                 {pendingTrial
-                  ? "Start your free trial"
+                  ? tr("startYourFreeTrial")
                   : firstActivation
-                  ? "Activate your account"
-                  : "Your Cloud subscription"}
+                  ? tr("activateYourAccount")
+                  : tr("yourCloudSubscription")}
               </h3>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
                 {pendingTrial && data.previewActive && data.previewRemaining
-                  ? "Your preview includes the allowances below. Start your free trial to keep working. No charge today. Everything you set up stays."
+                  ? tr("yourPreviewIncludesTheAllowancesBelowStart")
                   : pendingTrial && data.previewActive
-                  ? `Your setup is saved. Add your card securely in Stripe Checkout to start your ${TRIAL_DAYS}-day trial and unlock email, texting, and AI. No charge today.`
+                  ? tr("yourSetupIsSavedAddYourCard", { tRIALDAYS: String(TRIAL_DAYS) })
                   : previewEnded
-                  ? `Your preview has ended and everything you set up is saved. Add your card securely in Stripe Checkout to start your ${TRIAL_DAYS}-day trial and pick up where you left off. No charge today.`
+                  ? tr("yourPreviewHasEndedAndEverythingYou", { tRIALDAYS: String(TRIAL_DAYS) })
                   : pendingTrial
-                  ? `Add your card securely in Stripe Checkout to start your ${TRIAL_DAYS}-day trial. No charge today.`
+                  ? tr("addYourCardSecurelyInStripeCheckout", { tRIALDAYS: String(TRIAL_DAYS) })
                   : firstActivation
-                  ? "Choose a billing schedule, then add your payment details in secure Stripe Checkout. Your workspace and trial stay exactly as they are."
-                  : `${currentPlan?.name ?? "Cloud"} keeps your clinic workspace active with unlimited staff.`}
+                  ? tr("chooseABillingScheduleThenAddYour")
+                  : tr("keepsYourClinicWorkspaceActiveWithUnlimited", { value: String(currentPlan?.name ?? "Cloud") })}
               </p>
             </div>
           </div>
@@ -1717,8 +1708,7 @@ function BillingTab() {
             <div className="mb-5 flex gap-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
-                Cloud is in read-only mode. Activating billing restores full
-                access without changing your records.
+                {tr("cloudIsInReadOnlyModeActivating")}
               </p>
             </div>
           ) : null}
@@ -1727,9 +1717,7 @@ function BillingTab() {
             <div className="mb-5 flex gap-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
-                Stripe is retrying this payment. Your clinic remains writable
-                during the retry window; review billing to avoid an unpaid,
-                read-only account.
+                {tr("stripeIsRetryingThisPaymentYourClinic")}
               </p>
             </div>
           ) : null}
@@ -1748,15 +1736,15 @@ function BillingTab() {
                 <div>
                   <p className="text-sm font-medium">
                     {selectedCadence === "year"
-                      ? `$${data.estimatedAnnualBase} billed once per year`
-                      : `$${data.estimatedMonthlyBase} billed monthly`}
+                      ? tr("billedOncePerYear", { estimatedAnnualBase: String(data.estimatedAnnualBase) })
+                      : tr("billedMonthly", { estimatedMonthlyBase: String(data.estimatedMonthlyBase) })}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {pendingTrial
-                      ? `Free for ${TRIAL_DAYS} days, then automatic billing at the selected price plus applicable taxes and usage overages. Cancel before the trial ends to avoid a subscription charge.`
+                      ? tr("freeForDaysThenAutomaticBillingAt", { tRIALDAYS: String(TRIAL_DAYS) })
                       : data.billingStatus === "trialing"
-                      ? `No charge today. ${daysLeft} trial day${daysLeft === 1 ? "" : "s"} remaining.`
-                      : "Stripe securely collects and stores your payment method."}
+                      ? tr("noChargeTodayTrialDayRemaining", { daysLeft: String(daysLeft), value: String(daysLeft === 1 ? "" : "s") })
+                      : tr("stripeSecurelyCollectsAndStoresYourPayment")}
                   </p>
                 </div>
                 {data.previewRemaining ? <StartFreeTrial cadence={selectedCadence} disabled={!availableCadences.includes(selectedCadence)} /> : <Button
@@ -1777,7 +1765,7 @@ function BillingTab() {
                   ) : (
                     <CreditCard className="size-4" />
                   )}
-                  Continue to secure checkout
+                  {tr("continueToSecureCheckout")}
                 </Button>}
               </div>
             </>
@@ -1786,12 +1774,11 @@ function BillingTab() {
               <div>
                 <p className="text-sm font-medium">
                   {data.currentBillingCadence === "year"
-                    ? `$${data.estimatedAnnualBase} per year`
-                    : `$${data.estimatedMonthlyBase} per month`}
+                    ? tr("perYear", { estimatedAnnualBase: String(data.estimatedAnnualBase) })
+                    : tr("perMonth", { estimatedMonthlyBase: String(data.estimatedMonthlyBase) })}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Update payment details, invoices, or cancellation securely in
-                  Stripe.
+                  {tr("updatePaymentDetailsInvoicesOrCancellationSecurely")}
                 </p>
               </div>
               <Button
@@ -1804,7 +1791,7 @@ function BillingTab() {
                 ) : (
                   <CreditCard className="mr-2 h-4 w-4" />
                 )}
-                Manage billing
+                {tr("manageBilling")}
               </Button>
             </div>
           )}
@@ -1833,7 +1820,7 @@ function BillingTab() {
                   : "border-amber-200 bg-amber-50 text-amber-800",
               )}
             >
-              <span className="font-medium">Billing sync: </span>
+              <span className="font-medium">{tr("billingSync")} </span>
               {data.billingSyncStatus!.message}
             </div>
           ) : null}
@@ -1896,6 +1883,7 @@ function ClientPaymentProcessingSection({
   onRefresh: () => void;
   onDashboard: () => void;
 }) {
+  const tr = useTranslations("settings");
   const status = data?.enabled
     ? "ready"
     : data?.status === "action_required" || data?.status === "disabled"
@@ -1925,7 +1913,7 @@ function ClientPaymentProcessingSection({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-heading text-lg font-semibold">
-              Client payment processing
+              {tr("clientPaymentProcessing")}
             </h3>
             <span
               className={cn(
@@ -1938,8 +1926,8 @@ function ClientPaymentProcessingSection({
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             {data?.connectRequired
-              ? "Stripe Connect lets the clinic collect card payments from pet owners into its own Stripe account."
-              : "This installation can use its configured Stripe key for client invoice payments. Stripe Connect is required for hosted OpenVPM Cloud clinics."}
+              ? tr("stripeConnectLetsTheClinicCollectCard")
+              : tr("thisInstallationCanUseItsConfiguredStripe")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -1950,7 +1938,7 @@ function ClientPaymentProcessingSection({
               ) : (
                 <CreditCard className="mr-2 h-4 w-4" />
               )}
-              {data?.status === "not_started" ? "Set up" : "Resume setup"}
+              {data?.status === "not_started" ? tr("setUp") : tr("resumeSetup")}
             </Button>
           )}
           {data?.connectRequired && (
@@ -1965,7 +1953,7 @@ function ClientPaymentProcessingSection({
               ) : (
                 <Check className="mr-2 h-4 w-4" />
               )}
-              Refresh
+              {tr("refresh")}
             </Button>
           )}
           {canOpenDashboard && (
@@ -1980,7 +1968,7 @@ function ClientPaymentProcessingSection({
               ) : (
                 <CreditCard className="mr-2 h-4 w-4" />
               )}
-              Open Stripe
+              {tr("openStripe")}
             </Button>
           )}
         </div>
@@ -1989,48 +1977,48 @@ function ClientPaymentProcessingSection({
       {isLoading && (
         <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading client payment status
+          {tr("loadingClientPaymentStatus")}
         </div>
       )}
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
       {!isLoading && !error && data && (
         <div className="mt-4 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-3">
           <div>
-            <p className="text-muted-foreground">Stripe API</p>
+            <p className="text-muted-foreground">{tr("stripeAPI")}</p>
             <p className="font-medium">
-              {data.stripeConfigured ? "Configured" : "Missing"}
+              {data.stripeConfigured ? tr("configured") : tr("missing")}
             </p>
           </div>
           <div>
-            <p className="text-muted-foreground">Card payments</p>
+            <p className="text-muted-foreground">{tr("cardPayments")}</p>
             <p className="font-medium">
               {data.enabled || data.status === "not_required"
-                ? "Enabled"
-                : "Disabled"}
+                ? tr("enabled")
+                : tr("disabled")}
             </p>
           </div>
           <div>
-            <p className="text-muted-foreground">Payouts</p>
+            <p className="text-muted-foreground">{tr("payouts")}</p>
             <p className="font-medium">
               {data.payoutsEnabled
-                ? "Enabled"
+                ? tr("enabled")
                 : data.connectRequired
-                  ? "Pending"
-                  : "N/A"}
+                  ? tr("pending")
+                  : tr("nA")}
             </p>
           </div>
           {data.requirementsCurrentlyDue?.length ? (
             <div className="sm:col-span-3">
-              <p className="text-muted-foreground">Stripe requirements</p>
+              <p className="text-muted-foreground">{tr("stripeRequirements")}</p>
               <p className="font-medium">
-                {data.requirementsCurrentlyDue.length} item
-                {data.requirementsCurrentlyDue.length === 1 ? "" : "s"} due
+                {data.requirementsCurrentlyDue.length} {tr("item")}
+                {data.requirementsCurrentlyDue.length === 1 ? "" : "s"} {tr("due")}
               </p>
             </div>
           ) : null}
           {data.requirementsDisabledReason ? (
             <div className="sm:col-span-3">
-              <p className="text-muted-foreground">Disabled reason</p>
+              <p className="text-muted-foreground">{tr("disabledReason")}</p>
               <p className="font-medium">{data.requirementsDisabledReason}</p>
             </div>
           ) : null}
@@ -2071,6 +2059,7 @@ function PlanGrid({
   onChoose: (tier: "cloud") => void;
   busyTier: string | null;
 }) {
+  const tr = useTranslations("settings");
   return (
     <div className="grid gap-4 sm:grid-cols-3">
       {plans.map((p) => {
@@ -2090,19 +2079,19 @@ function PlanGrid({
             <h4 className="font-heading text-base font-semibold">{p.name}</h4>
             <p className="mt-1 text-2xl font-bold">
               {p.locationUnitPriceMonthlyUsd === null ? (
-                "Custom"
+                tr("custom")
               ) : p.locationUnitPriceMonthlyUsd === 0 ? (
-                "Free"
+                tr("free")
               ) : (
                 <>
                   ${p.locationUnitPriceMonthlyUsd}
                   <span className="text-sm font-normal text-muted-foreground">
-                    /location
+                    {tr("location2")}
                   </span>
                   <span className="block text-sm font-normal text-muted-foreground">
                     {p.seatUnitPriceMonthlyUsd && p.seatUnitPriceMonthlyUsd > 0
-                      ? `+ $${p.seatUnitPriceMonthlyUsd}/staff/mo`
-                      : "unlimited staff"}
+                      ? tr("staffMo", { value: String(p.seatUnitPriceMonthlyUsd) })
+                      : tr("unlimitedStaff")}
                   </span>
                 </>
               )}
@@ -2110,21 +2099,20 @@ function PlanGrid({
             <p className="mt-2 text-xs text-muted-foreground">{p.blurb}</p>
             <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
               <li>
-                {p.seatLimit === null ? "All" : p.seatLimit} staff roles
-                included
+                {p.seatLimit === null ? tr("all") : p.seatLimit} {tr("staffRolesIncluded")}
               </li>
               <li>
-                {p.locationLimit === null ? "Unlimited" : p.locationLimit}{" "}
-                location
+                {p.locationLimit === null ? tr("unlimited") : p.locationLimit}{" "}
+                {tr("location3")}
                 {p.locationLimit === 1 ? "" : "s"}
               </li>
               {p.usage?.map((usage) => (
                 <li key={usage.unit}>
                   {usage.includedPerLocation.toLocaleString()}{" "}
-                  {usage.noun.other} per location each month
+                  {usage.noun.other} {tr("perLocationEachMonth")}
                   {usage.overagePriceUsd === null
                     ? ""
-                    : `, then $${usage.overagePriceUsd.toFixed(2)} per ${usage.noun.one}`}
+                    : tr("thenPer", { value: String(usage.overagePriceUsd.toFixed(2)), one: String(usage.noun.one) })}
                 </li>
               ))}
               {p.features.length > 0 ? (
@@ -2135,13 +2123,13 @@ function PlanGrid({
                   </li>
                 ))
               ) : (
-                <li>Full core PIMS</li>
+                <li>{tr("fullCorePIMS")}</li>
               )}
             </ul>
             <div className="mt-4 pt-2">
               {isCurrent ? (
                 <span className="text-xs font-medium text-primary">
-                  Current plan
+                  {tr("currentPlan")}
                 </span>
               ) : canBuy ? (
                 <Button
@@ -2153,14 +2141,14 @@ function PlanGrid({
                   {busyTier === p.tier ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : null}
-                  Choose {p.name}
+                  {tr("choose")} {p.name}
                 </Button>
               ) : !p.selfServe ? (
                 <a
                   href="mailto:support@openvpm.com?subject=OpenVPM%20Enterprise"
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  Contact sales
+                  {tr("contactSales")}
                 </a>
               ) : null}
             </div>
@@ -2173,6 +2161,7 @@ function PlanGrid({
 
 // ── Staff ───────────────────────────────────────────────────
 function StaffTab() {
+  const tr = useTranslations("settings");
   const utils = trpc.useUtils();
   const {
     data: staffList,
@@ -2185,7 +2174,7 @@ function StaffTab() {
       utils.settings.listUsers.invalidate();
       setShowAdd(false);
       resetAddForm();
-      toast.success("Staff member added");
+      toast.success(tr("staffMemberAdded"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -2195,7 +2184,7 @@ function StaffTab() {
     onSuccess: () => {
       utils.settings.listUsers.invalidate();
       setEditingId(null);
-      toast.success("Staff member updated");
+      toast.success(tr("staffMemberUpdated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -2204,7 +2193,7 @@ function StaffTab() {
   const deactivateMutation = trpc.settings.deactivateUser.useMutation({
     onSuccess: () => {
       utils.settings.listUsers.invalidate();
-      toast.success("Staff member deactivated");
+      toast.success(tr("staffMemberDeactivated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -2218,7 +2207,7 @@ function StaffTab() {
     trpc.settings.clearStaffSignInLock.useMutation({
       onSuccess: () => {
         utils.settings.staffSignInLocks.invalidate();
-        toast.success("Sign-in lock cleared");
+        toast.success(tr("signInLockCleared"));
       },
       onError: (err) => {
         toast.error(err.message);
@@ -2229,7 +2218,7 @@ function StaffTab() {
       utils.settings.listUsers.invalidate();
       setInviteForm({ email: "", name: "", role: "front_desk" });
       setInviteUrl(res.inviteUrl ?? null);
-      toast.success("Invite sent");
+      toast.success(tr("inviteSent"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -2332,7 +2321,7 @@ function StaffTab() {
   if (staffMissing) {
     return (
       <SettingsLoadError
-        title="Could not load staff"
+        title={tr("couldNotLoadStaff")}
         message="The staff list request finished without returning data. Try loading it again before adding or editing staff."
         onRetry={() => void refetchStaff()}
       />
@@ -2352,7 +2341,7 @@ function StaffTab() {
           variant="outline"
         >
           <Mail className="mr-2 h-4 w-4" />
-          Invite by email
+          {tr("inviteByEmail")}
         </Button>
         <Button
           onClick={() => {
@@ -2363,20 +2352,19 @@ function StaffTab() {
           size="sm"
         >
           <Plus className="mr-2 h-4 w-4" />
-          Add Staff
+          {tr("addStaff")}
         </Button>
       </div>
 
       {showInvite && (
         <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-          <h3 className="text-sm font-semibold">Invite a teammate</h3>
+          <h3 className="text-sm font-semibold">{tr("inviteATeammate")}</h3>
           <p className="text-xs text-muted-foreground">
-            They&apos;ll get an email to set their own password and activate
-            their account.
+            {tr("theyllGetAnEmailToSetTheir")}
           </p>
           <div className="grid grid-cols-2 gap-3">
             <Input
-              placeholder="Email"
+              placeholder={tr("email")}
               type="email"
               maxLength={SETTINGS_EMAIL_MAX_LENGTH}
               value={inviteForm.email}
@@ -2385,7 +2373,7 @@ function StaffTab() {
               }
             />
             <Input
-              placeholder="Name (optional)"
+              placeholder={tr("nameOptional")}
               maxLength={STAFF_NAME_MAX_LENGTH}
               value={inviteForm.name}
               onChange={(e) =>
@@ -2402,11 +2390,11 @@ function StaffTab() {
                 })
               }
             >
-              <option value="front_desk">Front Desk</option>
-              <option value="viewer">Viewer (read-only)</option>
-              <option value="technician">Technician</option>
-              <option value="veterinarian">Veterinarian</option>
-              <option value="admin">Admin</option>
+              <option value="front_desk">{tr("frontDesk")}</option>
+              <option value="viewer">{tr("viewerReadOnly")}</option>
+              <option value="technician">{tr("technician")}</option>
+              <option value="veterinarian">{tr("veterinarian")}</option>
+              <option value="admin">{tr("admin")}</option>
             </select>
           </div>
           <div className="flex gap-2">
@@ -2426,20 +2414,20 @@ function StaffTab() {
               {inviteMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Send invite
+              {tr("sendInvite")}
             </Button>
             <Button
               size="sm"
               variant="ghost"
               onClick={() => setShowInvite(false)}
             >
-              Cancel
+              {tr("cancel")}
             </Button>
           </div>
           {inviteUrl && (
             <div className="space-y-1.5 rounded-md border border-border bg-muted/30 p-3">
               <p className="text-xs font-medium text-muted-foreground">
-                Invite link (shown in dev/preview so you can test the flow):
+                {tr("inviteLinkShownInDevPreviewSo")}
               </p>
               <div className="flex items-center gap-2">
                 <code className="flex-1 truncate rounded bg-background px-2 py-1 text-xs">
@@ -2450,7 +2438,7 @@ function StaffTab() {
                   variant="ghost"
                   onClick={() => {
                     navigator.clipboard.writeText(inviteUrl);
-                    toast.success("Copied");
+                    toast.success(tr("copied"));
                   }}
                 >
                   <Copy className="h-4 w-4" />
@@ -2468,16 +2456,16 @@ function StaffTab() {
 
       {showAdd && (
         <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-          <h3 className="text-sm font-semibold">New Staff Member</h3>
+          <h3 className="text-sm font-semibold">{tr("newStaffMember")}</h3>
           <div className="grid grid-cols-2 gap-3">
             <Input
-              placeholder="Full name"
+              placeholder={tr("fullName")}
               maxLength={STAFF_NAME_MAX_LENGTH}
               value={addForm.name}
               onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
             />
             <Input
-              placeholder="Email"
+              placeholder={tr("email")}
               type="email"
               maxLength={SETTINGS_EMAIL_MAX_LENGTH}
               value={addForm.email}
@@ -2486,7 +2474,7 @@ function StaffTab() {
               }
             />
             <Input
-              placeholder={`Password (min ${AUTH_PASSWORD_MIN_LENGTH} chars)`}
+              placeholder={tr("passwordMinChars", { aUTHPASSWORDMINLENGTH: String(AUTH_PASSWORD_MIN_LENGTH) })}
               type="password"
               maxLength={AUTH_PASSWORD_MAX_LENGTH}
               value={addForm.password}
@@ -2506,14 +2494,14 @@ function StaffTab() {
                 })
               }
             >
-              <option value="front_desk">Front Desk</option>
-              <option value="viewer">Viewer (read-only)</option>
-              <option value="technician">Technician</option>
-              <option value="veterinarian">Veterinarian</option>
-              <option value="admin">Admin</option>
+              <option value="front_desk">{tr("frontDesk")}</option>
+              <option value="viewer">{tr("viewerReadOnly")}</option>
+              <option value="technician">{tr("technician")}</option>
+              <option value="veterinarian">{tr("veterinarian")}</option>
+              <option value="admin">{tr("admin")}</option>
             </select>
             <Input
-              placeholder="Phone (optional)"
+              placeholder={tr("phoneOptional")}
               maxLength={SETTINGS_PHONE_MAX_LENGTH}
               value={addForm.phone}
               onChange={(e) =>
@@ -2521,7 +2509,7 @@ function StaffTab() {
               }
             />
             <Input
-              placeholder="License # (optional)"
+              placeholder={tr("licenseOptional")}
               maxLength={STAFF_LICENSE_NUMBER_MAX_LENGTH}
               value={addForm.licenseNumber}
               onChange={(e) =>
@@ -2542,8 +2530,7 @@ function StaffTab() {
                 }
               />
               <span>
-                Veterinarian provider — appears in doctor lists and can sign
-                doctor-required visits.
+                {tr("veterinarianProviderAppearsInDoctorListsAnd")}
               </span>
             </label>
           </div>
@@ -2564,10 +2551,10 @@ function StaffTab() {
               {createMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Create
+              {tr("create")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowAdd(false)}>
-              Cancel
+              {tr("cancel")}
             </Button>
           </div>
           {createMutation.error && (
@@ -2582,13 +2569,13 @@ function StaffTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="px-4 py-3 text-left font-medium">Name</th>
-              <th className="px-4 py-3 text-left font-medium">Email</th>
-              <th className="px-4 py-3 text-left font-medium">Role</th>
-              <th className="px-4 py-3 text-left font-medium">Provider</th>
-              <th className="px-4 py-3 text-left font-medium">Phone</th>
-              <th className="px-4 py-3 text-left font-medium">License #</th>
-              <th className="px-4 py-3 text-right font-medium">Actions</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("name")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("email")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("role")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("provider")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("phone")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("license")}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr("actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -2626,11 +2613,11 @@ function StaffTab() {
                           })
                         }
                       >
-                        <option value="front_desk">Front Desk</option>
-                        <option value="viewer">Viewer (read-only)</option>
-                        <option value="technician">Technician</option>
-                        <option value="veterinarian">Veterinarian</option>
-                        <option value="admin">Admin</option>
+                        <option value="front_desk">{tr("frontDesk")}</option>
+                        <option value="viewer">{tr("viewerReadOnly")}</option>
+                        <option value="technician">{tr("technician")}</option>
+                        <option value="veterinarian">{tr("veterinarian")}</option>
+                        <option value="admin">{tr("admin")}</option>
                       </select>
                     </td>
                     <td className="px-4 py-2">
@@ -2647,7 +2634,7 @@ function StaffTab() {
                             })
                           }
                         />
-                        Veterinarian
+                        {tr("veterinarian")}
                       </label>
                     </td>
                     <td className="px-4 py-2">
@@ -2712,7 +2699,7 @@ function StaffTab() {
                       {user.name}
                       {lockedStaff.has(user.id) && (
                         <span className="ml-2 text-xs font-normal text-amber-700">
-                          Sign-in locked
+                          {tr("signInLocked")}
                         </span>
                       )}
                     </td>
@@ -2730,7 +2717,7 @@ function StaffTab() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {user.isVeterinarian ? "Veterinarian" : "—"}
+                      {user.isVeterinarian ? tr("veterinarian") : "—"}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
                       {user.phone ?? "-"}
@@ -2742,7 +2729,7 @@ function StaffTab() {
                       {confirmDeactivate === user.id ? (
                         <div className="flex items-center justify-end gap-1">
                           <span className="mr-2 text-xs text-destructive">
-                            Deactivate?
+                            {tr("deactivate")}
                           </span>
                           <Button
                             size="sm"
@@ -2753,14 +2740,14 @@ function StaffTab() {
                               setConfirmDeactivate(null);
                             }}
                           >
-                            Yes
+                            {tr("yes")}
                           </Button>
                           <Button
                             size="sm"
                             variant="ghost"
                             onClick={() => setConfirmDeactivate(null)}
                           >
-                            No
+                            {tr("no")}
                           </Button>
                         </div>
                       ) : (
@@ -2769,8 +2756,8 @@ function StaffTab() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              title="Clear sign-in lock"
-                              aria-label={`Clear sign-in lock for ${user.name}`}
+                              title={tr("clearSignInLock")}
+                              aria-label={tr("clearSignInLockFor", { name: String(user.name) })}
                               disabled={clearSignInLockMutation.isPending}
                               onClick={() =>
                                 clearSignInLockMutation.mutate({ id: user.id })
@@ -2815,8 +2802,8 @@ function StaffTab() {
                   <EmptyState
                     className="border-0 bg-transparent p-8"
                     icon={Users}
-                    title="No staff members found"
-                    description="Invite teammates or create a staff login to finish practice setup."
+                    title={tr("noStaffMembersFound")}
+                    description={tr("inviteTeammatesOrCreateAStaffLogin")}
                   />
                 </td>
               </tr>
@@ -2831,6 +2818,7 @@ function StaffTab() {
 
 // ── Appointment Types ───────────────────────────────────────
 function AppointmentTypesTab() {
+  const tr = useTranslations("settings");
   const utils = trpc.useUtils();
   const {
     data: types,
@@ -2843,7 +2831,7 @@ function AppointmentTypesTab() {
       utils.settings.listAppointmentTypes.invalidate();
       setShowAdd(false);
       resetAddForm();
-      toast.success("Appointment type created");
+      toast.success(tr("appointmentTypeCreated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -2853,7 +2841,7 @@ function AppointmentTypesTab() {
     onSuccess: () => {
       utils.settings.listAppointmentTypes.invalidate();
       setEditingId(null);
-      toast.success("Appointment type updated");
+      toast.success(tr("appointmentTypeUpdated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -2862,7 +2850,7 @@ function AppointmentTypesTab() {
   const deleteMutation = trpc.settings.deleteAppointmentType.useMutation({
     onSuccess: () => {
       utils.settings.listAppointmentTypes.invalidate();
-      toast.success("Appointment type deleted");
+      toast.success(tr("appointmentTypeDeleted"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -2911,7 +2899,7 @@ function AppointmentTypesTab() {
   if (appointmentTypesMissing) {
     return (
       <SettingsLoadError
-        title="Could not load appointment types"
+        title={tr("couldNotLoadAppointmentTypes")}
         message="The appointment type request finished without returning data. Try loading it again before editing scheduling defaults."
         onRetry={() => void refetchAppointmentTypes()}
       />
@@ -2929,23 +2917,23 @@ function AppointmentTypesTab() {
           size="sm"
         >
           <Plus className="mr-2 h-4 w-4" />
-          Add Type
+          {tr("addType")}
         </Button>
       </div>
 
       {showAdd && (
         <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-          <h3 className="text-sm font-semibold">New Appointment Type</h3>
+          <h3 className="text-sm font-semibold">{tr("newAppointmentType")}</h3>
           <div className="grid grid-cols-2 gap-3">
             <Input
-              placeholder="Type name"
+              placeholder={tr("typeName")}
               maxLength={APPOINTMENT_TYPE_NAME_MAX_LENGTH}
               value={addForm.name}
               onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
             />
             <Input
               type="number"
-              placeholder="Duration (minutes)"
+              placeholder={tr("durationMinutes")}
               min={APPOINTMENT_TYPE_DURATION_MIN_MINUTES}
               max={APPOINTMENT_TYPE_DURATION_MAX_MINUTES}
               value={addForm.durationMinutes}
@@ -2957,7 +2945,7 @@ function AppointmentTypesTab() {
               }
             />
             <div className="space-y-1.5">
-              <span className="text-sm font-medium">Color</span>
+              <span className="text-sm font-medium">{tr("color")}</span>
               <div className="flex gap-1.5">
                 {PRESET_COLORS.map((c) => (
                   <button
@@ -3005,10 +2993,10 @@ function AppointmentTypesTab() {
               {createMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Create
+              {tr("create")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowAdd(false)}>
-              Cancel
+              {tr("cancel")}
             </Button>
           </div>
         </div>
@@ -3018,11 +3006,11 @@ function AppointmentTypesTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="px-4 py-3 text-left font-medium">Name</th>
-              <th className="px-4 py-3 text-left font-medium">Duration</th>
-              <th className="px-4 py-3 text-left font-medium">Color</th>
-              <th className="px-4 py-3 text-left font-medium">Room Type</th>
-              <th className="px-4 py-3 text-right font-medium">Actions</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("name")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("duration")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("color")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("roomType")}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr("actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -3129,7 +3117,7 @@ function AppointmentTypesTab() {
                   <>
                     <td className="px-4 py-3 font-medium">{type.name}</td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {type.durationMinutes} min
+                      {type.durationMinutes} {tr("min")}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -3177,8 +3165,8 @@ function AppointmentTypesTab() {
                   <EmptyState
                     className="border-0 bg-transparent p-8"
                     icon={Calendar}
-                    title="No appointment types configured"
-                    description="Add appointment types so scheduling can use default durations, colors, and room types."
+                    title={tr("noAppointmentTypesConfigured")}
+                    description={tr("addAppointmentTypesSoSchedulingCanUse")}
                   />
                 </td>
               </tr>
@@ -3236,6 +3224,7 @@ function importPreviewRequestKey(
 }
 // ── Data Tab ─────────────────────────────────────────────────
 function DataTab() {
+  const tr = useTranslations("settings");
   const [exportingType, setExportingType] = useState<string | null>(null);
   const [importMode, setImportMode] = useState<ImportMode | null>(null);
   const [migrationSource, setMigrationSource] = useState<
@@ -3306,11 +3295,11 @@ function DataTab() {
         });
         setRestoreResult(null);
         if (data.missingSections.length > 0) {
-          toast.error("Backup is missing required sections");
+          toast.error(tr("backupIsMissingRequiredSections"));
         } else if (data.restoreErrors.length > 0) {
-          toast.error("Backup has invalid restore data");
+          toast.error(tr("backupHasInvalidRestoreData"));
         } else {
-          toast.success("Backup verified");
+          toast.success(tr("backupVerified"));
         }
         return;
       }
@@ -3320,7 +3309,7 @@ function DataTab() {
         totalRows: data.totalRows,
       });
       setConfirmFreshPractice(false);
-      toast.success(`Restored ${data.totalRows} rows`);
+      toast.success(tr("restoredRows", { totalRows: String(data.totalRows) }));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -3351,9 +3340,9 @@ function DataTab() {
       importRequestKeyRef.current = null;
       setImportPreview(null);
       setImportRecoveryMessage(
-        "This preview expired or the clinic data changed. Nothing new was imported by this attempt. Check the same file again.",
+        tr("thisPreviewExpiredOrTheClinicData"),
       );
-      toast.error("Check the CSV again before importing.");
+      toast.error(tr("checkTheCSVAgainBeforeImporting"));
       return;
     }
     toast.error(err.message);
@@ -3379,7 +3368,7 @@ function DataTab() {
         });
         setImportRecoveryMessage("");
         setImportResult(null);
-        toast.success("Client CSV checked");
+        toast.success(tr("clientCSVChecked"));
         return;
       }
 
@@ -3392,7 +3381,7 @@ function DataTab() {
       setCsvText("");
       setCsvFileName("");
       setImportRecoveryMessage("");
-      toast.success("Clients imported");
+      toast.success(tr("clientsImported"));
     },
     onError: handleCsvImportError,
   });
@@ -3417,7 +3406,7 @@ function DataTab() {
         });
         setImportRecoveryMessage("");
         setImportResult(null);
-        toast.success("Patient CSV checked");
+        toast.success(tr("patientCSVChecked"));
         return;
       }
 
@@ -3430,7 +3419,7 @@ function DataTab() {
       setCsvText("");
       setCsvFileName("");
       setImportRecoveryMessage("");
-      toast.success("Patients imported");
+      toast.success(tr("patientsImported"));
     },
     onError: handleCsvImportError,
   });
@@ -3454,7 +3443,7 @@ function DataTab() {
         });
         setImportRecoveryMessage("");
         setImportResult(null);
-        toast.success("Vaccination CSV checked");
+        toast.success(tr("vaccinationCSVChecked"));
         return;
       }
 
@@ -3463,7 +3452,7 @@ function DataTab() {
       setCsvText("");
       setCsvFileName("");
       setImportRecoveryMessage("");
-      toast.success("Vaccine history imported");
+      toast.success(tr("vaccineHistoryImported"));
     },
     onError: handleCsvImportError,
   });
@@ -3487,7 +3476,7 @@ function DataTab() {
         });
         setImportRecoveryMessage("");
         setImportResult(null);
-        toast.success("Medical history CSV checked");
+        toast.success(tr("medicalHistoryCSVChecked"));
         return;
       }
 
@@ -3496,7 +3485,7 @@ function DataTab() {
       setCsvText("");
       setCsvFileName("");
       setImportRecoveryMessage("");
-      toast.success("Medical history imported");
+      toast.success(tr("medicalHistoryImported"));
     },
     onError: handleCsvImportError,
   });
@@ -3507,7 +3496,7 @@ function DataTab() {
         utils.settings.getAccountDeletionRequest.invalidate();
         setConfirmExportDownloaded(false);
         setConfirmManualReview(false);
-        toast.success("Account deletion request sent");
+        toast.success(tr("accountDeletionRequestSent"));
       },
       onError: (err) => toast.error(err.message),
     });
@@ -3525,14 +3514,14 @@ function DataTab() {
   const clearDemo = trpc.settings.clearDemoData.useMutation({
     onSuccess: () => {
       utils.settings.onboardingStatus.invalidate();
-      toast.success("Sample data removed");
+      toast.success(tr("sampleDataRemoved"));
     },
     onError: (err) => toast.error(err.message),
   });
   const reseedDemo = trpc.settings.reseedDemoData.useMutation({
     onSuccess: () => {
       utils.settings.onboardingStatus.invalidate();
-      toast.success("Sample data added");
+      toast.success(tr("sampleDataAdded"));
     },
     onError: (err) => toast.error(err.message),
   });
@@ -3580,7 +3569,7 @@ function DataTab() {
         downloadCSV(data, `${type}-export.csv`);
       } catch (err) {
         toast.error(
-          err instanceof Error ? err.message : "Could not export data",
+          err instanceof Error ? err.message : tr("couldNotExportData"),
         );
       } finally {
         setExportingType(null);
@@ -3604,7 +3593,7 @@ function DataTab() {
       downloadJSON(backup, `openvpm-full-backup-${date}.json`);
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Could not export full backup",
+        err instanceof Error ? err.message : tr("couldNotExportFullBackup"),
       );
     } finally {
       setExportingType(null);
@@ -3653,13 +3642,13 @@ function DataTab() {
           setBackupFileName("");
           setBackupPayload(null);
           toast.error(
-            err instanceof Error ? err.message : "Could not read backup JSON",
+            err instanceof Error ? err.message : tr("couldNotReadBackupJSON"),
           );
         }
       };
       reader.onerror = () => {
         clearBackupFile();
-        toast.error("Could not read backup JSON");
+        toast.error(tr("couldNotReadBackupJSON"));
       };
       reader.readAsText(file);
     },
@@ -3698,7 +3687,7 @@ function DataTab() {
   const runImportPreview = useCallback(
     (text: string) => {
       if (!importMode || !migrationSource) {
-        toast.error("Choose the system you are moving from first.");
+        toast.error(tr("chooseTheSystemYouAreMovingFrom"));
         return;
       }
       setImportPreview(null);
@@ -3734,7 +3723,7 @@ function DataTab() {
   const handleFileSelect = useCallback(
     (file: File) => {
       if (!importMode || !migrationSource) {
-        toast.error("Choose the system you are moving from first.");
+        toast.error(tr("chooseTheSystemYouAreMovingFrom"));
         return;
       }
       const readVersion = ++importFileReadVersionRef.current;
@@ -3764,7 +3753,7 @@ function DataTab() {
         const text = String(e.target?.result ?? "");
         if (!text.trim()) {
           setCsvFileName("");
-          toast.error("CSV file is empty");
+          toast.error(tr("cSVFileIsEmpty"));
           return;
         }
         if (!isImportCsvSizeValid(text)) {
@@ -3779,7 +3768,7 @@ function DataTab() {
       reader.onerror = () => {
         if (importFileReadVersionRef.current !== readVersion) return;
         setCsvFileName("");
-        toast.error("Could not read CSV file");
+        toast.error(tr("couldNotReadCSVFile"));
       };
       reader.readAsText(file);
     },
@@ -3812,7 +3801,7 @@ function DataTab() {
     if (importPreview.requestKey !== currentRequestKey) {
       importRequestKeyRef.current = null;
       setImportPreview(null);
-      toast.error("The file or source changed. Check the CSV again.");
+      toast.error(tr("theFileOrSourceChangedCheckThe"));
       return;
     }
     if (importMode === "clients") {
@@ -3903,10 +3892,9 @@ function DataTab() {
     <div className="space-y-8">
       {/* Sample data */}
       <div>
-        <h3 className="text-sm font-semibold mb-1">Sample data</h3>
+        <h3 className="text-sm font-semibold mb-1">{tr("sampleData")}</h3>
         <p className="text-sm text-muted-foreground mb-4">
-          A practice full of made up clients and pets so you can explore. Add it
-          any time, and remove it when you are ready to work for real.
+          {tr("aPracticeFullOfMadeUpClients")}
         </p>
         <Button
           variant="outline"
@@ -3927,21 +3915,21 @@ function DataTab() {
             reseedDemo.isPending
           }
         >
-          {hasDemo ? "Remove sample data" : "Add sample data"}
+          {hasDemo ? tr("removeSampleData") : tr("addSampleData")}
         </Button>
         {onboarding.error || onboardingMissing ? (
           <p className="mt-2 text-xs text-destructive">
             {onboarding.error?.message ??
-              "Unable to load sample data status. Please retry."}
+              tr("unableToLoadSampleDataStatusPlease")}
           </p>
         ) : null}
       </div>
 
       {/* Export Section */}
       <div>
-        <h3 className="text-sm font-semibold mb-1">Export Data</h3>
+        <h3 className="text-sm font-semibold mb-1">{tr("exportData")}</h3>
         <p className="text-sm text-muted-foreground mb-4">
-          Download your practice data.
+          {tr("downloadYourPracticeData")}
         </p>
         <div className="mb-3 max-w-2xl">
           <Button
@@ -3962,36 +3950,35 @@ function DataTab() {
               <Download className="h-4 w-4" />
             )}
             <Database className="h-4 w-4" />
-            Export Database Backup
+            {tr("exportDatabaseBackup")}
           </Button>
           {practiceSettingsError || practiceSettingsMissing ? (
             <p className="mt-2 text-xs text-destructive">
               {practiceSettingsError?.message ??
-                "Unable to load practice settings for backup export."}
+                tr("unableToLoadPracticeSettingsForBackup")}
             </p>
           ) : null}
           <p className="mt-2 text-xs text-muted-foreground">
-            Includes structured records and attachment manifests. Uploaded
-            document and image bytes are not embedded in the JSON download.
+            {tr("includesStructuredRecordsAndAttachmentManifestsUploaded")}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3 max-w-2xl">
           {(
             [
-              { key: "clients", label: "Export Clients", icon: Users },
+              { key: "clients", label: tr("exportClients"), icon: Users },
               {
                 key: "patients",
-                label: "Export Patients",
+                label: tr("exportPatients"),
                 icon: FileSpreadsheet,
               },
               {
                 key: "appointments",
-                label: "Export Appointments",
+                label: tr("exportAppointments"),
                 icon: Calendar,
               },
               {
                 key: "invoices",
-                label: "Export Invoices",
+                label: tr("exportInvoices"),
                 icon: FileSpreadsheet,
               },
             ] as const
@@ -4017,22 +4004,18 @@ function DataTab() {
 
       {/* Database backup restore */}
       <div>
-        <h3 className="text-sm font-semibold mb-1">Restore Database Backup</h3>
+        <h3 className="text-sm font-semibold mb-1">{tr("restoreDatabaseBackup")}</h3>
         <p className="text-sm text-muted-foreground mb-4">
-          Restore structured data into an empty practice. Existing clients,
-          patients, appointments, or invoices block the restore. A backup with
-          attachment manifests must target its original practice.
+          {tr("restoreStructuredDataIntoAnEmptyPractice")}
         </p>
         <div className="max-w-2xl rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="min-w-0 flex-1 space-y-4">
               <div>
-                <p className="text-sm font-medium">Empty-practice restore</p>
+                <p className="text-sm font-medium">{tr("emptyPracticeRestore")}</p>
                 <p className="mt-1 text-xs leading-5 text-amber-900 dark:text-amber-200">
-                  OpenVPM first checks the backup sections, row counts, and
-                  internal record links. Restores are non-destructive and only
-                  insert rows that do not already exist.{" "}
+                  {tr("openVPMFirstChecksTheBackupSectionsRow")}{" "}
                   {PRACTICE_BACKUP_JSON_SIZE_MESSAGE}
                 </p>
               </div>
@@ -4050,7 +4033,7 @@ function DataTab() {
                   ) : (
                     <Upload className="h-4 w-4" />
                   )}
-                  Choose Backup JSON
+                  {tr("chooseBackupJSON")}
                 </Button>
                 {backupFileName && (
                   <span className="truncate text-xs text-amber-900 dark:text-amber-200">
@@ -4082,19 +4065,19 @@ function DataTab() {
                       }
                     >
                       {backupSummary.missingSections.length > 0
-                        ? "Missing sections"
+                        ? tr("missingSections")
                         : backupSummary.restoreErrors.length > 0
-                          ? "Invalid backup data"
-                          : "Verified"}
+                          ? tr("invalidBackupData")
+                          : tr("verified")}
                     </Badge>
                     <span className="text-muted-foreground">
-                      {backupSummary.totalRows.toLocaleString()} rows detected
+                      {backupSummary.totalRows.toLocaleString()} {tr("rowsDetected")}
                     </span>
                   </div>
 
                   {backupSummary.missingSections.length > 0 ? (
                     <p className="mt-2 text-xs text-destructive">
-                      Missing: {backupSummary.missingSections.join(", ")}
+                      {tr("missing2")} {backupSummary.missingSections.join(", ")}
                     </p>
                   ) : backupSummary.restoreErrors.length > 0 ? (
                     <div className="mt-2 space-y-1 text-xs text-destructive">
@@ -4129,7 +4112,7 @@ function DataTab() {
                 <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100">
                   <div className="flex items-center gap-2 font-medium">
                     <Check className="h-4 w-4" />
-                    Restored {restoreResult.totalRows.toLocaleString()} rows
+                    {tr("restored")} {restoreResult.totalRows.toLocaleString()} {tr("rows")}
                   </div>
                 </div>
               )}
@@ -4149,8 +4132,7 @@ function DataTab() {
                   className="mt-0.5"
                 />
                 <span>
-                  I confirm this practice has no live clients, patients,
-                  appointments, or invoices.
+                  {tr("iConfirmThisPracticeHasNoLive")}
                 </span>
               </label>
 
@@ -4165,7 +4147,7 @@ function DataTab() {
                 ) : (
                   <Database className="h-4 w-4" />
                 )}
-                Restore into Empty Practice
+                {tr("restoreIntoEmptyPractice")}
               </Button>
             </div>
           </div>
@@ -4174,29 +4156,28 @@ function DataTab() {
 
       {/* Account deletion */}
       <div>
-        <h3 className="text-sm font-semibold mb-1">Account Deletion</h3>
+        <h3 className="text-sm font-semibold mb-1">{tr("accountDeletion")}</h3>
         <p className="text-sm text-muted-foreground mb-4">
-          Start a deletion review after exporting the database backup. Review
-          uploaded files separately because their bytes are not in the JSON.
+          {tr("startADeletionReviewAfterExportingThe")}
         </p>
         <div className="max-w-2xl rounded-lg border border-destructive/30 bg-destructive/5 p-4">
           {isDeletionStatusLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading deletion status
+              {tr("loadingDeletionStatus")}
             </div>
           ) : deletionStatusError ? (
             <div className="flex items-start gap-2 text-sm text-destructive">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <p className="font-medium">Could not load deletion status</p>
+                <p className="font-medium">{tr("couldNotLoadDeletionStatus")}</p>
                 <p className="mt-1 text-xs">{deletionStatusError.message}</p>
               </div>
             </div>
           ) : deletionRequest ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="warning">Review requested</Badge>
+                <Badge variant="warning">{tr("reviewRequested")}</Badge>
                 {deletionRequestedAt && (
                   <span className="text-sm text-muted-foreground">
                     {deletionRequestedAt}
@@ -4205,11 +4186,11 @@ function DataTab() {
               </div>
               <div className="grid gap-1 text-sm">
                 <div>
-                  <span className="font-medium">Contact:</span>{" "}
+                  <span className="font-medium">{tr("contact2")}</span>{" "}
                   {deletionRequest.contactEmail}
                 </div>
                 <div>
-                  <span className="font-medium">Requested by:</span>{" "}
+                  <span className="font-medium">{tr("requestedBy")}</span>{" "}
                   {deletionRequest.requestedByEmail}
                 </div>
               </div>
@@ -4221,7 +4202,7 @@ function DataTab() {
                   htmlFor="account-deletion-contact"
                   className="mb-1 block text-sm font-medium"
                 >
-                  Contact email
+                  {tr("contactEmail")}
                 </label>
                 <Input
                   id="account-deletion-contact"
@@ -4237,7 +4218,7 @@ function DataTab() {
                   htmlFor="account-deletion-reason"
                   className="mb-1 block text-sm font-medium"
                 >
-                  Notes
+                  {tr("notes")}
                 </label>
                 <textarea
                   id="account-deletion-reason"
@@ -4246,7 +4227,7 @@ function DataTab() {
                   maxLength={ACCOUNT_DELETION_REASON_MAX_LENGTH}
                   rows={3}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
-                  placeholder="Optional context for the ops review"
+                  placeholder={tr("optionalContextForTheOpsReview")}
                 />
               </div>
               <label className="flex items-start gap-2 text-sm">
@@ -4258,7 +4239,7 @@ function DataTab() {
                   className="mt-0.5"
                 />
                 <span>
-                  I downloaded the database backup before requesting deletion.
+                  {tr("iDownloadedTheDatabaseBackupBeforeRequesting")}
                 </span>
               </label>
               <label className="flex items-start gap-2 text-sm">
@@ -4270,8 +4251,7 @@ function DataTab() {
                   className="mt-0.5"
                 />
                 <span>
-                  I understand deletion needs manual retention review before
-                  records are erased.
+                  {tr("iUnderstandDeletionNeedsManualRetentionReview")}
                 </span>
               </label>
               <Button
@@ -4285,7 +4265,7 @@ function DataTab() {
                 ) : (
                   <Trash2 className="h-4 w-4" />
                 )}
-                Request Deletion Review
+                {tr("requestDeletionReview")}
               </Button>
             </div>
           )}
@@ -4294,21 +4274,15 @@ function DataTab() {
 
       {/* Import Section */}
       <div>
-        <h3 className="text-sm font-semibold mb-1">Import Data</h3>
+        <h3 className="text-sm font-semibold mb-1">{tr("importData")}</h3>
         <p className="text-sm text-muted-foreground mb-4">
-          Moving from another system? Import clients first, then patients, then
-          vaccine history, then medical history (visit notes). Every file is
-          dry-run first so you see duplicates and missing matches before
-          anything is saved. Common column names from AVImark, Cornerstone, and
-          ezyVet are recognized. Shepherd migrations are currently guided so we
-          can verify the clinic's exact export format. Owner and patient IDs
-          stay linked across files, even when an owner has no email.
+          {tr("movingFromAnotherSystemImportClientsFirst")}
         </p>
 
         {/* Where the data is coming from (export instructions per source) */}
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground">
-            Coming from:
+            {tr("comingFrom")}
           </span>
           {MIGRATION_SOURCES.map((source) => (
             <button
@@ -4350,7 +4324,7 @@ function DataTab() {
           </div>
         ) : (
           <p className="mb-4 text-xs font-medium text-amber-700">
-            Choose the system you are moving from before selecting an import.
+            {tr("chooseTheSystemYouAreMovingFrom2")}
           </p>
         )}
 
@@ -4373,7 +4347,7 @@ function DataTab() {
               }}
             >
               <Upload className="mr-2 h-4 w-4" />
-              {index + 1}. Import {label}
+              {index + 1}{tr("import")} {label}
             </Button>
           ))}
         </div>
@@ -4382,7 +4356,7 @@ function DataTab() {
           <div className="max-w-2xl space-y-4">
             {/* Expected columns hint */}
             <p className="text-xs text-muted-foreground">
-              Expected columns:{" "}
+              {tr("expectedColumns")}{" "}
               {
                 MIGRATION_STEPS.find((step) => step.mode === importMode)!
                   .columnHint
@@ -4407,15 +4381,13 @@ function DataTab() {
             >
               <Upload className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
               <p className="text-sm text-muted-foreground">
-                Drag and drop a CSV file here, or click to select
+                {tr("dragAndDropACSVFileHere")}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                CSV files must be 5 MB or less. The file is dry-run first; no
-                rows import until you confirm.
+                {tr("cSVFilesMustBe5MBOr")}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Existing owners connect by one exact email. Existing pets need a
-                matching microchip or date of birth before an ID is connected.
+                {tr("existingOwnersConnectByOneExactEmail")}
               </p>
               <input
                 ref={fileInputRef}
@@ -4433,7 +4405,7 @@ function DataTab() {
             {/* Server dry-run preview */}
             {csvFileName && (
               <p className="text-xs text-muted-foreground">
-                Selected file:{" "}
+                {tr("selectedFile")}{" "}
                 <span className="font-medium">{csvFileName}</span>
               </p>
             )}
@@ -4452,7 +4424,7 @@ function DataTab() {
                   {isImportPending ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : null}
-                  Check again
+                  {tr("checkAgain")}
                 </Button>
               </div>
             ) : null}
@@ -4466,64 +4438,62 @@ function DataTab() {
                         importPreview.willInsert > 0 ? "success" : "warning"
                       }
                     >
-                      Dry run complete
+                      {tr("dryRunComplete")}
                     </Badge>
                     <span className="text-sm text-muted-foreground">
-                      No data has been imported yet.
+                      {tr("noDataHasBeenImportedYet")}
                     </span>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <ImportStat
-                      label="Valid rows"
+                      label={tr("validRows")}
                       value={importPreview.total}
                     />
                     <ImportStat
-                      label="Will import"
+                      label={tr("willImport")}
                       value={importPreview.willInsert}
                     />
                     {typeof importPreview.duplicates === "number" && (
                       <ImportStat
-                        label="Duplicates"
+                        label={tr("duplicates")}
                         value={importPreview.duplicates ?? 0}
                       />
                     )}
                     {typeof importPreview.willReconcile === "number" &&
                       importPreview.willReconcile > 0 && (
                         <ImportStat
-                          label="IDs to connect"
+                          label={tr("iDsToConnect")}
                           value={importPreview.willReconcile}
                         />
                       )}
                     {importMode === "patients" && (
                       <ImportStat
-                        label="Missing owners"
+                        label={tr("missingOwners")}
                         value={importPreview.unmatchedClient ?? 0}
                       />
                     )}
                     {(importMode === "vaccinations" ||
                       importMode === "soapNotes") && (
                       <ImportStat
-                        label="Missing pets"
+                        label={tr("missingPets")}
                         value={importPreview.unmatchedPatient ?? 0}
                       />
                     )}
                     <ImportStat
-                      label="Row issues"
+                      label={tr("rowIssues")}
                       value={importPreview.errors.length}
                     />
                   </div>
 
                   <ImportRowIssues errors={importPreview.errors} csv={csvText} />
                   <p className="mt-4 text-xs text-muted-foreground">
-                    Only the{" "}
+                    {tr("onlyThe")}{" "}
                     {importPreview.willInsert +
                       (importPreview.willReconcile ?? 0)}{" "}
-                    listed changes will be saved. Review any reported issues first;
-                    some rows may import with a warning.
+                    {tr("listedChangesWillBeSavedReviewAny")}
                   </p>
                   <p className="mt-2 text-xs font-medium text-amber-700">
-                    Start with a small representative sample. A confirmed import
-                    has no one-click rollback.
+                    {tr("startWithASmallRepresentativeSampleA")}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -4542,10 +4512,10 @@ function DataTab() {
                     ) : (
                       <Check className="mr-2 h-4 w-4" />
                     )}
-                    Confirm Import (
+                    {tr("confirmImport")}
                     {importPreview.willInsert +
                       (importPreview.willReconcile ?? 0)}{" "}
-                    changes)
+                    {tr("changes")}
                   </Button>
                   <Button
                     size="sm"
@@ -4559,7 +4529,7 @@ function DataTab() {
                       setImportRecoveryMessage("");
                     }}
                   >
-                    Cancel
+                    {tr("cancel")}
                   </Button>
                 </div>
               </div>
@@ -4570,15 +4540,15 @@ function DataTab() {
               <div className="rounded-lg border border-border bg-card p-4 space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium text-green-600 dark:text-green-400">
                   <Check className="h-4 w-4" />
-                  {importResult.imported} records imported successfully
+                  {importResult.imported} {tr("recordsImportedSuccessfully")}
                   {(importResult.reconciled ?? 0) > 0
-                    ? `; ${importResult.reconciled} existing record IDs connected`
+                    ? tr("existingRecordIDsConnected", { reconciled: String(importResult.reconciled) })
                     : ""}
                 </div>
                 {importResult.errors && importResult.errors.length > 0 && (
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-destructive">
-                      {importResult.errors.length} error(s):
+                      {importResult.errors.length} {tr("errorS")}
                     </p>
                     <ul className="text-xs text-destructive space-y-0.5">
                       {importResult.errors.map((err, i) => (
@@ -4622,6 +4592,7 @@ function ImportStat({ label, value }: { label: string; value: number }) {
 
 // ── Rooms ───────────────────────────────────────────────────
 function RoomsTab() {
+  const tr = useTranslations("settings");
   const utils = trpc.useUtils();
   const locationsQuery = trpc.settings.listLocations.useQuery();
   const {
@@ -4642,7 +4613,7 @@ function RoomsTab() {
           locationsQuery.data?.[0]?.id ??
           "",
       });
-      toast.success("Room created");
+      toast.success(tr("roomCreated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -4651,7 +4622,7 @@ function RoomsTab() {
   const deleteMutation = trpc.settings.deleteRoom.useMutation({
     onSuccess: () => {
       utils.settings.listRooms.invalidate();
-      toast.success("Room deleted");
+      toast.success(tr("roomDeleted"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -4693,7 +4664,7 @@ function RoomsTab() {
   if (roomsMissing) {
     return (
       <SettingsLoadError
-        title="Could not load rooms"
+        title={tr("couldNotLoadRooms")}
         message="The room list request finished without returning data. Try loading it again before editing rooms."
         onRetry={() => void refetchRooms()}
       />
@@ -4705,16 +4676,16 @@ function RoomsTab() {
       <div className="flex justify-end">
         <Button onClick={() => setShowAdd(!showAdd)} size="sm">
           <Plus className="mr-2 h-4 w-4" />
-          Add Room
+          {tr("addRoom")}
         </Button>
       </div>
 
       {showAdd && (
         <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-          <h3 className="text-sm font-semibold">New Room</h3>
+          <h3 className="text-sm font-semibold">{tr("newRoom")}</h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Input
-              placeholder="Room name"
+              placeholder={tr("roomName")}
               maxLength={ROOM_NAME_MAX_LENGTH}
               value={addForm.name}
               onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
@@ -4736,7 +4707,7 @@ function RoomsTab() {
               ))}
             </select>
             <select
-              aria-label="Clinic location"
+              aria-label={tr("clinicLocation")}
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               value={addForm.locationId}
               onChange={(event) =>
@@ -4744,7 +4715,7 @@ function RoomsTab() {
               }
               disabled={locationsQuery.isLoading || roomLocations.length === 0}
             >
-              <option value="">Select location</option>
+              <option value="">{tr("selectLocation")}</option>
               {roomLocations.map((location) => (
                 <option key={location.id} value={location.id}>
                   {location.name}
@@ -4765,10 +4736,10 @@ function RoomsTab() {
               {createMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Create
+              {tr("create")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowAdd(false)}>
-              Cancel
+              {tr("cancel")}
             </Button>
           </div>
         </div>
@@ -4778,10 +4749,10 @@ function RoomsTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="px-4 py-3 text-left font-medium">Name</th>
-              <th className="px-4 py-3 text-left font-medium">Type</th>
-              <th className="px-4 py-3 text-left font-medium">Location</th>
-              <th className="px-4 py-3 text-right font-medium">Actions</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("name")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("type")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("location")}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr("actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -4797,7 +4768,7 @@ function RoomsTab() {
                 <td className="px-4 py-3 text-muted-foreground">
                   {roomLocations.find(
                     (location) => location.id === room.locationId,
-                  )?.name ?? "Unassigned"}
+                  )?.name ?? tr("unassigned")}
                 </td>
                 <td className="px-4 py-3 text-right">
                   <Button
@@ -4816,8 +4787,8 @@ function RoomsTab() {
                   <EmptyState
                     className="border-0 bg-transparent p-8"
                     icon={DoorOpen}
-                    title="No rooms configured"
-                    description="Add rooms so appointments can reserve exam, treatment, surgery, or boarding spaces."
+                    title={tr("noRoomsConfigured")}
+                    description={tr("addRoomsSoAppointmentsCanReserveExam")}
                   />
                 </td>
               </tr>
@@ -4831,6 +4802,7 @@ function RoomsTab() {
 
 // ── Wellness Plans ──────────────────────────────────────────
 function WellnessPlansTab() {
+  const tr = useTranslations("settings");
   const formatCurrency = useCurrencyFormatter();
   const utils = trpc.useUtils();
   const {
@@ -4849,7 +4821,7 @@ function WellnessPlansTab() {
         price: "",
         billingInterval: "monthly",
       });
-      toast.success("Wellness plan created");
+      toast.success(tr("wellnessPlanCreated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -4861,8 +4833,8 @@ function WellnessPlansTab() {
       utils.wellness.listDue.invalidate();
       toast.success(
         variables.active
-          ? "Wellness plan reactivated"
-          : "Wellness plan deactivated",
+          ? tr("wellnessPlanReactivated")
+          : tr("wellnessPlanDeactivated"),
       );
     },
     onError: (err) => {
@@ -4904,7 +4876,7 @@ function WellnessPlansTab() {
   if (wellnessPlansMissing) {
     return (
       <SettingsLoadError
-        title="Could not load wellness plans"
+        title={tr("couldNotLoadWellnessPlans")}
         message="The wellness plan request finished without returning data. Try loading it again before editing membership plans."
         onRetry={() => void refetchWellnessPlans()}
       />
@@ -4916,26 +4888,25 @@ function WellnessPlansTab() {
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold">Scheduled invoice billing</h3>
-            <Badge variant="secondary">No auto-charge</Badge>
+            <h3 className="text-sm font-semibold">{tr("scheduledInvoiceBilling")}</h3>
+            <Badge variant="secondary">{tr("noAutoCharge")}</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Wellness plans generate due invoices by cadence; Stripe checkout is
-            collected on each invoice.
+            {tr("wellnessPlansGenerateDueInvoicesByCadence")}
           </p>
         </div>
         <Button size="sm" onClick={() => setShowAdd(!showAdd)}>
           <Plus className="mr-2 h-4 w-4" />
-          Add Plan
+          {tr("addPlan")}
         </Button>
       </div>
 
       {showAdd && (
         <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-          <h3 className="text-sm font-semibold">New Wellness Plan</h3>
+          <h3 className="text-sm font-semibold">{tr("newWellnessPlan")}</h3>
           <div className="grid gap-3 md:grid-cols-[1fr_9rem_9rem]">
             <Input
-              placeholder="Plan name"
+              placeholder={tr("planName")}
               maxLength={WELLNESS_PLAN_NAME_MAX_LENGTH}
               value={addForm.name}
               onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
@@ -4945,7 +4916,7 @@ function WellnessPlansTab() {
               min={WELLNESS_PLAN_PRICE_MIN}
               max={WELLNESS_PLAN_PRICE_MAX}
               step={10 ** -WELLNESS_PLAN_PRICE_SCALE}
-              placeholder="Price"
+              placeholder={tr("price")}
               value={addForm.price}
               onChange={(e) =>
                 setAddForm({ ...addForm, price: e.target.value })
@@ -4962,12 +4933,12 @@ function WellnessPlansTab() {
                 })
               }
             >
-              <option value="monthly">Monthly</option>
-              <option value="annual">Annual</option>
+              <option value="monthly">{tr("monthly")}</option>
+              <option value="annual">{tr("annual")}</option>
             </select>
           </div>
           <Input
-            placeholder="Description (optional)"
+            placeholder={tr("descriptionOptional")}
             maxLength={WELLNESS_PLAN_DESCRIPTION_MAX_LENGTH}
             value={addForm.description}
             onChange={(e) =>
@@ -4990,10 +4961,10 @@ function WellnessPlansTab() {
               {createMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Create
+              {tr("create")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowAdd(false)}>
-              Cancel
+              {tr("cancel")}
             </Button>
           </div>
         </div>
@@ -5003,11 +4974,11 @@ function WellnessPlansTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="px-4 py-3 text-left font-medium">Name</th>
-              <th className="px-4 py-3 text-left font-medium">Interval</th>
-              <th className="px-4 py-3 text-right font-medium">Price</th>
-              <th className="px-4 py-3 text-left font-medium">Status</th>
-              <th className="px-4 py-3 text-right font-medium">Actions</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("name")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("interval")}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr("price")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("status")}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr("actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -5029,7 +5000,7 @@ function WellnessPlansTab() {
                     {plan.billingInterval}
                   </div>
                   <Badge variant="outline" className="mt-1">
-                    Invoice schedule
+                    {tr("invoiceSchedule")}
                   </Badge>
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
@@ -5037,7 +5008,7 @@ function WellnessPlansTab() {
                 </td>
                 <td className="px-4 py-3">
                   <Badge variant={plan.active ? "default" : "secondary"}>
-                    {plan.active ? "Active" : "Inactive"}
+                    {plan.active ? tr("active") : tr("inactive")}
                   </Badge>
                 </td>
                 <td className="px-4 py-3 text-right">
@@ -5052,7 +5023,7 @@ function WellnessPlansTab() {
                       })
                     }
                   >
-                    {plan.active ? "Deactivate" : "Reactivate"}
+                    {plan.active ? tr("deactivate2") : tr("reactivate")}
                   </Button>
                 </td>
               </tr>
@@ -5063,8 +5034,8 @@ function WellnessPlansTab() {
                   <EmptyState
                     className="border-0 bg-transparent p-8"
                     icon={HeartPulse}
-                    title="No wellness plans configured"
-                    description="Create a plan to package preventive care into scheduled invoice memberships."
+                    title={tr("noWellnessPlansConfigured")}
+                    description={tr("createAPlanToPackagePreventiveCare")}
                   />
                 </td>
               </tr>
@@ -5111,6 +5082,7 @@ interface TemplateItem {
 }
 
 function TemplatesTab() {
+  const tr = useTranslations("settings");
   const formatCurrency = useCurrencyFormatter();
   const utils = trpc.useUtils();
   const [showAdd, setShowAdd] = useState(false);
@@ -5126,7 +5098,7 @@ function TemplatesTab() {
       utils.templates.list.invalidate();
       setShowAdd(false);
       resetAddForm();
-      toast.success("Template created");
+      toast.success(tr("templateCreated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -5135,7 +5107,7 @@ function TemplatesTab() {
   const updateMutation = trpc.templates.update.useMutation({
     onSuccess: () => {
       utils.templates.list.invalidate();
-      toast.success("Template updated");
+      toast.success(tr("templateUpdated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -5315,7 +5287,7 @@ function TemplatesTab() {
   if (templatesMissing) {
     return (
       <SettingsLoadError
-        title="Could not load templates"
+        title={tr("couldNotLoadTemplates")}
         message="The template list request finished without returning data. Try loading it again before editing treatment templates."
         onRetry={() => void refetchTemplates()}
       />
@@ -5333,7 +5305,7 @@ function TemplatesTab() {
             onClick={() => setSelectedTemplateId(null)}
           >
             <X className="mr-2 h-4 w-4" />
-            Back
+            {tr("back")}
           </Button>
           <h3 className="text-sm font-semibold">{selectedTemplate.name}</h3>
           <span
@@ -5344,7 +5316,7 @@ function TemplatesTab() {
                 : "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400",
             )}
           >
-            {selectedTemplate.isActive !== false ? "Active" : "Inactive"}
+            {selectedTemplate.isActive !== false ? tr("active") : tr("inactive")}
           </span>
           <Button
             size="sm"
@@ -5360,7 +5332,7 @@ function TemplatesTab() {
             {updateMutation.isPending && (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             )}
-            {selectedTemplate.isActive !== false ? "Deactivate" : "Activate"}
+            {selectedTemplate.isActive !== false ? tr("deactivate2") : tr("activate")}
           </Button>
         </div>
 
@@ -5374,10 +5346,10 @@ function TemplatesTab() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <th className="px-4 py-3 text-left font-medium">Description</th>
-                <th className="px-4 py-3 text-left font-medium">Type</th>
-                <th className="px-4 py-3 text-left font-medium">Quantity</th>
-                <th className="px-4 py-3 text-right font-medium">Unit Price</th>
+                <th className="px-4 py-3 text-left font-medium">{tr("description")}</th>
+                <th className="px-4 py-3 text-left font-medium">{tr("type")}</th>
+                <th className="px-4 py-3 text-left font-medium">{tr("quantity")}</th>
+                <th className="px-4 py-3 text-right font-medium">{tr("unitPrice")}</th>
               </tr>
             </thead>
             <tbody>
@@ -5396,14 +5368,14 @@ function TemplatesTab() {
                     className="px-4 py-8 text-center text-muted-foreground"
                   >
                     <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
-                    Loading template items...
+                    {tr("loadingTemplateItems")}
                   </td>
                 </tr>
               ) : selectedTemplateMissing ? (
                 <tr>
                   <td colSpan={4} className="p-4">
                     <SettingsLoadError
-                      title="Could not load template items"
+                      title={tr("couldNotLoadTemplateItems")}
                       message="The template detail request finished without returning data. Try loading it again before using this treatment template."
                       onRetry={() => void refetchSelectedTemplate()}
                     />
@@ -5420,8 +5392,7 @@ function TemplatesTab() {
                       {item.itemType === "product" &&
                       item.hasActiveProductLink !== true ? (
                         <p className="mt-1 max-w-xs text-xs text-amber-700 dark:text-amber-400">
-                          Missing or archived inventory product — recreate this
-                          template before use.
+                          {tr("missingOrArchivedInventoryProductRecreateThis")}
                         </p>
                       ) : null}
                     </td>
@@ -5439,8 +5410,8 @@ function TemplatesTab() {
                     <EmptyState
                       className="border-0 bg-transparent p-8"
                       icon={Layers}
-                      title="No items in this template"
-                      description="Add default services or products when creating a new treatment template."
+                      title={tr("noItemsInThisTemplate")}
+                      description={tr("addDefaultServicesOrProductsWhenCreating")}
                     />
                   </td>
                 </tr>
@@ -5463,16 +5434,16 @@ function TemplatesTab() {
           size="sm"
         >
           <Plus className="mr-2 h-4 w-4" />
-          Add Template
+          {tr("addTemplate")}
         </Button>
       </div>
 
       {showAdd && (
         <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-          <h3 className="text-sm font-semibold">New Treatment Template</h3>
+          <h3 className="text-sm font-semibold">{tr("newTreatmentTemplate")}</h3>
           <div className="grid grid-cols-2 gap-3">
             <Input
-              placeholder="Template name"
+              placeholder={tr("templateName")}
               maxLength={TREATMENT_TEMPLATE_NAME_MAX_LENGTH}
               value={addForm.name}
               onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
@@ -5495,7 +5466,7 @@ function TemplatesTab() {
             </select>
           </div>
           <Input
-            placeholder="Description (optional)"
+            placeholder={tr("descriptionOptional")}
             maxLength={TREATMENT_TEMPLATE_DESCRIPTION_MAX_LENGTH}
             value={addForm.description}
             onChange={(e) =>
@@ -5505,7 +5476,7 @@ function TemplatesTab() {
 
           {/* Items */}
           <div className="space-y-2">
-            <h4 className="text-sm font-medium">Items</h4>
+            <h4 className="text-sm font-medium">{tr("items")}</h4>
             {addItems.map((item, index) => (
               <div
                 key={item.draftId}
@@ -5531,7 +5502,7 @@ function TemplatesTab() {
                   />
                 </div>
                 <select
-                  aria-label={`Item type ${index + 1}`}
+                  aria-label={tr("itemType", { index1: String(index + 1) })}
                   className="h-10 rounded-md border border-input bg-background px-2 text-sm"
                   value={item.itemType}
                   onChange={(e) =>
@@ -5541,12 +5512,12 @@ function TemplatesTab() {
                     )
                   }
                 >
-                  <option value="service">Service</option>
-                  <option value="product">Product</option>
+                  <option value="service">{tr("service")}</option>
+                  <option value="product">{tr("product")}</option>
                 </select>
                 <Input
                   type="number"
-                  placeholder="Qty"
+                  placeholder={tr("qty")}
                   min={TREATMENT_TEMPLATE_ITEM_QUANTITY_MIN}
                   max={TREATMENT_TEMPLATE_ITEM_QUANTITY_MAX}
                   step={1}
@@ -5562,7 +5533,7 @@ function TemplatesTab() {
                 />
                 <Input
                   type="number"
-                  placeholder="Price"
+                  placeholder={tr("price")}
                   min={0}
                   max={TREATMENT_TEMPLATE_UNIT_PRICE_MAX}
                   step="0.01"
@@ -5575,7 +5546,7 @@ function TemplatesTab() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Remove item ${index + 1}`}
+                  aria-label={tr("removeItem", { index1: String(index + 1) })}
                   disabled={addItems.length <= 1}
                   onClick={() => removeItemRow(index)}
                 >
@@ -5585,8 +5556,7 @@ function TemplatesTab() {
             ))}
             {hasUnlinkedCatalogRows ? (
               <p className="text-sm text-muted-foreground">
-                Search for and select an active service or inventory product for
-                every template row.
+                {tr("searchForAndSelectAnActiveService")}
               </p>
             ) : null}
             <Button
@@ -5596,7 +5566,7 @@ function TemplatesTab() {
               onClick={addItemRow}
             >
               <Plus className="mr-2 h-4 w-4" />
-              Add Item
+              {tr("addItem")}
             </Button>
           </div>
 
@@ -5616,10 +5586,10 @@ function TemplatesTab() {
               {createMutation.isPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Create
+              {tr("create")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setShowAdd(false)}>
-              Cancel
+              {tr("cancel")}
             </Button>
           </div>
           {createMutation.error && (
@@ -5634,11 +5604,11 @@ function TemplatesTab() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="px-4 py-3 text-left font-medium">Name</th>
-              <th className="px-4 py-3 text-left font-medium">Category</th>
-              <th className="px-4 py-3 text-left font-medium">Items</th>
-              <th className="px-4 py-3 text-left font-medium">Status</th>
-              <th className="px-4 py-3 text-right font-medium">Actions</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("name")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("category")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("items")}</th>
+              <th className="px-4 py-3 text-left font-medium">{tr("status")}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr("actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -5670,7 +5640,7 @@ function TemplatesTab() {
                         : "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400",
                     )}
                   >
-                    {template.isActive !== false ? "Active" : "Inactive"}
+                    {template.isActive !== false ? tr("active") : tr("inactive")}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right">
@@ -5700,8 +5670,8 @@ function TemplatesTab() {
                   <EmptyState
                     className="border-0 bg-transparent p-8"
                     icon={Layers}
-                    title="No templates configured"
-                    description="Create reusable treatment templates for common service and product bundles."
+                    title={tr("noTemplatesConfigured")}
+                    description={tr("createReusableTreatmentTemplatesForCommonService")}
                   />
                 </td>
               </tr>

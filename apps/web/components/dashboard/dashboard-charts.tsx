@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import {
   BarChart,
   Bar,
@@ -100,6 +101,32 @@ export function DashboardCharts({
   currency: string;
   country: string;
 }) {
+  const tr = useTranslations("dashboardDashboardCharts");
+  const locale = useLocale();
+  const species = useTranslations("species");
+  // The dashboard API returns abbreviated English weekdays and PostgreSQL Mon DD labels.
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+  const calendarDays = appointmentsByDay.map((point) => {
+    const index = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(point.date);
+    return index < 0 ? point : {
+      ...point,
+      date: weekday.format(Date.UTC(2023, 0, 1 + index)),
+    };
+  });
+  const monthDay = new Intl.DateTimeFormat(locale, {
+    day: "numeric", month: "short", timeZone: "UTC",
+  });
+  const revenueDays = revenueByDay.map((point) => {
+    const [month, day] = point.date.split(" ");
+    const index = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].indexOf(month ?? "");
+    if (index < 0 || !day || !/^\d{2}$/.test(day) || locale === "en") return point;
+    // A leap year preserves February 29 in labels that carry no year.
+    return { ...point, date: monthDay.format(Date.UTC(2000, index, Number(day))) };
+  });
+  const speciesData = speciesDistribution.map((point) => {
+    const key = point.name.toLowerCase() as Parameters<typeof species.has>[0];
+    return { ...point, name: species.has(key) ? species(key) : point.name };
+  });
   const fmtMoney = (value: number) => formatCurrency(value, currency, country);
   const fmtAxisMoney = (value: number) =>
     new Intl.NumberFormat(localeForCountry(country), {
@@ -114,10 +141,10 @@ export function DashboardCharts({
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-border bg-card p-6">
           <h2 className="mb-4 font-heading text-lg font-semibold">
-            Appointments This Week
+            {tr("appointmentsThisWeek")}
           </h2>
           <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={appointmentsByDay}>
+            <BarChart data={calendarDays}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
               <XAxis
                 dataKey="date"
@@ -140,21 +167,21 @@ export function DashboardCharts({
               <Legend wrapperStyle={{ fontSize: "0.75rem" }} />
               <Bar
                 dataKey="completed"
-                name="Completed"
+                name={tr("completed")}
                 stackId="a"
                 fill="#22c55e"
                 radius={[0, 0, 0, 0]}
               />
               <Bar
                 dataKey="scheduled"
-                name="Scheduled"
+                name={tr("scheduled")}
                 stackId="a"
                 fill="#3b82f6"
                 radius={[0, 0, 0, 0]}
               />
               <Bar
                 dataKey="cancelled"
-                name="Cancelled"
+                name={tr("cancelled")}
                 stackId="a"
                 fill="#ef4444"
                 radius={[4, 4, 0, 0]}
@@ -165,12 +192,12 @@ export function DashboardCharts({
 
         <div className="rounded-lg border border-border bg-card p-6">
           <h2 className="mb-4 font-heading text-lg font-semibold">
-            Species Distribution
+            {tr("speciesDistribution")}
           </h2>
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
               <Pie
-                data={speciesDistribution}
+                data={speciesData}
                 cx="50%"
                 cy="50%"
                 outerRadius={100}
@@ -200,10 +227,10 @@ export function DashboardCharts({
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-border bg-card p-6">
           <h2 className="mb-4 font-heading text-lg font-semibold">
-            Net collections (Last 30 Days)
+            {tr("netCollectionsLast30Days")}
           </h2>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={revenueByDay}>
+            <LineChart data={revenueDays}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
               <XAxis
                 dataKey="date"
@@ -222,12 +249,12 @@ export function DashboardCharts({
                   borderRadius: "0.5rem",
                   fontSize: "0.875rem",
                 }}
-                formatter={(value: number) => [fmtMoney(value), "Net collections"]}
+                formatter={(value: number) => [fmtMoney(value), tr("netCollections")]}
               />
               <Line
                 type="monotone"
                 dataKey="revenue"
-                name="Net collections"
+                name={tr("netCollections")}
                 stroke="#0d9488"
                 strokeWidth={2}
                 dot={false}
@@ -239,11 +266,13 @@ export function DashboardCharts({
 
         <div className="rounded-lg border border-border bg-card p-6">
           <h2 className="mb-4 font-heading text-lg font-semibold">
-            Net collections by doctor (MTD)
+            {tr("netCollectionsByDoctorMTD")}
           </h2>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart
-              data={productionByDoctor}
+              data={productionByDoctor.map((row) => row.doctorName === "Unassigned"
+              ? { ...row, doctorName: tr("unassigned") }
+              : row)}
               layout="vertical"
               margin={{ left: 16, right: 24 }}
             >
@@ -268,11 +297,11 @@ export function DashboardCharts({
                   borderRadius: "0.5rem",
                   fontSize: "0.875rem",
                 }}
-                formatter={(value: number) => [fmtMoney(value), "Net collections"]}
+                formatter={(value: number) => [fmtMoney(value), tr("netCollections")]}
               />
               <Bar
                 dataKey="production"
-                name="Net collections"
+                name={tr("netCollections")}
                 fill="#14b8a6"
                 radius={[0, 4, 4, 0]}
               />

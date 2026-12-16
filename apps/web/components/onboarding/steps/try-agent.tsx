@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Bot, Loader2, Send, Sparkles } from "lucide-react";
@@ -20,10 +21,11 @@ const EXAMPLE_ANSWER =
 
 /** A short, clearly-labeled sample so users see the value even with no AI key. */
 function ExampleChat() {
+  const tr = useTranslations("onboardingStepsTryAgent");
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4">
       <div className="mb-3 text-xs font-medium uppercase tracking-wide text-slate-500">
-        Example
+        {tr("example")}
       </div>
       <div className="space-y-3">
         <div className="flex justify-end">
@@ -53,6 +55,7 @@ export function TryAgentStep({
 }: {
   register: (h: StepHandle) => void;
 }) {
+  const tr = useTranslations("onboardingStepsTryAgent");
   const router = useRouter();
   const status = trpc.agent.status.useQuery();
   const run = trpc.agent.run.useMutation();
@@ -99,12 +102,12 @@ export function TryAgentStep({
           <div>
             <p className="font-medium text-destructive">
               {statusMissing
-                ? "AI helper status is unavailable"
-                : "AI helper status could not load"}
+                ? tr("aIHelperStatusIsUnavailable")
+                : tr("aIHelperStatusCouldNotLoad")}
             </p>
             <p className="mt-1 text-slate-600">
               {status.error?.message ??
-                "AI helper configuration could not be verified. Please retry before asking the helper."}
+                tr("aIHelperConfigurationCouldNotBeVerified")}
             </p>
             <Button
               type="button"
@@ -113,7 +116,7 @@ export function TryAgentStep({
               onClick={() => void status.refetch()}
               className="mt-3"
             >
-              Retry
+              {tr("retry")}
             </Button>
           </div>
         </div>
@@ -130,16 +133,14 @@ export function TryAgentStep({
     return (
       <div className="space-y-4">
         <p className="text-sm leading-6 text-slate-600">
-          AI is built right into OpenVPM. It can answer questions about your
-          clinic in plain words.
+          {tr("aIIsBuiltRightIntoOpenVPMIt")}
         </p>
         <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            <p className="font-medium">Add a card to try AI</p>
+            <p className="font-medium">{tr("addACardToTryAI")}</p>
             <p className="mt-1 text-emerald-900/80">
-              Your free trial keeps going. The rest of OpenVPM is ready to use
-              without a card.
+              {tr("yourFreeTrialKeepsGoingTheRest")}
             </p>
             <Button
               type="button"
@@ -147,7 +148,7 @@ export function TryAgentStep({
               className="mt-3"
               onClick={() => router.push("/settings?tab=billing")}
             >
-              Add a card
+              {tr("addACard")}
             </Button>
           </div>
         </div>
@@ -161,7 +162,7 @@ export function TryAgentStep({
       <div className="space-y-4">
         <p className="text-sm text-slate-600">
           {verifiedAgentStatus.accessMessage ??
-            "AI is not available for this workspace."}
+            tr("aIIsNotAvailableForThisWorkspace")}
         </p>
         <ExampleChat />
       </div>
@@ -172,14 +173,12 @@ export function TryAgentStep({
     return (
       <div className="space-y-4">
         <p className="text-sm leading-6 text-slate-600">
-          AI is built right into OpenVPM. It can answer questions about your
-          clinic in plain words.
+          {tr("aIIsBuiltRightIntoOpenVPMIt")}
         </p>
         <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            Your AI helper is not available right now. You can try it any time
-            from the Agent page once service is restored.
+            {tr("yourAIHelperIsNotAvailableRight")}
           </p>
         </div>
         <ExampleChat />
@@ -190,8 +189,7 @@ export function TryAgentStep({
   return (
     <div className="space-y-4">
       <p className="text-sm leading-6 text-slate-600">
-        AI is built right in. Ask a question about your clinic and see what
-        comes back.
+        {tr("aIIsBuiltRightInAskA")}
       </p>
 
       <ExampleChat />
@@ -205,8 +203,8 @@ export function TryAgentStep({
           }}
           maxLength={AGENT_INSTRUCTION_MAX_LENGTH}
           aria-invalid={questionInvalid || undefined}
-          placeholder="Ask your AI helper something"
-          aria-label="Ask your AI helper"
+          placeholder={tr("askYourAIHelperSomething")}
+          aria-label={tr("askYourAIHelper")}
         />
         <Button type="button" onClick={ask} disabled={!canAsk}>
           {run.isPending ? (
@@ -214,7 +212,7 @@ export function TryAgentStep({
           ) : (
             <Send className="mr-1.5 h-4 w-4" />
           )}
-          Ask
+          {tr("ask")}
         </Button>
       </div>
 
@@ -228,7 +226,7 @@ export function TryAgentStep({
         <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 p-4">
           <div className="mb-2 flex items-center gap-2 text-xs font-medium text-emerald-700">
             <Bot className="h-3.5 w-3.5" />
-            Your AI helper
+            {tr("yourAIHelper")}
           </div>
           <div className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
             {run.data.text}

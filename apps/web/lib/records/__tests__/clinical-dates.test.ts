@@ -6,6 +6,13 @@ import {
 } from "../clinical-dates";
 
 describe("clinical date helpers", () => {
+  it("localizes display dates without moving birthdays across time zones", () => {
+    const zone = "America/Los_Angeles";
+    expect(formatClinicalDate("2026-07-01", zone, "--", "uk")).toMatch(/^1 лип/);
+    expect(formatClinicalDate("2026-07-01T04:30:00Z", zone, "--", "uk")).toMatch(/^30 черв/);
+    expect(formatClinicalDateTime("2026-07-01T04:30:00Z", zone, "--", "uk")).toContain("21:30");
+  });
+
   it("formats instants in the practice timezone without shifting date-only values", () => {
     expect(
       formatClinicalDate(

@@ -1,11 +1,11 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const settingsPage = readFileSync(
+const settingsPage = readEnglishSource(
   new URL("../../app/(dashboard)/settings/page.tsx", import.meta.url),
   "utf8",
 );
-const providerHours = readFileSync(
+const providerHours = readEnglishSource(
   new URL("../../components/settings/provider-hours.tsx", import.meta.url),
   "utf8",
 );

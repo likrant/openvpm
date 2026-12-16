@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { browserUuid } from "@/lib/browser-uuid";
 
 import { quantityLineTotalCents } from "@/lib/quantity";
@@ -89,6 +90,7 @@ function defaultDueDate(timeZone?: string | null): string {
 }
 
 export default function NewInvoicePage() {
+  const tr = useTranslations("billingNew");
   const router = useRouter();
   const { data: session, status } = useSession();
 
@@ -96,7 +98,7 @@ export default function NewInvoicePage() {
     return (
       <div className="mx-auto max-w-3xl">
         <InlineQueryMessage kind="loading">
-          Checking billing access...
+          {tr("checkingBillingAccess")}
         </InlineQueryMessage>
       </div>
     );
@@ -112,14 +114,14 @@ export default function NewInvoicePage() {
           onClick={() => router.push("/billing")}
         >
           <ArrowLeft className="mr-1 h-4 w-4" />
-          Back to Billing
+          {tr("backToBilling")}
         </Button>
         <EmptyState
           icon={FileText}
-          title="Billing actions are read-only"
-          description="Only admins and front desk staff can create invoices or estimates."
+          title={tr("billingActionsAreReadOnly")}
+          description={tr("onlyAdminsAndFrontDeskStaffCan")}
           action={{
-            label: "Back to Billing",
+            label: tr("backToBilling"),
             onClick: () => router.push("/billing"),
           }}
         />
@@ -131,7 +133,7 @@ export default function NewInvoicePage() {
     <Suspense
       fallback={
         <InlineQueryMessage kind="loading">
-          Loading invoice...
+          {tr("loadingInvoice")}
         </InlineQueryMessage>
       }
     >
@@ -141,6 +143,7 @@ export default function NewInvoicePage() {
 }
 
 function PatientInvoiceContext() {
+  const tr = useTranslations("billingNew");
   const searchParams = useSearchParams();
   const patientId = searchParams.get("patientId");
   const validPatientId = isUuid(patientId ?? "");
@@ -152,13 +155,13 @@ function PatientInvoiceContext() {
   if (!validPatientId)
     return (
       <InlineQueryMessage kind="error">
-        The patient link is invalid. Open the patient chart and try again.
+        {tr("thePatientLinkIsInvalidOpenThe")}
       </InlineQueryMessage>
     );
   if (patient.isLoading)
     return (
       <InlineQueryMessage kind="loading">
-        Loading patient and owner...
+        {tr("loadingPatientAndOwner")}
       </InlineQueryMessage>
     );
   if (
@@ -169,10 +172,9 @@ function PatientInvoiceContext() {
   ) {
     return (
       <InlineQueryMessage kind="error">
-        Unable to load this patient's owner. Open the patient chart and check
-        the owner before creating an invoice.{" "}
+        {tr("unableToLoadThisPatientsOwnerOpen")}{" "}
         <Button variant="outline" onClick={() => void patient.refetch()}>
-          Retry
+          {tr("retry")}
         </Button>
       </InlineQueryMessage>
     );
@@ -197,6 +199,7 @@ function NewInvoiceForm({
   initialPatientId?: string;
   initialClient?: { id: string; firstName: string; lastName: string } | null;
 }) {
+  const tr = useTranslations("billingNew");
   const router = useRouter();
 
   // Client search
@@ -280,7 +283,7 @@ function NewInvoiceForm({
   const utils = trpc.useUtils();
   const createInvoice = trpc.billing.createInvoice.useMutation({
     onSuccess: () => {
-      toast.success("Invoice created");
+      toast.success(tr("invoiceCreated"));
       utils.billing.listInvoices.invalidate();
       router.push("/billing");
     },
@@ -394,18 +397,18 @@ function NewInvoiceForm({
         onClick={() => router.push("/billing")}
       >
         <ArrowLeft className="mr-1 h-4 w-4" />
-        Back to Billing
+        {tr("backToBilling")}
       </Button>
 
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-heading text-xl font-semibold">
-            {isEstimate ? "New Estimate" : "New Invoice"}
+            {isEstimate ? tr("newEstimate") : tr("newInvoice")}
           </h2>
           <p className="text-sm text-muted-foreground">
             {isEstimate
-              ? "Create an estimate that can be converted to an invoice later."
-              : "Create a new invoice for a client."}
+              ? tr("createAnEstimateThatCanBeConverted")
+              : tr("createANewInvoiceForAClient")}
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm cursor-pointer">
@@ -415,14 +418,14 @@ function NewInvoiceForm({
             onChange={(e) => setIsEstimate(e.target.checked)}
             className="rounded border-gray-300"
           />
-          <span className="font-medium">Estimate</span>
+          <span className="font-medium">{tr("estimate")}</span>
         </label>
       </div>
 
       {/* Client Search */}
       <div className="mt-6 space-y-4">
         <div>
-          <label className="block text-sm font-medium mb-1">Client *</label>
+          <label className="block text-sm font-medium mb-1">{tr("client")}</label>
           {selectedClient ? (
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium">
@@ -437,13 +440,13 @@ function NewInvoiceForm({
                   setClientSearch("");
                 }}
               >
-                Change
+                {tr("change")}
               </Button>
             </div>
           ) : (
             <div className="relative">
               <Input
-                placeholder="Search clients..."
+                placeholder={tr("searchClients")}
                 value={clientSearch}
                 maxLength={CLIENT_SEARCH_MAX_LENGTH}
                 onChange={(e) => setClientSearch(e.target.value)}
@@ -457,16 +460,16 @@ function NewInvoiceForm({
                   {clientResults.error || clientResultsMissing ? (
                     <div className="px-4 py-3 text-sm text-destructive">
                       {clientResults.error?.message ??
-                        "Unable to search clients. Please retry."}
+                        tr("unableToSearchClientsPleaseRetry")}
                     </div>
                   ) : clientResults.isLoading ? (
                     <div className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Searching clients...
+                      {tr("searchingClients")}
                     </div>
                   ) : clientOptions.length === 0 ? (
                     <div className="px-4 py-3 text-sm text-muted-foreground">
-                      No clients found
+                      {tr("noClientsFound")}
                     </div>
                   ) : (
                     clientOptions.map((client) => (
@@ -507,7 +510,7 @@ function NewInvoiceForm({
               htmlFor="invoice-patient"
               className="block text-sm font-medium mb-1"
             >
-              Patient (optional)
+              {tr("patientOptional")}
             </label>
             <select
               id="invoice-patient"
@@ -515,7 +518,7 @@ function NewInvoiceForm({
               value={selectedPatientId}
               onChange={(e) => setSelectedPatientId(e.target.value)}
             >
-              <option value="">-- No patient --</option>
+              <option value="">{tr("noPatient")}</option>
               {patientOptions.map((patient) => (
                 <option key={patient.id} value={patient.id}>
                   {patient.name} ({patient.species})
@@ -525,13 +528,13 @@ function NewInvoiceForm({
             {patientResults.error || patientResultsMissing ? (
               <InlineQueryMessage kind="error">
                 {patientResults.error
-                  ? `Unable to load client patients. ${patientResults.error.message}`
-                  : "Unable to load client patients. Please retry."}
+                  ? tr("unableToLoadClientPatients", { message: String(patientResults.error.message) })
+                  : tr("unableToLoadClientPatientsPleaseRetry")}
               </InlineQueryMessage>
             ) : patientResults.isLoading ? (
               <div className="mt-2">
                 <InlineQueryMessage kind="loading">
-                  Loading client patients...
+                  {tr("loadingClientPatients")}
                 </InlineQueryMessage>
               </div>
             ) : null}
@@ -540,17 +543,17 @@ function NewInvoiceForm({
 
         {/* Add Line Item */}
         <div>
-          <label className="block text-sm font-medium mb-1">Line Items</label>
+          <label className="block text-sm font-medium mb-1">{tr("lineItems")}</label>
           <div className="rounded-lg border border-border p-4 space-y-3">
             {servicesQuery.error || servicesMissing ? (
               <InlineQueryMessage kind="error">
                 {servicesQuery.error
-                  ? `Unable to load billing services. ${servicesQuery.error.message}`
-                  : "Unable to load billing services. Please retry."}
+                  ? tr("unableToLoadBillingServices", { message: String(servicesQuery.error.message) })
+                  : tr("unableToLoadBillingServicesPleaseRetry")}
               </InlineQueryMessage>
             ) : servicesQuery.isLoading ? (
               <InlineQueryMessage kind="loading">
-                Loading billing services...
+                {tr("loadingBillingServices")}
               </InlineQueryMessage>
             ) : null}
             <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-12 lg:gap-2">
@@ -571,11 +574,11 @@ function NewInvoiceForm({
                   htmlFor="invoice-item-description"
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Description
+                  {tr("description")}
                 </label>
                 <Input
                   id="invoice-item-description"
-                  placeholder="Description"
+                  placeholder={tr("description")}
                   value={itemDescription}
                   maxLength={BILLING_INVOICE_LINE_DESCRIPTION_MAX_LENGTH}
                   onChange={(e) => setItemDescription(e.target.value)}
@@ -586,16 +589,16 @@ function NewInvoiceForm({
                   htmlFor="invoice-item-quantity"
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Qty
+                  {tr("qty")}
                 </label>
                 <Input
                   id="invoice-item-quantity"
-                  aria-label="Quantity"
+                  aria-label={tr("quantity")}
                   type="number"
                   min={BILLING_INVOICE_LINE_QUANTITY_MIN}
                   max={BILLING_INVOICE_LINE_QUANTITY_MAX}
                   step="0.001"
-                  placeholder="Qty"
+                  placeholder={tr("qty")}
                   value={itemQuantity}
                   onChange={(e) =>
                     setItemQuantity(Number(e.target.value))
@@ -607,7 +610,7 @@ function NewInvoiceForm({
                   htmlFor="invoice-item-unit-price"
                   className="mb-1 block text-xs font-medium text-muted-foreground"
                 >
-                  Unit price
+                  {tr("unitPrice")}
                 </label>
                 <Input
                   id="invoice-item-unit-price"
@@ -615,7 +618,7 @@ function NewInvoiceForm({
                   step="0.01"
                   min={0}
                   max={BILLING_UNIT_PRICE_MAX}
-                  placeholder="Unit Price"
+                  placeholder={tr("unitPrice2")}
                   value={itemUnitPrice}
                   onChange={(e) => setItemUnitPrice(e.target.value)}
                 />
@@ -629,7 +632,7 @@ function NewInvoiceForm({
                   disabled={!canAddItem}
                 >
                   <Plus className="mr-1 h-4 w-4" />
-                  Add
+                  {tr("add")}
                 </Button>
               </div>
             </div>
@@ -641,16 +644,16 @@ function NewInvoiceForm({
                   <thead>
                     <tr className="border-b border-border">
                       <th className="py-2 text-left font-medium text-muted-foreground">
-                        Description
+                        {tr("description")}
                       </th>
                       <th className="px-2 py-2 text-right font-medium text-muted-foreground whitespace-nowrap">
-                        Qty
+                        {tr("qty")}
                       </th>
                       <th className="px-2 py-2 text-right font-medium text-muted-foreground whitespace-nowrap">
-                        Unit Price
+                        {tr("unitPrice2")}
                       </th>
                       <th className="px-2 py-2 text-right font-medium text-muted-foreground whitespace-nowrap">
-                        Total
+                        {tr("total")}
                       </th>
                       <th className="py-2 w-10" />
                     </tr>
@@ -664,7 +667,7 @@ function NewInvoiceForm({
                         <td className="py-2">
                           {item.description}
                           <span className="ml-2 text-xs text-muted-foreground">
-                            {item.taxable ? "Taxable" : "Not taxable"}
+                            {item.taxable ? tr("taxable") : tr("notTaxable")}
                           </span>
                         </td>
                         <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap">
@@ -679,7 +682,7 @@ function NewInvoiceForm({
                         <td className="py-2 text-right">
                           <button
                             type="button"
-                            aria-label={`Remove ${item.description}`}
+                            aria-label={tr("remove", { description: String(item.description) })}
                             className="text-muted-foreground hover:text-destructive transition-colors"
                             onClick={() => handleRemoveItem(item.id)}
                           >
@@ -701,35 +704,32 @@ function NewInvoiceForm({
             {!previewTotals && taxConfigReady ? (
               <div className="mb-3">
                 <InlineQueryMessage kind="error">
-                  Set the practice tax rate between 0 and 100% and keep the
-                  invoice total within the supported currency range before
-                  creating this invoice.
+                  {tr("setThePracticeTaxRateBetween0")}
                 </InlineQueryMessage>
               </div>
             ) : taxConfigQuery.error || taxConfigMissing ? (
               <div className="mb-3">
                 <InlineQueryMessage kind="error">
-                  Unable to load practice tax settings. Preview totals omit tax
-                  until settings load.
+                  {tr("unableToLoadPracticeTaxSettingsPreview")}
                 </InlineQueryMessage>
               </div>
             ) : taxConfigQuery.isLoading ? (
               <div className="mb-3">
                 <InlineQueryMessage kind="loading">
-                  Loading practice tax settings...
+                  {tr("loadingPracticeTaxSettings")}
                 </InlineQueryMessage>
               </div>
             ) : null}
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
+              <span className="text-muted-foreground">{tr("subtotal")}</span>
               <span className="tabular-nums">{fmt(subtotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tax ({taxPercent}%)</span>
+              <span className="text-muted-foreground">{tr("tax")}{taxPercent}%)</span>
               <span className="tabular-nums">{fmt(tax)}</span>
             </div>
             <div className="flex justify-between font-semibold border-t border-border pt-1">
-              <span>Total</span>
+              <span>{tr("total")}</span>
               <span className="tabular-nums">{fmt(total)}</span>
             </div>
           </div>
@@ -737,7 +737,7 @@ function NewInvoiceForm({
 
         {/* Due Date */}
         <div>
-          <label className="block text-sm font-medium mb-1">Due Date</label>
+          <label className="block text-sm font-medium mb-1">{tr("dueDate")}</label>
           <Input
             type="date"
             value={dueDate}
@@ -748,12 +748,12 @@ function NewInvoiceForm({
           />
           {!dueDate && taxConfigQuery.isLoading ? (
             <p className="mt-1 text-xs text-muted-foreground">
-              Loading practice date settings...
+              {tr("loadingPracticeDateSettings")}
             </p>
           ) : null}
           {!dueDate && (taxConfigQuery.error || taxConfigMissing) ? (
             <p className="mt-1 text-xs text-destructive">
-              Choose a due date manually. Practice settings could not load.
+              {tr("chooseADueDateManuallyPracticeSettings")}
             </p>
           ) : null}
         </div>
@@ -767,13 +767,13 @@ function NewInvoiceForm({
             }
           >
             {createInvoice.isPending
-              ? "Creating..."
+              ? tr("creating")
               : isEstimate
-              ? "Create Estimate"
-              : "Create Invoice"}
+              ? tr("createEstimate")
+              : tr("createInvoice")}
           </Button>
           <Button variant="outline" onClick={() => router.push("/billing")}>
-            Cancel
+            {tr("cancel")}
           </Button>
         </div>
 

@@ -1,11 +1,11 @@
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglish } from "@/i18n/render-english";
 import { describe, expect, it, vi } from "vitest";
 import { FormSectionFields, formErrorKey } from "@/components/forms/form-fields";
 import { FormSectionSchema, previsitIntakeForm, starterForm, type FormItem, type FormSection } from "@/lib/forms";
 
 function render(section: FormSection, items: FormItem[] = [], errors: Record<string, string> = {}) {
-  return renderToStaticMarkup(
+  return renderEnglish(
     createElement(FormSectionFields, { section, items, errors, onChange: vi.fn(), idPrefix: "t" }),
   );
 }

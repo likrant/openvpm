@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { createContext, useContext, useRef, useState } from "react";
 import { FileText, Loader2, Paperclip, Plus, X } from "lucide-react";
 import {
@@ -64,6 +65,7 @@ function FileInput({
   invalid: boolean;
   describedBy?: string;
 }) {
+  const tr = useTranslations("formsFormFields");
   const uploads = useContext(FormUploadsContext);
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(0);
@@ -103,13 +105,13 @@ function FileInput({
                 className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
               >
                 <FileText className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-gray-900">{file?.name ?? "Attached file"}</span>
+                <span className="min-w-0 flex-1 truncate text-gray-900">{file?.name ?? tr("attachedFile")}</span>
                 {file ? <span className="shrink-0 text-gray-500">{sizeText(file.bytes)}</span> : null}
                 <button
                   type="button"
                   onClick={() => onChange(value.filter((item) => item !== uploadId))}
                   className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-                  aria-label={`Remove ${file?.name ?? "file"}`}
+                  aria-label={tr("remove", { value: String(file?.name ?? "file") })}
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -143,13 +145,13 @@ function FileInput({
             ) : (
               <Paperclip className="h-4 w-4" aria-hidden="true" />
             )}
-            {busy ? "Uploading…" : value.length ? "Attach another" : "Attach a photo or PDF"}
+            {busy ? tr("uploading") : value.length ? tr("attachAnother") : tr("attachAPhotoOrPDF")}
           </label>
-          <p className="text-xs text-gray-500">PDF, JPG or PNG, up to 4 MB each.</p>
+          <p className="text-xs text-gray-500">{tr("pDFJPGOrPNGUpTo4")}</p>
         </>
       ) : (
         <p className="rounded-lg border border-dashed border-gray-300 px-4 py-2.5 text-sm text-gray-500">
-          Owners attach a photo or PDF here.
+          {tr("ownersAttachAPhotoOrPDFHere")}
         </p>
       )}
       {problem ? (
@@ -203,6 +205,7 @@ function AddressInput({
   invalid: boolean;
   describedBy?: string;
 }) {
+  const tr = useTranslations("formsFormFields");
   const current: FormAddressValue = value ?? { line1: "", line2: "", city: "", state: "", postalCode: "" };
   const set = (part: keyof FormAddressValue, next: string) => onChange({ ...current, [part]: next });
   return (
@@ -210,7 +213,7 @@ function AddressInput({
       <input
         id={id}
         className={`${control} sm:col-span-3`}
-        placeholder="Street address"
+        placeholder={tr("streetAddress")}
         autoComplete="address-line1"
         aria-invalid={invalid}
         value={current.line1}
@@ -218,16 +221,16 @@ function AddressInput({
       />
       <input
         className={`${control} sm:col-span-3`}
-        placeholder="Apartment, unit, farm name (optional)"
-        aria-label="Address line 2"
+        placeholder={tr("apartmentUnitFarmNameOptional")}
+        aria-label={tr("addressLine2")}
         autoComplete="address-line2"
         value={current.line2}
         onChange={(event) => set("line2", event.target.value)}
       />
       <input
         className={control}
-        placeholder="City"
-        aria-label="City"
+        placeholder={tr("city")}
+        aria-label={tr("city")}
         autoComplete="address-level2"
         aria-invalid={invalid}
         value={current.city}
@@ -235,13 +238,13 @@ function AddressInput({
       />
       <select
         className={control}
-        aria-label="State"
+        aria-label={tr("state")}
         autoComplete="address-level1"
         aria-invalid={invalid}
         value={current.state}
         onChange={(event) => set("state", event.target.value)}
       >
-        <option value="">State</option>
+        <option value="">{tr("state")}</option>
         {US_STATES.map((state) => (
           <option key={state} value={state}>
             {state}
@@ -251,7 +254,7 @@ function AddressInput({
       <input
         className={control}
         placeholder="ZIP"
-        aria-label="ZIP code"
+        aria-label={tr("zIPCode")}
         inputMode="numeric"
         autoComplete="postal-code"
         aria-invalid={invalid}
@@ -276,6 +279,7 @@ export function FormFieldInput({
   error?: string | null;
   id: string;
 }) {
+  const tr = useTranslations("formsFormFields");
   const helpId = field.help ? `${id}-help` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [helpId, errorId].filter(Boolean).join(" ") || undefined;
@@ -323,7 +327,7 @@ export function FormFieldInput({
               onChange={() => onChange(choice)}
               aria-invalid={invalid}
             />
-            {choice ? "Yes" : "No"}
+            {choice ? tr("yes") : tr("no")}
           </label>
         ))}
       </div>
@@ -361,7 +365,7 @@ export function FormFieldInput({
         aria-invalid={invalid}
         aria-describedby={describedBy}
       >
-        <option value="">Choose…</option>
+        <option value="">{tr("choose")}</option>
         {formFieldChoices(field).map((choice) => (
           <option key={choice.value} value={choice.value}>
             {choice.label}
@@ -401,7 +405,7 @@ export function FormFieldInput({
           type={kind.type}
           inputMode={kind.inputMode}
           autoComplete={AUTOCOMPLETE[field.id] ?? kind.autoComplete}
-          placeholder={field.type === "date" ? "MM/DD/YYYY" : undefined}
+          placeholder={field.type === "date" ? tr("mMDDYYYY") : undefined}
           className={`${control} ${field.type === "weight" ? "pr-12" : ""}`}
           value={typeof value === "string" ? value : ""}
           maxLength={field.type === "text" ? 200 : undefined}
@@ -461,6 +465,7 @@ export function FormSectionFields({
   errors?: Record<string, string>;
   idPrefix: string;
 }) {
+  const tr = useTranslations("formsFormFields");
   const count = formItemCount(section, items.length);
   const list = Array.from({ length: count }, (_unused, index) => items[index] ?? {});
   const setItem = (index: number, next: FormItem) =>
@@ -491,7 +496,7 @@ export function FormSectionFields({
                     className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-gray-600 hover:bg-gray-100"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
-                    Remove {noun}
+                    {tr("remove2")} {noun}
                   </button>
                 ) : null}
               </div>
@@ -519,7 +524,7 @@ export function FormSectionFields({
           className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:border-[color:var(--form-accent)] hover:text-gray-900"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Add another {noun}
+          {tr("addAnother")} {noun}
         </button>
       ) : null}
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -64,12 +65,15 @@ type Tab = "revenue" | "appointments" | "services" | "inventory";
 type DateRange = { startDate: string; endDate: string };
 type ReportPdfCell = string | number | null | undefined;
 
-const tabs: { key: Tab; label: string; icon: React.ElementType }[] = [
-  { key: "revenue", label: "Net collections", icon: DollarSign },
-  { key: "appointments", label: "Appointments", icon: CalendarCheck },
-  { key: "services", label: "Services", icon: BarChart3 },
-  { key: "inventory", label: "Inventory", icon: Package },
-];
+function getTabsLabels(tr: ReturnType<typeof useTranslations<"reports">>) {
+  const tabs: { key: Tab; label: string; icon: React.ElementType }[] = [
+    { key: "revenue", label: tr("labelNetCollections"), icon: DollarSign },
+    { key: "appointments", label: tr("labelAppointments"), icon: CalendarCheck },
+    { key: "services", label: tr("labelServices"), icon: BarChart3 },
+    { key: "inventory", label: tr("labelInventory"), icon: Package },
+  ];
+  return tabs;
+}
 
 function canViewReportsRole(role?: string | null): boolean {
   return role === "admin" || role === "veterinarian";
@@ -179,15 +183,16 @@ function ReportExportButtons({
   onCsv: () => void;
   onPdf: () => void;
 }) {
+  const tr = useTranslations("reports");
   return (
     <div className="flex flex-wrap justify-end gap-2">
       <Button variant="outline" size="sm" onClick={onCsv} className="gap-2">
         <Download className="h-4 w-4" />
-        Export CSV
+        {tr("exportCSV")}
       </Button>
       <Button variant="outline" size="sm" onClick={onPdf} className="gap-2">
         <Download className="h-4 w-4" />
-        Export PDF
+        {tr("exportPDF")}
       </Button>
     </div>
   );
@@ -200,25 +205,27 @@ function ReportError({
   message: string;
   onRetry: () => void;
 }) {
+  const tr = useTranslations("reports");
   return (
     <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-8 text-center">
       <AlertTriangle className="mx-auto h-8 w-8 text-destructive" />
-      <p className="mt-3 font-medium">Could not load report</p>
+      <p className="mt-3 font-medium">{tr("couldNotLoadReport")}</p>
       <p className="mt-1 text-sm text-muted-foreground">{message}</p>
       <Button variant="outline" size="sm" onClick={onRetry} className="mt-4">
-        Retry
+        {tr("retry")}
       </Button>
     </div>
   );
 }
 
 function ReportMissingData({ onRetry }: { onRetry: () => void }) {
+  const tr = useTranslations("reports");
   return (
     <EmptyState
       icon={AlertTriangle}
-      title="Could not load report data"
-      description="The report request finished without returning data. Try loading it again."
-      action={{ label: "Retry", onClick: onRetry }}
+      title={tr("couldNotLoadReportData")}
+      description={tr("theReportRequestFinishedWithoutReturningData")}
+      action={{ label: tr("retry"), onClick: onRetry }}
       className="border-destructive/30 bg-destructive/5"
     />
   );
@@ -235,6 +242,7 @@ function DateRangeControls({
   timeZone?: string | null;
   validationMessage?: string | null;
 }) {
+  const tr = useTranslations("reports");
   const setPreset = (preset: ReportDatePreset) => {
     onChange(reportPresetDateRange(preset, new Date(), timeZone));
   };
@@ -245,7 +253,7 @@ function DateRangeControls({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-medium text-muted-foreground">
-            Start
+            {tr("start")}
             <Input
               type="date"
               value={value.startDate}
@@ -258,7 +266,7 @@ function DateRangeControls({
             />
           </label>
           <label className="text-xs font-medium text-muted-foreground">
-            End
+            {tr("end")}
             <Input
               type="date"
               value={value.endDate}
@@ -277,24 +285,24 @@ function DateRangeControls({
             size="sm"
             onClick={() => setPreset("last30")}
           >
-            Last 30 Days
+            {tr("last30Days")}
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => setPreset("month")}
           >
-            Month to Date
+            {tr("monthToDate")}
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => setPreset("lastMonth")}
           >
-            Last Month
+            {tr("lastMonth")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => setPreset("year")}>
-            Year to Date
+            {tr("yearToDate")}
           </Button>
         </div>
       </div>
@@ -311,16 +319,18 @@ function DateRangeControls({
 }
 
 function ReportDateRangeInvalid({ message }: { message: string }) {
+  const tr = useTranslations("reports");
   return (
     <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-8 text-center">
       <AlertTriangle className="mx-auto h-8 w-8 text-destructive" />
-      <p className="mt-3 font-medium">Choose a valid report date range</p>
+      <p className="mt-3 font-medium">{tr("chooseAValidReportDateRange")}</p>
       <p className="mt-1 text-sm text-muted-foreground">{message}</p>
     </div>
   );
 }
 
 function RevenueTab({ dateRange }: { dateRange: DateRange }) {
+  const tr = useTranslations("reports");
   const formatCurrency = useCurrencyFormatter();
   const { data, isLoading, isError, error, refetch } =
     trpc.reports.revenue.useQuery(dateRange);
@@ -366,29 +376,29 @@ function RevenueTab({ dateRange }: { dateRange: DateRange }) {
   const exportRevenuePdf = () =>
     void downloadReportPdf({
       filename: reportFilename("revenue", data.range, "pdf"),
-      title: "Net Collections Report",
-      subtitle: `${data.range.startDate} to ${data.range.endDate}`,
+      title: tr("netCollectionsReport"),
+      subtitle: tr("to", { startDate: String(data.range.startDate), endDate: String(data.range.endDate) }),
       columns: ["Metric", "Period", "Amount"],
       rows: revenueRows.map(([metric, period, amount]) => [
         metric,
         period,
         formatCurrency(Number(amount)),
       ]),
-      emptyMessage: "No collections for this period.",
+      emptyMessage: tr("noCollectionsForThisPeriod"),
     });
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">Payments less refunds, by date received. Credits and write-offs are excluded.</p>
+      <p className="text-sm text-muted-foreground">{tr("paymentsLessRefundsByDateReceivedCredits")}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <KpiCard
-          title="Selected Range"
+          title={tr("selectedRange")}
           value={formatCurrency(data.total)}
           subtitle={rangeSubtitle}
           icon={DollarSign}
         />
         <KpiCard
-          title="Previous Period"
+          title={tr("previousPeriod")}
           value={formatCurrency(data.previousTotal)}
           icon={TrendingUp}
         />
@@ -397,7 +407,7 @@ function RevenueTab({ dateRange }: { dateRange: DateRange }) {
       <div className="rounded-lg border border-border bg-card p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h3 className="text-sm font-medium text-muted-foreground">
-            Daily Net Collections
+            {tr("dailyNetCollections")}
           </h3>
           <ReportExportButtons
             onCsv={exportRevenue}
@@ -413,8 +423,8 @@ function RevenueTab({ dateRange }: { dateRange: DateRange }) {
           <EmptyState
             className="border-0 bg-transparent py-12"
             icon={DollarSign}
-            title="No collections for this period"
-            description="Payments and refunds appear on the date received. Credits and write-offs are not cash collections."
+            title={tr("noCollectionsForThisPeriod2")}
+            description={tr("paymentsAndRefundsAppearOnTheDate")}
           />
         )}
       </div>
@@ -423,6 +433,7 @@ function RevenueTab({ dateRange }: { dateRange: DateRange }) {
 }
 
 function AppointmentsTab({ dateRange }: { dateRange: DateRange }) {
+  const tr = useTranslations("reports");
   const { data, isLoading, isError, error, refetch } =
     trpc.reports.appointments.useQuery(dateRange);
 
@@ -460,8 +471,8 @@ function AppointmentsTab({ dateRange }: { dateRange: DateRange }) {
   const exportAppointmentsPdf = () =>
     void downloadReportPdf({
       filename: reportFilename("appointments", data.range, "pdf"),
-      title: "Appointments Report",
-      subtitle: `${data.range.startDate} to ${data.range.endDate}`,
+      title: tr("appointmentsReport"),
+      subtitle: tr("to", { startDate: String(data.range.startDate), endDate: String(data.range.endDate) }),
       columns: [
         "Section",
         "Doctor",
@@ -480,7 +491,7 @@ function AppointmentsTab({ dateRange }: { dateRange: DateRange }) {
         row[5],
         `${row[6]}%`,
       ]),
-      emptyMessage: "No appointment data for this period.",
+      emptyMessage: tr("noAppointmentDataForThisPeriod"),
     });
 
   return (
@@ -490,15 +501,15 @@ function AppointmentsTab({ dateRange }: { dateRange: DateRange }) {
         onPdf={exportAppointmentsPdf}
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard title="Total" value={String(data.total)} icon={CalendarCheck} />
+        <KpiCard title={tr("total")} value={String(data.total)} icon={CalendarCheck} />
         <KpiCard
-          title="Completed"
+          title={tr("completed")}
           value={String(data.completed)}
           icon={CheckCircle}
         />
-        <KpiCard title="No-Shows" value={String(data.noShows)} icon={UserX} />
+        <KpiCard title={tr("noShows")} value={String(data.noShows)} icon={UserX} />
         <KpiCard
-          title="Cancellations"
+          title={tr("cancellations")}
           value={String(data.cancelled)}
           icon={XCircle}
         />
@@ -508,7 +519,7 @@ function AppointmentsTab({ dateRange }: { dateRange: DateRange }) {
       <div className="rounded-lg border border-border bg-card p-5">
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-medium text-muted-foreground">
-            Fill Rate
+            {tr("fillRate")}
           </h3>
           <span className="text-lg font-semibold">{data.fillRate}%</span>
         </div>
@@ -524,16 +535,16 @@ function AppointmentsTab({ dateRange }: { dateRange: DateRange }) {
       {data.byDoctor.length > 0 ? (
         <div className="rounded-lg border border-border bg-card p-5">
           <h3 className="mb-4 text-sm font-medium text-muted-foreground">
-            Doctor Breakdown
+            {tr("doctorBreakdown")}
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-muted-foreground">
-                  <th className="pb-2 font-medium">Doctor</th>
-                  <th className="pb-2 font-medium text-right">Total</th>
-                  <th className="pb-2 font-medium text-right">Completed</th>
-                  <th className="pb-2 font-medium text-right">Completion Rate</th>
+                  <th className="pb-2 font-medium">{tr("doctor")}</th>
+                  <th className="pb-2 font-medium text-right">{tr("total")}</th>
+                  <th className="pb-2 font-medium text-right">{tr("completed")}</th>
+                  <th className="pb-2 font-medium text-right">{tr("completionRate")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -557,8 +568,8 @@ function AppointmentsTab({ dateRange }: { dateRange: DateRange }) {
       ) : (
         <EmptyState
           icon={CalendarCheck}
-          title="No doctor breakdown available"
-          description="Appointments will be grouped by assigned doctor for the selected date range."
+          title={tr("noDoctorBreakdownAvailable")}
+          description={tr("appointmentsWillBeGroupedByAssignedDoctor")}
         />
       )}
     </div>
@@ -566,6 +577,7 @@ function AppointmentsTab({ dateRange }: { dateRange: DateRange }) {
 }
 
 function ServicesTab({ dateRange }: { dateRange: DateRange }) {
+  const tr = useTranslations("reports");
   const formatCurrency = useCurrencyFormatter();
   const { data, isLoading, isError, error, refetch } =
     trpc.reports.topServices.useQuery(dateRange);
@@ -589,15 +601,15 @@ function ServicesTab({ dateRange }: { dateRange: DateRange }) {
   const exportServicesPdf = () =>
     void downloadReportPdf({
       filename: reportFilename("services", data.range, "pdf"),
-      title: "Services Report",
-      subtitle: `${data.range.startDate} to ${data.range.endDate}`,
+      title: tr("servicesReport"),
+      subtitle: tr("to", { startDate: String(data.range.startDate), endDate: String(data.range.endDate) }),
       columns: ["Service", "Count", "Billed charges"],
       rows: serviceRows.map(([name, count, revenue]) => [
         name,
         count,
         formatCurrency(Number(revenue)),
       ]),
-      emptyMessage: "No billed service items were found for the selected range.",
+      emptyMessage: tr("noBilledServiceItemsWereFoundFor"),
     });
 
   if (data.items.length === 0) {
@@ -609,8 +621,8 @@ function ServicesTab({ dateRange }: { dateRange: DateRange }) {
         />
         <EmptyState
           icon={BarChart3}
-          title="No service data available"
-          description="No billed service items were found for the selected range."
+          title={tr("noServiceDataAvailable")}
+          description={tr("noBilledServiceItemsWereFoundFor")}
         />
       </div>
     );
@@ -621,7 +633,7 @@ function ServicesTab({ dateRange }: { dateRange: DateRange }) {
       <div className="rounded-lg border border-border bg-card p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h3 className="text-sm font-medium text-muted-foreground">
-            Top 10 Services by Count
+            {tr("top10ServicesByCount")}
           </h3>
           <ReportExportButtons
             onCsv={exportServices}
@@ -633,15 +645,15 @@ function ServicesTab({ dateRange }: { dateRange: DateRange }) {
 
       <div className="rounded-lg border border-border bg-card p-5">
         <h3 className="mb-4 text-sm font-medium text-muted-foreground">
-          Service Details
+          {tr("serviceDetails")}
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="pb-2 font-medium">Service</th>
-                <th className="pb-2 font-medium text-right">Count</th>
-                <th className="pb-2 font-medium text-right">Billed charges</th>
+                <th className="pb-2 font-medium">{tr("service")}</th>
+                <th className="pb-2 font-medium text-right">{tr("count")}</th>
+                <th className="pb-2 font-medium text-right">{tr("billedCharges")}</th>
               </tr>
             </thead>
             <tbody>
@@ -661,6 +673,7 @@ function ServicesTab({ dateRange }: { dateRange: DateRange }) {
 }
 
 function InventoryTab() {
+  const tr = useTranslations("reports");
   const { data, isLoading, isError, error, refetch } =
     trpc.reports.inventoryAlerts.useQuery();
 
@@ -708,7 +721,7 @@ function InventoryTab() {
   const exportInventoryPdf = () =>
     void downloadReportPdf({
       filename: reportFilename("inventory", undefined, "pdf"),
-      title: "Inventory Alerts Report",
+      title: tr("inventoryAlertsReport"),
       columns: [
         "Section",
         "Product",
@@ -718,7 +731,7 @@ function InventoryTab() {
         "Expiration",
       ],
       rows: inventoryRows,
-      emptyMessage: "No low stock, expired, or expiring products detected.",
+      emptyMessage: tr("noLowStockExpiredOrExpiringProducts"),
     });
 
   if (!hasAlerts) {
@@ -730,8 +743,8 @@ function InventoryTab() {
         />
         <EmptyState
           icon={CheckCircle}
-          title="All stock levels OK"
-          description="No low stock, expired, or expiring products detected."
+          title={tr("allStockLevelsOK")}
+          description={tr("noLowStockExpiredOrExpiringProducts")}
         />
       </div>
     );
@@ -749,17 +762,17 @@ function InventoryTab() {
           <div className="mb-4 flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
             <h3 className="text-sm font-medium text-amber-800 dark:text-amber-300">
-              Low Stock Alerts ({data.lowStock.length})
+              {tr("lowStockAlerts")}{data.lowStock.length})
             </h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-amber-200 text-left text-amber-700 dark:border-amber-800 dark:text-amber-400">
-                  <th className="pb-2 font-medium">Product</th>
+                  <th className="pb-2 font-medium">{tr("product")}</th>
                   <th className="pb-2 font-medium">SKU</th>
-                  <th className="pb-2 font-medium text-right">Stock</th>
-                  <th className="pb-2 font-medium text-right">Reorder Point</th>
+                  <th className="pb-2 font-medium text-right">{tr("stock")}</th>
+                  <th className="pb-2 font-medium text-right">{tr("reorderPoint")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -786,17 +799,17 @@ function InventoryTab() {
           <div className="mb-4 flex items-center gap-2">
             <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
             <h3 className="text-sm font-medium text-red-800 dark:text-red-300">
-              Expired Products ({data.expired.length})
+              {tr("expiredProducts")}{data.expired.length})
             </h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-red-200 text-left text-red-700 dark:border-red-800 dark:text-red-400">
-                  <th className="pb-2 font-medium">Product</th>
+                  <th className="pb-2 font-medium">{tr("product")}</th>
                   <th className="pb-2 font-medium">SKU</th>
-                  <th className="pb-2 font-medium text-right">Stock</th>
-                  <th className="pb-2 font-medium text-right">Expiration Date</th>
+                  <th className="pb-2 font-medium text-right">{tr("stock")}</th>
+                  <th className="pb-2 font-medium text-right">{tr("expirationDate")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -823,17 +836,17 @@ function InventoryTab() {
           <div className="mb-4 flex items-center gap-2">
             <Activity className="h-5 w-5 text-orange-600 dark:text-orange-400" />
             <h3 className="text-sm font-medium text-orange-800 dark:text-orange-300">
-              Expiring Soon ({data.expiringSoon.length})
+              {tr("expiringSoon")}{data.expiringSoon.length})
             </h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-orange-200 text-left text-orange-700 dark:border-orange-800 dark:text-orange-400">
-                  <th className="pb-2 font-medium">Product</th>
+                  <th className="pb-2 font-medium">{tr("product")}</th>
                   <th className="pb-2 font-medium">SKU</th>
-                  <th className="pb-2 font-medium text-right">Stock</th>
-                  <th className="pb-2 font-medium text-right">Expiration Date</th>
+                  <th className="pb-2 font-medium text-right">{tr("stock")}</th>
+                  <th className="pb-2 font-medium text-right">{tr("expirationDate")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -858,6 +871,7 @@ function InventoryTab() {
 }
 
 export default function ReportsPage() {
+  const tr = useTranslations("reports");
   const router = useRouter();
   const { data: session, status } = useSession();
 
@@ -866,7 +880,7 @@ export default function ReportsPage() {
       <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
         <div className="flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Checking report access...
+          {tr("checkingReportAccess")}
         </div>
       </div>
     );
@@ -876,10 +890,10 @@ export default function ReportsPage() {
     return (
       <EmptyState
         icon={BarChart3}
-        title="Reports are restricted"
-        description="Only administrators and veterinarians can view practice reports."
+        title={tr("reportsAreRestricted")}
+        description={tr("onlyAdministratorsAndVeterinariansCanViewPractice")}
         action={{
-          label: "Back to dashboard",
+          label: tr("backToDashboard"),
           onClick: () => router.push("/"),
         }}
       />
@@ -890,6 +904,8 @@ export default function ReportsPage() {
 }
 
 function ReportsDashboard() {
+  const tr = useTranslations("reports");
+  const tabs = getTabsLabels(tr);
   const [activeTab, setActiveTab] = useState<Tab>("revenue");
   const [dateRange, setDateRange] = useState<DateRange | null>(null);
   const settingsQuery = trpc.reports.settings.useQuery();
@@ -925,9 +941,9 @@ function ReportsDashboard() {
     <div>
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-heading text-xl font-semibold">Reports</h2>
+          <h2 className="font-heading text-xl font-semibold">{tr("reports")}</h2>
           <p className="text-sm text-muted-foreground">
-            Practice analytics and insights
+            {tr("practiceAnalyticsAndInsights")}
           </p>
         </div>
       </div>

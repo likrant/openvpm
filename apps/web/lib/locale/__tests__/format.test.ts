@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  CLINIC_CURRENCIES,
   formatCurrency,
   formatDate,
   regulatoryFramework,
@@ -7,7 +8,17 @@ import {
   localeForCountry,
 } from "../format";
 
+import { supportsInvoiceCardCurrency } from "@/lib/billing/invoice-card-currency";
+
 describe("formatCurrency", () => {
+  it.each(["uah", "ron", "mdl"])("keeps fractional balances for %s without enabling card payments", (currency) => {
+    expect(CLINIC_CURRENCIES).toContain(currency);
+    const amount = formatCurrency("1234.56", currency, "US");
+    expect(amount).toContain(currency.toUpperCase());
+    expect(amount).toContain("1,234.56");
+    expect(supportsInvoiceCardCurrency(currency)).toBe(false);
+  });
+
   it("formats USD with a dollar sign", () => {
     const s = formatCurrency(65, "usd");
     expect(s).toContain("$");

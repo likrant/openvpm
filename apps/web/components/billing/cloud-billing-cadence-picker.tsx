@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { CalendarDays, Check, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -34,16 +35,16 @@ export function CloudBillingCadencePicker({
   availableCadences = ["month", "year"],
   disabled = false,
 }: CloudBillingCadencePickerProps) {
+  const tr = useTranslations("billingCloudBillingCadencePicker");
   const normalizedLocationCount = Math.max(1, locationCount);
 
   return (
     <fieldset disabled={disabled} className="min-w-0 w-full max-w-full">
       <legend className="font-heading text-base font-semibold">
-        Choose a billing schedule
+        {tr("chooseABillingSchedule")}
       </legend>
       <p className="mt-1 text-sm text-muted-foreground">
-        One Cloud plan with unlimited staff. Annual billing includes two months
-        free.
+        {tr("oneCloudPlanWithUnlimitedStaffAnnual")}
       </p>
 
       <div className="mt-4 grid min-w-0 w-full max-w-full gap-3 sm:grid-cols-2">
@@ -87,7 +88,7 @@ export function CloudBillingCadencePicker({
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
                     {savings > 0 ? (
-                      <Badge variant="success">Save {dollars(savings)}</Badge>
+                      <Badge variant="success">{tr("save")} {dollars(savings)}</Badge>
                     ) : null}
                   </div>
                   <div>
@@ -107,7 +108,7 @@ export function CloudBillingCadencePicker({
                     </span>
                     {normalizedLocationCount > 1 ? (
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {dollars(option.priceUsd)} per active location
+                        {dollars(option.priceUsd)} {tr("perActiveLocation")}
                       </p>
                     ) : null}
                   </div>
@@ -118,20 +119,20 @@ export function CloudBillingCadencePicker({
                         className="size-3.5 text-primary"
                         aria-hidden="true"
                       />
-                      Unlimited staff included
+                      {tr("unlimitedStaffIncluded")}
                     </span>
                     <span className="flex items-center gap-2">
                       <Check
                         className="size-3.5 text-primary"
                         aria-hidden="true"
                       />
-                      Secure checkout powered by Stripe
+                      {tr("secureCheckoutPoweredByStripe")}
                     </span>
                   </div>
 
                   {!available ? (
                     <p className="text-xs font-medium text-destructive">
-                      Temporarily unavailable
+                      {tr("temporarilyUnavailable")}
                     </p>
                   ) : null}
                 </CardContent>

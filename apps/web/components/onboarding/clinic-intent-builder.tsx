@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import {
@@ -89,6 +90,7 @@ export function ClinicIntentBuilder({
   beforeChoices?: ReactNode;
   afterChoices?: ReactNode;
 }) {
+  const tr = useTranslations("onboardingClinicIntentBuilder");
   const selectedModel = clinicModelOption(clinicModel);
   const tasks = firstDayTasks(clinicModel, firstGoal);
   const goalOptions =
@@ -116,7 +118,7 @@ export function ClinicIntentBuilder({
         {showClinicModel ? (
           <fieldset className={intro ? "mt-7" : undefined}>
             <legend className="text-sm font-semibold text-slate-950 sm:text-base">
-              What kind of care do you provide?
+              {tr("whatKindOfCareDoYouProvide")}
             </legend>
             <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
               {CLINIC_MODEL_OPTIONS.map((option) => {
@@ -237,10 +239,10 @@ export function ClinicIntentBuilder({
               </span>
               <div>
                 <h3 className="font-heading text-lg font-semibold text-slate-950 sm:text-xl">
-                  Your first OpenVPM day
+                  {tr("yourFirstOpenVPMDay")}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Shaped for {selectedModel.shortLabel.toLowerCase()} care
+                  {tr("shapedFor")} {selectedModel.shortLabel.toLowerCase()} {tr("care")}
                 </p>
               </div>
             </div>
@@ -270,7 +272,7 @@ export function ClinicIntentBuilder({
 
             <div className="mt-4 flex items-center gap-2 text-xs text-primary">
               <ShieldCheck className="h-4 w-4" strokeWidth={1.8} />
-              <span>Nothing moves until you review it.</span>
+              <span>{tr("nothingMovesUntilYouReviewIt")}</span>
             </div>
           </div>
           <style>{`

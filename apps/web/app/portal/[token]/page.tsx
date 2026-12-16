@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -15,6 +16,7 @@ import { calculatePortalAge } from "@/lib/portal/date";
 const speciesEmoji: Record<string, string> = PATIENT_SPECIES_EMOJI;
 
 export default function PortalHomePage() {
+  const tr = useTranslations("appPortalToken");
   const { data, isLoading, error } = trpc.portal.getClient.useQuery({});
 
   if (isLoading) {
@@ -31,8 +33,8 @@ export default function PortalHomePage() {
         <EmptyState
           className="py-12"
           icon={AlertCircle}
-          title="Unable to load portal"
-          description="This portal link is invalid or has expired. Please contact your veterinary clinic for a new link."
+          title={tr("unableToLoadPortal")}
+          description={tr("thisPortalLinkIsInvalidOrHas")}
         />
       </div>
     );
@@ -42,22 +44,22 @@ export default function PortalHomePage() {
     <div>
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900">
-          Welcome, {data.firstName}!
+          {tr("welcome")} {data.firstName}!
         </h1>
         <p className="text-gray-500 mt-1">
-          Here is everything about your pets in one place.
+          {tr("hereIsEverythingAboutYourPetsIn")}
         </p>
       </div>
 
       {/* Pet Cards */}
       <section className="mb-10">
-        <h2 className="text-lg font-semibold text-gray-800 mb-4">Your Pets</h2>
+        <h2 className="text-lg font-semibold text-gray-800 mb-4">{tr("yourPets")}</h2>
         {data.patients.length === 0 ? (
           <EmptyState
             className="py-10"
             icon={PawPrint}
-            title="No pets on file yet"
-            description="Your clinic will add pets here when they create patient records."
+            title={tr("noPetsOnFileYet")}
+            description={tr("yourClinicWillAddPetsHereWhen")}
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -96,13 +98,13 @@ export default function PortalHomePage() {
           className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/40 p-4 font-medium text-primary transition-all hover:border-primary/60 hover:bg-primary/5"
         >
           <CalendarPlus className="h-5 w-5" aria-hidden="true" />
-          Request an Appointment
+          {tr("requestAnAppointment")}
         </Link>
       </section>
 
       {/* Quick Links */}
       <section>
-        <h2 className="text-lg font-semibold text-gray-800 mb-4">Quick Links</h2>
+        <h2 className="text-lg font-semibold text-gray-800 mb-4">{tr("quickLinks")}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <Link
             href="/portal/messages"
@@ -112,8 +114,8 @@ export default function PortalHomePage() {
               <MessageSquare className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <p className="font-medium text-gray-900">Messages</p>
-              <p className="text-sm text-gray-500">Read and reply to your clinic</p>
+              <p className="font-medium text-gray-900">{tr("messages")}</p>
+              <p className="text-sm text-gray-500">{tr("readAndReplyToYourClinic")}</p>
             </div>
           </Link>
           <Link
@@ -126,8 +128,8 @@ export default function PortalHomePage() {
               </svg>
             </div>
             <div>
-              <p className="font-medium text-gray-900">Appointments</p>
-              <p className="text-sm text-gray-500">View upcoming and past visits</p>
+              <p className="font-medium text-gray-900">{tr("appointments")}</p>
+              <p className="text-sm text-gray-500">{tr("viewUpcomingAndPastVisits")}</p>
             </div>
           </Link>
           <Link
@@ -140,8 +142,8 @@ export default function PortalHomePage() {
               </svg>
             </div>
             <div>
-              <p className="font-medium text-gray-900">Invoices</p>
-              <p className="text-sm text-gray-500">View billing and payments</p>
+              <p className="font-medium text-gray-900">{tr("invoices")}</p>
+              <p className="text-sm text-gray-500">{tr("viewBillingAndPayments")}</p>
             </div>
           </Link>
         </div>

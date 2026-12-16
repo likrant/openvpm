@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { StartFreeTrial } from "@/components/layout/preview-allotments";
 import Link from "next/link";
@@ -22,6 +23,7 @@ export function AllSetStep({
   register: (h: StepHandle) => void;
   state: JourneyState;
 }) {
+  const tr = useTranslations("onboardingStepsAllSet");
   const hasImportedData = state.hasImportedData;
   const subscription = trpc.subscription.get.useQuery(undefined, {
     retry: false,
@@ -48,16 +50,16 @@ export function AllSetStep({
           </span>
           <div className="max-w-3xl text-sm leading-6 text-slate-700">
             <p className="font-medium text-slate-900">
-              Your clinic is open in preview, with no card on file.
+              {tr("yourClinicIsOpenInPreviewWith")}
             </p>
             <p className="mt-1">
-              {subscription.data?.previewRemaining ? "Use AI, send visit forms and client emails, and upload patient files during your preview. Your trial keeps your setup and records. No charge today." : `Your preview lets you add real clients and book real visits. Start your ${TRIAL_DAYS}-day free trial to email and text clients, use the AI assistant, and invite your team. No charge until the trial ends, and everything you set up stays.`}
+              {subscription.data?.previewRemaining ? tr("useAISendVisitFormsAndClient") : tr("yourPreviewLetsYouAddRealClients", { tRIALDAYS: String(TRIAL_DAYS) })}
             </p>
             {subscription.data?.previewRemaining ? <StartFreeTrial resumeSetup /> : <Link
               href="/settings?tab=billing&from=setup"
               className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
             >
-              Start my free trial now
+              {tr("startMyFreeTrialNow")}
             </Link>}
           </div>
         </div>
@@ -69,8 +71,8 @@ export function AllSetStep({
         </span>
         <p className="max-w-3xl text-sm leading-6 text-slate-600">
           {hasImportedData
-            ? "Your reviewed records are saved. Start with one real appointment, then decide what deserves a larger rollout."
-            : "Your clinic basics are saved. Start with one real client and visit while your current PIMS stays safely in place."}
+            ? tr("yourReviewedRecordsAreSavedStartWith")
+            : tr("yourClinicBasicsAreSavedStartWith")}
         </p>
       </div>
 

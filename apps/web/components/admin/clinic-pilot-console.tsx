@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   AlertTriangle,
@@ -322,6 +323,7 @@ export function ClinicPilotConsole({
 }: {
   practices: PracticeOption[];
 }) {
+  const tr = useTranslations("adminClinicPilotConsole");
   const utils = trpc.useUtils();
   const {
     data: pilots,
@@ -422,22 +424,20 @@ export function ClinicPilotConsole({
         <div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <FlaskConical className="h-4 w-4" />
-            <span className="text-sm">First supported clinic cohort</span>
+            <span className="text-sm">{tr("firstSupportedClinicCohort")}</span>
           </div>
           <p className="mt-2 max-w-3xl text-xs text-muted-foreground">
-            Operator decisions are separate from product evidence. Saving here
-            records an immutable, PHI-free snapshot; it never emails a clinic,
-            enables texting, changes billing, or calls a provider.
+            {tr("operatorDecisionsAreSeparateFromProductEvidence")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <select
-            aria-label="Clinic to review for the pilot"
+            aria-label={tr("clinicToReviewForThePilot")}
             value={candidateId}
             onChange={(event) => setCandidateId(event.target.value)}
             className="rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            <option value="">Select a registered clinic…</option>
+            <option value="">{tr("selectARegisteredClinic")}</option>
             {candidates.map((practice) => (
               <option key={practice.id} value={practice.id}>
                 {practice.name}
@@ -458,18 +458,18 @@ export function ClinicPilotConsole({
             }}
             className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
           >
-            Review for pilot
+            {tr("reviewForPilot")}
           </button>
         </div>
       </div>
 
       {error ? (
         <p className="mt-4 text-sm text-destructive">
-          Could not load the pilot cohort: {error.message}
+          {tr("couldNotLoadThePilotCohort")} {error.message}
         </p>
       ) : isLoading ? (
         <p className="mt-4 text-sm text-muted-foreground">
-          Loading pilot operations…
+          {tr("loadingPilotOperations")}
         </p>
       ) : pilots && pilots.length > 0 ? (
         <div className="mt-5 grid gap-3">
@@ -489,8 +489,7 @@ export function ClinicPilotConsole({
                   <div>
                     <p className="font-medium">{pilot.practiceName}</p>
                     <p className="mt-1 text-xs capitalize text-muted-foreground">
-                      {pilot.cohortKey} · {humanize(pilot.workflow)} · operator
-                      stage {humanize(pilot.stage)} · decision{" "}
+                      {pilot.cohortKey} · {humanize(pilot.workflow)} {tr("operatorStage")} {humanize(pilot.stage)} {tr("decision")}{" "}
                       {humanize(pilot.decision)}
                     </p>
                   </div>
@@ -499,58 +498,58 @@ export function ClinicPilotConsole({
                     onClick={() => editPilot(pilot)}
                     className="rounded border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
                   >
-                    Review
+                    {tr("review")}
                   </button>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs">
                   <EvidenceItem
-                    label={`Setup: ${pilot.setupStage}`}
+                    label={tr("setup", { setupStage: String(pilot.setupStage) })}
                     done={pilot.evidence.setupComplete}
                   />
                   <EvidenceItem
-                    label="Activated"
+                    label={tr("activated")}
                     done={Boolean(pilot.evidence.activatedAt)}
                   />
                   <EvidenceItem
-                    label="First visit"
+                    label={tr("firstVisit")}
                     done={Boolean(pilot.evidence.firstVisitCompletedAt)}
                   />
                   <EvidenceItem
-                    label={`${pilot.evidence.distinctClinicDays}/5 clinic days`}
+                    label={tr("text5ClinicDays", { distinctClinicDays: String(pilot.evidence.distinctClinicDays) })}
                     done={pilot.evidence.distinctClinicDays >= 5}
                   />
                   <EvidenceItem
-                    label="Payment method"
+                    label={tr("paymentMethod")}
                     done={Boolean(pilot.evidence.paymentMethodCollectedAt)}
                   />
                   <EvidenceItem
-                    label="First positive payment"
+                    label={tr("firstPositivePayment")}
                     done={Boolean(pilot.evidence.firstPositivePaymentAt)}
                   />
                   <EvidenceItem
-                    label={`Current access: ${pilot.billingStatus}`}
+                    label={tr("currentAccess", { billingStatus: String(pilot.billingStatus) })}
                     done={pilot.evidence.hostedFullAccess}
                   />
                   <span className="capitalize text-muted-foreground">
-                    SMS: {humanize(pilot.smsStatus)}
+                    {tr("sMS")} {humanize(pilot.smsStatus)}
                   </span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span className="capitalize">
-                    Next: {humanize(pilot.nextAction)}
+                    {tr("next")} {humanize(pilot.nextAction)}
                   </span>
                   <span>
-                    Review:{" "}
+                    {tr("review2")}{" "}
                     {pilot.nextReviewAt
                       ? new Date(pilot.nextReviewAt).toLocaleString()
-                      : "closed"}
+                      : tr("closed")}
                   </span>
-                  <span>Blockers: {pilot.blockerCodes.length}</span>
+                  <span>{tr("blockers")} {pilot.blockerCodes.length}</span>
                   <span>
-                    Audit: {new Date(pilot.lastChangedAt).toLocaleString()} by{" "}
+                    {tr("audit")} {new Date(pilot.lastChangedAt).toLocaleString()} {tr("by")}{" "}
                     {pilot.lastChangedBy}
                   </span>
-                  <span>Owner: {pilot.ownerIdentity}</span>
+                  <span>{tr("owner")} {pilot.ownerIdentity}</span>
                 </div>
                 {pilot.gateIssues.length > 0 ? (
                   <div className="mt-3 rounded border border-amber-300/70 bg-amber-50 p-2 text-xs text-amber-900">
@@ -564,8 +563,7 @@ export function ClinicPilotConsole({
         </div>
       ) : (
         <p className="mt-4 text-sm text-muted-foreground">
-          No clinic has been enrolled in the controlled cohort. Qualification is
-          intentionally deliberate.
+          {tr("noClinicHasBeenEnrolledInThe")}
         </p>
       )}
 
@@ -573,10 +571,9 @@ export function ClinicPilotConsole({
         <div className="mt-5 rounded-md border border-primary/30 bg-muted/20 p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="font-medium">Pilot review · {draft.practiceName}</p>
+              <p className="font-medium">{tr("pilotReview")} {draft.practiceName}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Record only operational facts. Never enter client, patient,
-                clinical, payment-card, or credential data here.
+                {tr("recordOnlyOperationalFactsNeverEnterClient")}
               </p>
             </div>
             <button
@@ -584,13 +581,13 @@ export function ClinicPilotConsole({
               onClick={() => setDraft(null)}
               className="text-xs text-muted-foreground hover:text-foreground"
             >
-              Cancel
+              {tr("cancel")}
             </button>
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-xs font-medium">
-              Workflow
+              {tr("workflow")}
               <select
                 value={draft.workflow}
                 onChange={(event) =>
@@ -601,12 +598,12 @@ export function ClinicPilotConsole({
                 }
                 className="mt-1 block w-full rounded border border-input bg-background px-2 py-2 text-sm"
               >
-                <option value="general_practice">General practice</option>
-                <option value="house_call">House call</option>
+                <option value="general_practice">{tr("generalPractice")}</option>
+                <option value="house_call">{tr("houseCall")}</option>
               </select>
             </label>
             <label className="text-xs font-medium">
-              Stage
+              {tr("stage")}
               <select
                 value={draft.stage}
                 onChange={(event) => {
@@ -633,14 +630,14 @@ export function ClinicPilotConsole({
                   >
                     {humanize(option)}
                     {stageRequirements(draft, option).length > 0
-                      ? " · gated"
+                      ? tr("gated")
                       : ""}
                   </option>
                 ))}
               </select>
             </label>
             <label className="text-xs font-medium">
-              Readiness decision
+              {tr("readinessDecision")}
               <select
                 value={draft.decision}
                 onChange={(event) => {
@@ -664,7 +661,7 @@ export function ClinicPilotConsole({
               </select>
             </label>
             <label className="text-xs font-medium">
-              Support cadence
+              {tr("supportCadence")}
               <select
                 value={draft.supportCadence}
                 onChange={(event) =>
@@ -676,9 +673,9 @@ export function ClinicPilotConsole({
                 }
                 className="mt-1 block w-full rounded border border-input bg-background px-2 py-2 text-sm capitalize"
               >
-                <option value="daily">Daily</option>
-                <option value="twice_weekly">Twice weekly</option>
-                <option value="weekly">Weekly</option>
+                <option value="daily">{tr("daily")}</option>
+                <option value="twice_weekly">{tr("twiceWeekly")}</option>
+                <option value="weekly">{tr("weekly")}</option>
               </select>
             </label>
           </div>
@@ -686,7 +683,7 @@ export function ClinicPilotConsole({
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <fieldset className="rounded border border-border p-3">
               <legend className="px-1 text-xs font-semibold">
-                Clinic fit · all required to qualify
+                {tr("clinicFitAllRequiredToQualify")}
               </legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {Object.entries(qualificationLabels).map(([key, label]) => (
@@ -716,7 +713,7 @@ export function ClinicPilotConsole({
             </fieldset>
             <fieldset className="rounded border border-border p-3">
               <legend className="px-1 text-xs font-semibold">
-                Launch readiness · all required to approve
+                {tr("launchReadinessAllRequiredToApprove")}
               </legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {Object.entries(readinessLabels).map(([key, label]) => (
@@ -743,11 +740,11 @@ export function ClinicPilotConsole({
 
           <fieldset className="mt-4 rounded border border-border p-3">
             <legend className="px-1 text-xs font-semibold">
-              Evidence attestations
+              {tr("evidenceAttestations")}
             </legend>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="text-xs font-medium">
-                Client communication path
+                {tr("clientCommunicationPath")}
                 <select
                   value={draft.communicationMode}
                   onChange={(event) =>
@@ -760,9 +757,9 @@ export function ClinicPilotConsole({
                   }
                   className="mt-1 block w-full rounded border border-input bg-background px-2 py-2 text-sm"
                 >
-                  <option value="email_only">Verified email fallback</option>
+                  <option value="email_only">{tr("verifiedEmailFallback")}</option>
                   <option value="email_and_sms">
-                    Email and operational SMS
+                    {tr("emailAndOperationalSMS")}
                   </option>
                 </select>
               </label>
@@ -778,7 +775,7 @@ export function ClinicPilotConsole({
                       })
                     }
                   />
-                  Selected communication path was tested successfully
+                  {tr("selectedCommunicationPathWasTestedSuccessfully")}
                 </label>
                 <label className="flex gap-2">
                   <input
@@ -795,7 +792,7 @@ export function ClinicPilotConsole({
                       })
                     }
                   />
-                  Operator confirmed the observed visit was real clinic work
+                  {tr("operatorConfirmedTheObservedVisitWasReal")}
                 </label>
                 <label className="flex gap-2">
                   <input
@@ -812,7 +809,7 @@ export function ClinicPilotConsole({
                       })
                     }
                   />
-                  Operator reviewed five distinct days as real clinic use
+                  {tr("operatorReviewedFiveDistinctDaysAsReal")}
                 </label>
                 <label className="flex gap-2">
                   <input
@@ -836,12 +833,12 @@ export function ClinicPilotConsole({
                       });
                     }}
                   />
-                  Clinic explicitly accepted the golden day and go-live
+                  {tr("clinicExplicitlyAcceptedTheGoldenDayAnd")}
                 </label>
               </div>
               {draft.clinicAcceptanceConfirmed ? (
                 <label className="text-xs font-medium md:col-start-2">
-                  Accepting clinic administrator
+                  {tr("acceptingClinicAdministrator")}
                   <select
                     value={draft.clinicAcceptanceByUserId}
                     onChange={(event) =>
@@ -865,7 +862,7 @@ export function ClinicPilotConsole({
 
           <fieldset className="mt-4 rounded border border-border p-3">
             <legend className="px-1 text-xs font-semibold">
-              Open blockers
+              {tr("openBlockers")}
             </legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {Object.entries(blockerLabels).map(([key, label]) => {
@@ -911,7 +908,7 @@ export function ClinicPilotConsole({
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="text-xs font-medium">
-              Next action
+              {tr("nextAction")}
               <select
                 value={draft.nextAction}
                 onChange={(event) =>
@@ -930,7 +927,7 @@ export function ClinicPilotConsole({
               </select>
             </label>
             <label className="text-xs font-medium">
-              Target start
+              {tr("targetStart")}
               <input
                 type="date"
                 value={draft.targetStartOn}
@@ -941,7 +938,7 @@ export function ClinicPilotConsole({
               />
             </label>
             <label className="text-xs font-medium">
-              Next review
+              {tr("nextReview")}
               <input
                 type="datetime-local"
                 disabled={
@@ -957,7 +954,7 @@ export function ClinicPilotConsole({
               />
             </label>
             <label className="text-xs font-medium">
-              Change reason
+              {tr("changeReason")}
               <select
                 value={draft.reason}
                 onChange={(event) =>
@@ -976,7 +973,7 @@ export function ClinicPilotConsole({
               </select>
             </label>
             <label className="text-xs font-medium">
-              Last contact
+              {tr("lastContact")}
               <input
                 type="datetime-local"
                 value={draft.lastContactAt}
@@ -987,7 +984,7 @@ export function ClinicPilotConsole({
               />
             </label>
             <label className="text-xs font-medium">
-              Contact outcome
+              {tr("contactOutcome")}
               <select
                 value={draft.lastContactOutcome}
                 onChange={(event) =>
@@ -999,7 +996,7 @@ export function ClinicPilotConsole({
                 }
                 className="mt-1 block w-full rounded border border-input bg-background px-2 py-2 text-sm capitalize"
               >
-                <option value="">Not recorded</option>
+                <option value="">{tr("notRecorded")}</option>
                 {contactOutcomeOptions.map((option) => (
                   <option key={option} value={option}>
                     {humanize(option)}
@@ -1011,13 +1008,13 @@ export function ClinicPilotConsole({
 
           {save.error ? (
             <p className="mt-4 text-sm text-destructive">
-              Could not save pilot review: {save.error.message}
+              {tr("couldNotSavePilotReview")} {save.error.message}
             </p>
           ) : null}
           {draftStageIssues.length > 0 ? (
             <p className="mt-4 rounded border border-amber-300/70 bg-amber-50 p-2 text-xs text-amber-900">
               <AlertTriangle className="mr-1 inline h-3.5 w-3.5" />
-              This stage is gated: {draftStageIssues.join(", ")}.
+              {tr("thisStageIsGated")} {draftStageIssues.join(", ")}.
             </p>
           ) : null}
           <div className="mt-4 flex justify-end">
@@ -1027,7 +1024,7 @@ export function ClinicPilotConsole({
               onClick={submit}
               className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
             >
-              {save.isPending ? "Saving…" : "Save audited review"}
+              {save.isPending ? tr("saving") : tr("saveAuditedReview")}
             </button>
           </div>
         </div>

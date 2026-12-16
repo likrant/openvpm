@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const read = (path: string) => readFileSync(path, "utf8");
+const read = (path: string) => readEnglishSource(path, "utf8");
 
 function sourceSection(source: string, start: string, end: string): string {
   const startAt = source.indexOf(start);

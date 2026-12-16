@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   ShieldAlert,
@@ -108,6 +109,7 @@ function recoveryLabel(value: string) {
 }
 
 export default function AdminPage() {
+  const tr = useTranslations("admin");
   const utils = trpc.useUtils();
   const [messagingHistorySelection, setMessagingHistorySelection] = useState<{
     practiceId: string;
@@ -211,7 +213,7 @@ export default function AdminPage() {
       onSuccess: (result) => {
         setMessagingError(
           result.blockers.length > 0
-            ? `Provider profile is not ready: ${result.blockers.join("; ")}.`
+            ? tr("providerProfileIsNotReady", { value: String(result.blockers.join("; ")) })
             : null,
         );
         refreshMessagingQueue();
@@ -255,9 +257,9 @@ export default function AdminPage() {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <ShieldAlert className="h-12 w-12 text-muted-foreground mb-4" />
-        <h2 className="font-heading text-xl font-semibold">Access Denied</h2>
+        <h2 className="font-heading text-xl font-semibold">{tr("accessDenied")}</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          This area is for OpenVPM platform operators only.
+          {tr("thisAreaIsForOpenVPMPlatformOperators")}
         </p>
       </div>
     );
@@ -267,9 +269,9 @@ export default function AdminPage() {
     return (
       <EmptyState
         icon={AlertTriangle}
-        title="Unable to load platform admin"
+        title={tr("unableToLoadPlatformAdmin")}
         description={error.message}
-        action={{ label: "Retry", onClick: () => refetch() }}
+        action={{ label: tr("retry"), onClick: () => refetch() }}
         className="border-destructive/30 bg-destructive/5"
       />
     );
@@ -281,9 +283,9 @@ export default function AdminPage() {
     return (
       <EmptyState
         icon={AlertTriangle}
-        title="Unable to load platform admin"
-        description="The admin overview finished without returning data. Try loading it again."
-        action={{ label: "Retry", onClick: () => refetch() }}
+        title={tr("unableToLoadPlatformAdmin")}
+        description={tr("theAdminOverviewFinishedWithoutReturningData")}
+        action={{ label: tr("retry"), onClick: () => refetch() }}
         className="border-destructive/30 bg-destructive/5"
       />
     );
@@ -291,23 +293,23 @@ export default function AdminPage() {
 
   const kpis = [
     {
-      label: "Practices",
+      label: tr("practices"),
       value: String(data.totals.practices),
       icon: Building2,
     },
     {
-      label: "Est. MRR",
+      label: tr("estMRR"),
       value: formatUsd(data.totals.estimatedMrr),
       icon: DollarSign,
     },
     {
-      label: "Active trials",
+      label: tr("activeTrials"),
       value: String(data.totals.activeTrials),
       icon: Clock,
     },
-    { label: "Active", value: String(data.totals.active), icon: CheckCircle },
+    { label: tr("active"), value: String(data.totals.active), icon: CheckCircle },
     {
-      label: "Past due",
+      label: tr("pastDue"),
       value: String(data.totals.pastDue),
       icon: AlertTriangle,
     },
@@ -316,9 +318,9 @@ export default function AdminPage() {
   return (
     <div>
       <div>
-        <h2 className="font-heading text-xl font-semibold">Platform Admin</h2>
+        <h2 className="font-heading text-xl font-semibold">{tr("platformAdmin")}</h2>
         <p className="text-sm text-muted-foreground">
-          Cross-tenant operations overview
+          {tr("crossTenantOperationsOverview")}
         </p>
       </div>
 
@@ -353,12 +355,10 @@ export default function AdminPage() {
           <div>
             <div className="flex items-center gap-2 text-muted-foreground">
               <MessageSquare className="h-4 w-4" />
-              <span className="text-sm">SMS operations health</span>
+              <span className="text-sm">{tr("sMSOperationsHealth")}</span>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Read-only carrier, provider-profile, provider-event, send-attempt,
-              and delivery evidence. This monitor never enables sending or
-              changes provider state.
+              {tr("readOnlyCarrierProviderProfileProviderEvent")}
             </p>
           </div>
           {smsOperations ? (
@@ -378,7 +378,7 @@ export default function AdminPage() {
         {smsConfiguration ? (
           <div className="mt-4 rounded-md border border-border bg-muted/20 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">Hosted SMS configuration</p>
+              <p className="text-sm font-medium">{tr("hostedSMSConfiguration")}</p>
               <span className="text-xs text-muted-foreground">
                 {smsConfiguration.rolloutIntended
                   ? smsConfiguration.providerIsTelnyx &&
@@ -389,9 +389,9 @@ export default function AdminPage() {
                     smsConfiguration.sendingScopeExact &&
                     smsConfiguration.staffPilotHandsetsConfigured !== false &&
                     smsConfiguration.inboundEnabled
-                    ? "Rollout configured"
-                    : "Needs attention"
-                  : "Safely deferred"}
+                    ? tr("rolloutConfigured")
+                    : tr("needsAttention")
+                  : tr("safelyDeferred")}
               </span>
             </div>
             <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
@@ -433,18 +433,17 @@ export default function AdminPage() {
                         : "font-medium text-red-700"
                     }
                   >
-                    {valid ? "Valid" : "Fix"}
+                    {valid ? tr("valid") : tr("fix")}
                   </span>
                 </div>
               ))}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Provisioning {smsConfiguration.provisioningEnabled ? "on" : "off"}
-              {" · "}sending {smsConfiguration.sendingEnabled ? "on" : "off"}
-              {" · "}scopes {smsConfiguration.provisioningPracticeScopeCount}/
+              {tr("provisioning")} {smsConfiguration.provisioningEnabled ? tr("on") : tr("off")}
+              {" · "}{tr("sending")} {smsConfiguration.sendingEnabled ? tr("on") : tr("off")}
+              {" · "}{tr("scopes")} {smsConfiguration.provisioningPracticeScopeCount}/
               {smsConfiguration.sendingPracticeScopeCount}/
-              {smsConfiguration.sendingLocationScopeCount} (provisioning /
-              sending practice / sending location). No secret values are shown.
+              {smsConfiguration.sendingLocationScopeCount} {tr("provisioningSendingPracticeSendingLocationNoSecret")}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button
@@ -454,8 +453,8 @@ export default function AdminPage() {
                 onClick={() => void telnyxAccess.refetch()}
               >
                 {telnyxAccess.isFetching
-                  ? "Checking Telnyx…"
-                  : "Check Telnyx connection"}
+                  ? tr("checkingTelnyx")
+                  : tr("checkTelnyxConnection")}
               </button>
               <span role="status" className="text-xs text-muted-foreground">
                 {telnyxAccess.isFetching ? "" : telnyxAccessMessage}
@@ -464,7 +463,7 @@ export default function AdminPage() {
           </div>
         ) : smsConfigurationError ? (
           <p className="mt-3 text-sm text-red-700">
-            Could not load hosted SMS configuration diagnostics.
+            {tr("couldNotLoadHostedSMSConfigurationDiagnostics")}
           </p>
         ) : null}
         {smsOperations ? (
@@ -507,33 +506,33 @@ export default function AdminPage() {
               ))}
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              Carrier {smsOperations.counts.carrier} · Profile{" "}
-              {smsOperations.counts.profile} · Provider audit failures{" "}
-              {smsOperations.counts.providerAuditFailures} · Generated{" "}
+              {tr("carrier")} {smsOperations.counts.carrier} {tr("profile")}{" "}
+              {smsOperations.counts.profile} {tr("providerAuditFailures")}{" "}
+              {smsOperations.counts.providerAuditFailures} {tr("generated")}{" "}
               {new Date(smsOperations.generatedAt).toLocaleString()}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Provider events: {smsOperations.counts.providerEventsPending}{" "}
-              pending · {smsOperations.counts.providerEventsRetry} retry ·{" "}
+              {tr("providerEvents")} {smsOperations.counts.providerEventsPending}{" "}
+              {tr("pending")} {smsOperations.counts.providerEventsRetry} {tr("retry2")}{" "}
               {smsOperations.counts.providerEventsBlockedRecovery}{" "}
-              recovery-blocked ·{" "}
-              {smsOperations.counts.providerEventsQuarantined} quarantined ·{" "}
-              {smsOperations.counts.providerEventConflicts} identity conflicts ·{" "}
-              {smsOperations.counts.providerEventsStale} stale
+              {tr("recoveryBlocked")}{" "}
+              {smsOperations.counts.providerEventsQuarantined} {tr("quarantined")}{" "}
+              {smsOperations.counts.providerEventConflicts} {tr("identityConflicts")}{" "}
+              {smsOperations.counts.providerEventsStale} {tr("stale")}
             </p>
             {smsOperations.items.length > 0 ? (
               <div className="mt-4 overflow-x-auto rounded-md border border-border">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                      <th className="px-3 py-2 font-medium">Priority</th>
+                      <th className="px-3 py-2 font-medium">{tr("priority")}</th>
                       <th className="px-3 py-2 font-medium">
-                        Clinic / location
+                        {tr("clinicLocation")}
                       </th>
-                      <th className="px-3 py-2 font-medium">Category</th>
-                      <th className="px-3 py-2 font-medium">Age</th>
-                      <th className="px-3 py-2 font-medium">Reason</th>
-                      <th className="px-3 py-2 font-medium">Next action</th>
+                      <th className="px-3 py-2 font-medium">{tr("category")}</th>
+                      <th className="px-3 py-2 font-medium">{tr("age")}</th>
+                      <th className="px-3 py-2 font-medium">{tr("reason")}</th>
+                      <th className="px-3 py-2 font-medium">{tr("nextAction")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -556,7 +555,7 @@ export default function AdminPage() {
                         <td className="px-3 py-2">
                           <p className="font-medium">{item.practiceName}</p>
                           <p className="text-xs text-muted-foreground">
-                            {item.locationName ?? "Practice-wide"}
+                            {item.locationName ?? tr("practiceWide")}
                           </p>
                         </td>
                         <td className="px-3 py-2 capitalize text-muted-foreground">
@@ -576,21 +575,20 @@ export default function AdminPage() {
               </div>
             ) : (
               <div className="mt-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-900">
-                No SMS operational exceptions need attention.
+                {tr("noSMSOperationalExceptionsNeedAttention")}
               </div>
             )}
             {smsOperations.truncated ? (
               <p className="mt-2 text-xs font-medium text-amber-700">
-                Results are bounded. Resolve the oldest items, then refresh for
-                the remaining queue.
+                {tr("resultsAreBoundedResolveTheOldestItems")}
               </p>
             ) : null}
           </>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
             {smsOperationsError
-              ? "Could not load SMS operations health."
-              : "Loading SMS operations health…"}
+              ? tr("couldNotLoadSMSOperationsHealth")
+              : tr("loadingSMSOperationsHealth")}
           </p>
         )}
       </div>
@@ -601,27 +599,24 @@ export default function AdminPage() {
       <div className="mt-6 rounded-lg border border-border bg-card p-5">
         <div className="flex items-center gap-2 text-muted-foreground">
           <TrendingUp className="h-4 w-4" />
-          <span className="text-sm">Clinic activation recovery</span>
+          <span className="text-sm">{tr("clinicActivationRecovery")}</span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Ranked by the next operator action, then by lead score, then by days
-          since a real clinic milestone. Lead score is fit (clinic type and
-          goal) plus intent (what they did); hover a score for its reasons.
-          Internal/test workspaces and sample data are excluded.
+          {tr("rankedByTheNextOperatorActionThen")}
         </p>
         {recoveryQueue ? (
           <div className="mt-4 overflow-x-auto rounded-md border border-border">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Rank</th>
-                  <th className="px-3 py-2 font-medium">Clinic contact</th>
-                  <th className="px-3 py-2 font-medium">Lead</th>
-                  <th className="px-3 py-2 font-medium">Trial</th>
-                  <th className="px-3 py-2 font-medium">Setup</th>
-                  <th className="px-3 py-2 font-medium">Real activity</th>
-                  <th className="px-3 py-2 font-medium">Stage</th>
-                  <th className="px-3 py-2 font-medium">Next action</th>
+                  <th className="px-3 py-2 font-medium">{tr("rank")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("clinicContact")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("lead")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("trial")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("setup")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("realActivity")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("stage")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("nextAction")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -648,7 +643,7 @@ export default function AdminPage() {
                         </a>
                       ) : (
                         <p className="mt-0.5 text-xs font-medium text-amber-700">
-                          No verified admin contact
+                          {tr("noVerifiedAdminContact")}
                         </p>
                       )}
                     </td>
@@ -665,7 +660,7 @@ export default function AdminPage() {
                         {recoveryLabel(clinic.lead.tier)}
                       </span>
                       <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                        {clinic.lead.total} · fit {clinic.lead.fit} · intent{" "}
+                        {clinic.lead.total} {tr("fit")} {clinic.lead.fit} {tr("intent")}{" "}
                         {clinic.lead.intent}
                       </p>
                       {clinic.lead.reasons[0] ? (
@@ -685,8 +680,8 @@ export default function AdminPage() {
                       </span>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {clinic.trialEndsAt
-                          ? `Ends ${formatDate(clinic.trialEndsAt, clinic.timezone)}`
-                          : "No trial end"}
+                          ? tr("ends", { value: String(formatDate(clinic.trialEndsAt, clinic.timezone)) })
+                          : tr("noTrialEnd")}
                       </p>
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
@@ -694,13 +689,13 @@ export default function AdminPage() {
                       {clinic.previewArm ? (
                         <p className="mt-0.5 text-xs">
                           {clinic.previewArm === "preview"
-                            ? "Signup: preview before card"
-                            : "Signup: card first"}
+                            ? tr("signupPreviewBeforeCard")
+                            : tr("signupCardFirst")}
                         </p>
                       ) : null}
                       {clinic.setupHelpRequestedAt ? (
                         <p className="mt-0.5 text-xs font-medium text-emerald-700">
-                          Help requested{" "}
+                          {tr("helpRequested")}{" "}
                           {formatDate(
                             clinic.setupHelpRequestedAt,
                             clinic.timezone,
@@ -709,7 +704,7 @@ export default function AdminPage() {
                       ) : null}
                       {clinic.stopReason ? (
                         <p className="mt-0.5 max-w-[16rem] text-xs font-medium text-emerald-700">
-                          Stopped: {recoveryLabel(clinic.stopReason)}
+                          {tr("stopped")} {recoveryLabel(clinic.stopReason)}
                           {clinic.stopReasonNote
                             ? ` — “${clinic.stopReasonNote}”`
                             : ""}
@@ -718,16 +713,16 @@ export default function AdminPage() {
                     </td>
                     <td className="px-3 py-2">
                       <p className="tabular-nums">
-                        {clinic.realClientCount} clients ·{" "}
-                        {clinic.realAppointmentCount} visits
+                        {clinic.realClientCount} {tr("clients")}{" "}
+                        {clinic.realAppointmentCount} {tr("visits")}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        Last{" "}
+                        {tr("last")}{" "}
                         {formatDate(
                           clinic.lastMeaningfulActivityAt,
                           clinic.timezone,
                         )}{" "}
-                        · stalled {clinic.stallAgeDays}d
+                        {tr("stalled")} {clinic.stallAgeDays}d
                       </p>
                     </td>
                     <td className="px-3 py-2 capitalize text-muted-foreground">
@@ -736,7 +731,7 @@ export default function AdminPage() {
                     <td className="px-3 py-2">
                       <p className="font-medium">{clinic.nextAction}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        Priority {clinic.nextActionPriority}
+                        {tr("priority")} {clinic.nextActionPriority}
                       </p>
                     </td>
                   </tr>
@@ -747,7 +742,7 @@ export default function AdminPage() {
                       colSpan={8}
                       className="px-3 py-6 text-center text-muted-foreground"
                     >
-                      No clinic workspaces need activation recovery.
+                      {tr("noClinicWorkspacesNeedActivationRecovery")}
                     </td>
                   </tr>
                 ) : null}
@@ -757,8 +752,8 @@ export default function AdminPage() {
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
             {recoveryError
-              ? "Could not load activation recovery."
-              : "Loading activation recovery…"}
+              ? tr("couldNotLoadActivationRecovery")
+              : tr("loadingActivationRecovery")}
           </p>
         )}
       </div>
@@ -768,11 +763,10 @@ export default function AdminPage() {
         <div className="mt-6 rounded-lg border border-border bg-card p-5">
           <div className="flex items-center gap-2 text-muted-foreground">
             <TrendingUp className="h-4 w-4" />
-            <span className="text-sm">Build your clinic</span>
+            <span className="text-sm">{tr("buildYourClinic")}</span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Visitors who reached each scene in the last 30 days, with the median
-            time spent before continuing.
+            {tr("visitorsWhoReachedEachSceneInThe")}
           </p>
           <div className="mt-4 space-y-1.5">
             {buildFunnel.scenes.map((step) => {
@@ -797,7 +791,7 @@ export default function AdminPage() {
                     <span className="text-xs text-muted-foreground">
                       {share}%
                       {step.medianSeconds != null
-                        ? ` · ${step.medianSeconds}s`
+                        ? tr("s", { medianSeconds: String(step.medianSeconds) })
                         : ""}
                     </span>
                   </span>
@@ -806,8 +800,8 @@ export default function AdminPage() {
             })}
           </div>
           <p className="mt-3 text-sm tabular-nums">
-            {buildFunnel.submitted} submitted the card step ·{" "}
-            {buildFunnel.addedCard} added a card
+            {buildFunnel.submitted} {tr("submittedTheCardStep")}{" "}
+            {buildFunnel.addedCard} {tr("addedACard")}
           </p>
         </div>
       ) : null}
@@ -817,18 +811,17 @@ export default function AdminPage() {
         <div className="mt-6 rounded-lg border border-border bg-card p-5">
           <div className="flex items-center gap-2 text-muted-foreground">
             <TrendingUp className="h-4 w-4" />
-            <span className="text-sm">Net Promoter Score</span>
+            <span className="text-sm">{tr("netPromoterScore")}</span>
           </div>
           <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-1">
             <p className="font-heading text-3xl font-semibold tabular-nums">
               {nps.score}
             </p>
             <p className="text-sm text-muted-foreground tabular-nums">
-              {nps.responses} clinic{nps.responses === 1 ? "" : "s"} ·{" "}
-              {nps.promoters} promoter{nps.promoters === 1 ? "" : "s"} ·{" "}
-              {nps.passives} passive · {nps.detractors} detractor
-              {nps.detractors === 1 ? "" : "s"} (latest answer per clinic, 180
-              days)
+              {nps.responses} {tr("clinic")}{nps.responses === 1 ? "" : "s"} ·{" "}
+              {nps.promoters} {tr("promoter")}{nps.promoters === 1 ? "" : "s"} ·{" "}
+              {nps.passives} {tr("passive")} {nps.detractors} {tr("detractor")}
+              {nps.detractors === 1 ? "" : "s"} {tr("latestAnswerPerClinic180Days")}
             </p>
           </div>
           <ul className="mt-4 divide-y divide-border rounded-md border border-border text-sm">
@@ -869,28 +862,27 @@ export default function AdminPage() {
         <div className="mt-6 rounded-lg border border-border bg-card p-5">
           <div className="flex items-center gap-2 text-muted-foreground">
             <TrendingUp className="h-4 w-4" />
-            <span className="text-sm">Preview before card</span>
+            <span className="text-sm">{tr("previewBeforeCard")}</span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Card-required signups split between exploring a preview first and
-            adding a card first. Card and payment come from Stripe webhooks.
+            {tr("cardRequiredSignupsSplitBetweenExploringA")}
           </p>
           <div className="mt-4 overflow-x-auto rounded-md border border-border">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Signup</th>
-                  <th className="px-3 py-2 font-medium">Registered</th>
-                  <th className="px-3 py-2 font-medium">Finished setup</th>
-                  <th className="px-3 py-2 font-medium">Added card</th>
-                  <th className="px-3 py-2 font-medium">Paying</th>
+                  <th className="px-3 py-2 font-medium">{tr("signup")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("registered")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("finishedSetup")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("addedCard")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("paying")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border tabular-nums">
                 {previewExperiment.map((arm) => (
                   <tr key={arm.arm}>
                     <td className="px-3 py-2 font-medium">
-                      {arm.arm === "preview" ? "Preview first" : "Card first"}
+                      {arm.arm === "preview" ? tr("previewFirst") : tr("cardFirst")}
                     </td>
                     <td className="px-3 py-2">{arm.registered}</td>
                     {[arm.finishedSetup, arm.addedCard, arm.paying].map(
@@ -917,22 +909,20 @@ export default function AdminPage() {
       <div className="mt-6 rounded-lg border border-border bg-card p-5">
         <div className="flex items-center gap-2 text-muted-foreground">
           <TrendingUp className="h-4 w-4" />
-          <span className="text-sm">Demo leads</span>
+          <span className="text-sm">{tr("demoLeads")}</span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          People who passed the hosted-demo email gate, most recent first.
-          Follow-up stops when they create an account or when you pause them
-          here to reply personally.
+          {tr("peopleWhoPassedTheHostedDemoEmail")}
         </p>
         {demoLeads ? (
           <div className="mt-4 overflow-x-auto rounded-md border border-border">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Email</th>
-                  <th className="px-3 py-2 font-medium">Seen</th>
-                  <th className="px-3 py-2 font-medium">Explored</th>
-                  <th className="px-3 py-2 font-medium">Follow-up</th>
+                  <th className="px-3 py-2 font-medium">{tr("email")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("seen")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("explored")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("followUp")}</th>
                   <th className="px-3 py-2 font-medium" />
                 </tr>
               </thead>
@@ -948,36 +938,36 @@ export default function AdminPage() {
                       </a>
                       {lead.registered ? (
                         <p className="mt-0.5 text-xs font-medium text-emerald-700">
-                          Created an account
+                          {tr("createdAnAccount")}
                         </p>
                       ) : null}
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">
-                      <p>First {formatDate(lead.firstSeenAt)}</p>
+                      <p>{tr("first")} {formatDate(lead.firstSeenAt)}</p>
                       <p>
-                        Last {formatDate(lead.lastSeenAt)} · {lead.seenCount}{" "}
-                        visit{lead.seenCount === 1 ? "" : "s"}
+                        {tr("last")} {formatDate(lead.lastSeenAt)} · {lead.seenCount}{" "}
+                        {tr("visit")}{lead.seenCount === 1 ? "" : "s"}
                       </p>
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">
                       <p className="tabular-nums">
-                        {lead.toolCount} tool{lead.toolCount === 1 ? "" : "s"}
+                        {lead.toolCount} {tr("tool")}{lead.toolCount === 1 ? "" : "s"}
                       </p>
                       {lead.firstTool ? (
-                        <p>First: {recoveryLabel(lead.firstTool)}</p>
+                        <p>{tr("first2")} {recoveryLabel(lead.firstTool)}</p>
                       ) : null}
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">
                       <p className="tabular-nums">
-                        {lead.emailsSent} sent
+                        {lead.emailsSent} {tr("sent")}
                         {lead.lastEmailAt
-                          ? ` · last ${formatDate(lead.lastEmailAt)}`
+                          ? tr("last2", { value: String(formatDate(lead.lastEmailAt)) })
                           : ""}
                       </p>
                       <p>
                         {lead.disclosureVersion === DEMO_DISCLOSURE_FOLLOWUP_V2
-                          ? "Getting-started series"
-                          : "One feedback email"}
+                          ? tr("gettingStartedSeries")
+                          : tr("oneFeedbackEmail")}
                       </p>
                     </td>
                     <td className="px-3 py-2 text-right">
@@ -993,7 +983,7 @@ export default function AdminPage() {
                           }
                           className="rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40 disabled:opacity-50"
                         >
-                          {lead.pausedAt ? "Resume" : "Pause"}
+                          {lead.pausedAt ? tr("resume") : tr("pause")}
                         </button>
                       )}
                     </td>
@@ -1005,7 +995,7 @@ export default function AdminPage() {
                       colSpan={5}
                       className="px-3 py-6 text-center text-muted-foreground"
                     >
-                      No demo leads yet.
+                      {tr("noDemoLeadsYet")}
                     </td>
                   </tr>
                 ) : null}
@@ -1015,8 +1005,8 @@ export default function AdminPage() {
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
             {demoLeadsError
-              ? "Could not load demo leads."
-              : "Loading demo leads…"}
+              ? tr("couldNotLoadDemoLeads")
+              : tr("loadingDemoLeads")}
           </p>
         )}
       </div>
@@ -1025,12 +1015,10 @@ export default function AdminPage() {
       <div className="mt-6 rounded-lg border border-border bg-card p-5">
         <div className="flex items-center gap-2 text-muted-foreground">
           <MessageSquare className="h-4 w-4" />
-          <span className="text-sm">Messaging carrier registrations</span>
+          <span className="text-sm">{tr("messagingCarrierRegistrations")}</span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Brand and campaign submissions incur Telnyx charges and require an
-          explicit confirmation. Refresh is read-only. Assignment never enables
-          sending.
+          {tr("brandAndCampaignSubmissionsIncurTelnyxCharges")}
         </p>
         {messagingError ? (
           <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
@@ -1042,12 +1030,12 @@ export default function AdminPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Clinic</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Brand</th>
-                  <th className="px-3 py-2 font-medium">Campaign</th>
-                  <th className="px-3 py-2 font-medium">Numbers</th>
-                  <th className="px-3 py-2 font-medium">Operator action</th>
+                  <th className="px-3 py-2 font-medium">{tr("clinic2")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("status")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("brand")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("campaign")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("numbers")}</th>
+                  <th className="px-3 py-2 font-medium">{tr("operatorAction")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -1075,11 +1063,11 @@ export default function AdminPage() {
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {registration.programKind === "staff_pilot"
-                            ? "Internal staff test accounts · Technology · Account notifications"
-                            : "Veterinary clinic · Healthcare · Mixed use"}
+                            ? tr("internalStaffTestAccountsTechnologyAccountNotifications")
+                            : tr("veterinaryClinicHealthcareMixedUse")}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {registration.legalName} · EIN ••••
+                          {registration.legalName} {tr("eIN")}
                           {registration.taxIdLast4}
                         </p>
                         {registration.lastError ? (
@@ -1092,14 +1080,14 @@ export default function AdminPage() {
                         {registration.status.replace("_", " ")}
                       </td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">
-                        {registration.providerBrandStatus ?? "Not submitted"}
+                        {registration.providerBrandStatus ?? tr("notSubmitted")}
                       </td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">
-                        {registration.providerCampaignStatus ?? "Not submitted"}
+                        {registration.providerCampaignStatus ?? tr("notSubmitted")}
                       </td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">
                         {registration.senders.length === 0
-                          ? "No number"
+                          ? tr("noNumber")
                           : registration.senders
                               .map(
                                 (sender) =>
@@ -1131,7 +1119,7 @@ export default function AdminPage() {
                               })
                             }
                           >
-                            History
+                            {tr("history")}
                           </button>
                           {!registration.providerBrandId ? (
                             <button
@@ -1142,8 +1130,8 @@ export default function AdminPage() {
                                 if (
                                   window.confirm(
                                     registration.lastError
-                                      ? `Retry ${registration.practiceName}'s brand only after confirming in the Telnyx portal that no brand was created. This can incur another non-refundable charge. Continue?`
-                                      : `Submit ${registration.practiceName}'s legal brand to Telnyx? This incurs a non-refundable provider charge.`,
+                                      ? tr("retrySBrandOnlyAfterConfirmingIn", { practiceName: String(registration.practiceName) })
+                                      : tr("submitSLegalBrandToTelnyxThis", { practiceName: String(registration.practiceName) }),
                                   )
                                 ) {
                                   submitMessagingBrand.mutate({
@@ -1157,8 +1145,8 @@ export default function AdminPage() {
                               }}
                             >
                               {registration.lastError
-                                ? "Retry reviewed brand"
-                                : "Submit brand"}
+                                ? tr("retryReviewedBrand")
+                                : tr("submitBrand")}
                             </button>
                           ) : null}
                           {registration.providerBrandId &&
@@ -1171,8 +1159,8 @@ export default function AdminPage() {
                                 if (
                                   window.confirm(
                                     registration.lastError
-                                      ? `Retry ${registration.practiceName}'s campaign only after confirming in the Telnyx portal that no matching campaign exists. This can incur another non-refundable charge. Continue?`
-                                      : `Submit ${registration.practiceName}'s campaign to Telnyx? This incurs non-refundable provider charges.`,
+                                      ? tr("retrySCampaignOnlyAfterConfirmingIn", { practiceName: String(registration.practiceName) })
+                                      : tr("submitSCampaignToTelnyxThisIncurs", { practiceName: String(registration.practiceName) }),
                                   )
                                 ) {
                                   submitMessagingCampaign.mutate({
@@ -1186,8 +1174,8 @@ export default function AdminPage() {
                               }}
                             >
                               {registration.lastError
-                                ? "Retry reviewed campaign"
-                                : "Submit campaign"}
+                                ? tr("retryReviewedCampaign")
+                                : tr("submitCampaign")}
                             </button>
                           ) : null}
                           {registration.providerCampaignId ? (
@@ -1198,7 +1186,7 @@ export default function AdminPage() {
                               onClick={() => {
                                 if (
                                   window.confirm(
-                                    `Assign ${registration.practiceName}'s texting numbers to its approved campaign? Sending will remain disabled.`,
+                                    tr("assignSTextingNumbersToItsApproved", { practiceName: String(registration.practiceName) }),
                                   )
                                 ) {
                                   assignMessagingNumbers.mutate({
@@ -1208,7 +1196,7 @@ export default function AdminPage() {
                                 }
                               }}
                             >
-                              Assign numbers
+                              {tr("assignNumbers")}
                             </button>
                           ) : null}
                           {registration.senders.map((sender) =>
@@ -1228,7 +1216,7 @@ export default function AdminPage() {
                                     })
                                   }
                                 >
-                                  Inspect profile
+                                  {tr("inspectProfile")}
                                 </button>
                                 {!sender.providerProfileReady &&
                                 registration.status === "active" &&
@@ -1240,7 +1228,7 @@ export default function AdminPage() {
                                     onClick={() => {
                                       if (
                                         window.confirm(
-                                          `Install ${registration.practiceName}'s exact clinic-branded START, STOP, and HELP rules, then enable its Telnyx profile only after OpenVPM verifies the webhook, US-only destination list, $10 daily cap, active campaign, and assigned number? Clinic sending will remain off.`,
+                                          tr("installSExactClinicBrandedSTARTSTOP", { practiceName: String(registration.practiceName) }),
                                         )
                                       ) {
                                         setMessagingProfileEnabled.mutate({
@@ -1252,7 +1240,7 @@ export default function AdminPage() {
                                       }
                                     }}
                                   >
-                                    Enable provider profile
+                                    {tr("enableProviderProfile")}
                                   </button>
                                 ) : null}
                                 <button
@@ -1262,7 +1250,7 @@ export default function AdminPage() {
                                   onClick={() => {
                                     if (
                                       window.confirm(
-                                        `Disable ${registration.practiceName}'s Telnyx profile and keep clinic sending off?`,
+                                        tr("disableSTelnyxProfileAndKeepClinic", { practiceName: String(registration.practiceName) }),
                                       )
                                     ) {
                                       setMessagingProfileEnabled.mutate({
@@ -1274,7 +1262,7 @@ export default function AdminPage() {
                                     }
                                   }}
                                 >
-                                  Disable provider profile
+                                  {tr("disableProviderProfile")}
                                 </button>
                               </span>
                             ) : null,
@@ -1282,7 +1270,7 @@ export default function AdminPage() {
                           {registration.providerBrandId ? (
                             <button
                               type="button"
-                              title="Read current carrier status"
+                              title={tr("readCurrentCarrierStatus")}
                               disabled={anyMutationPending}
                               className="inline-flex items-center rounded border border-border px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-50"
                               onClick={() =>
@@ -1291,7 +1279,7 @@ export default function AdminPage() {
                                 })
                               }
                             >
-                              <RefreshCw className="mr-1 h-3 w-3" /> Refresh
+                              <RefreshCw className="mr-1 h-3 w-3" /> {tr("refresh")}
                             </button>
                           ) : null}
                           {busy ? (
@@ -1302,11 +1290,11 @@ export default function AdminPage() {
                                 className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                                 onClick={() => {
                                   const brandId = window.prompt(
-                                    "After reviewing the Telnyx portal, enter the existing brand ID. Cancel if no provider object exists.",
+                                    tr("afterReviewingTheTelnyxPortalEnterThe"),
                                   );
                                   if (!brandId) return;
                                   const campaignId = window.prompt(
-                                    "Optional: enter the existing campaign ID, or leave blank.",
+                                    tr("optionalEnterTheExistingCampaignIDOr"),
                                   );
                                   attachMessagingProviderIds.mutate({
                                     practiceId: registration.practiceId,
@@ -1317,15 +1305,15 @@ export default function AdminPage() {
                                   });
                                 }}
                               >
-                                Recover provider IDs
+                                {tr("recoverProviderIDs")}
                               </button>
                               <button
                                 type="button"
                                 disabled={!lockIsStale || anyMutationPending}
                                 title={
                                   lockIsStale
-                                    ? "Use only after confirming no matching object exists in Telnyx"
-                                    : "Available after the 15-minute safety window"
+                                    ? tr("useOnlyAfterConfirmingNoMatchingObject")
+                                    : tr("availableAfterThe15MinuteSafetyWindow")
                                 }
                                 className="rounded border border-destructive/40 px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/5 disabled:opacity-50"
                                 onClick={() => {
@@ -1335,7 +1323,7 @@ export default function AdminPage() {
                                       : "brand";
                                   if (
                                     window.confirm(
-                                      `I reviewed the Telnyx portal and confirmed NO matching ${providerObject} exists. Clear the stale lock and keep all sending disabled?`,
+                                      tr("iReviewedTheTelnyxPortalAndConfirmed", { providerObject: String(providerObject) }),
                                     )
                                   ) {
                                     clearStaleMessagingSubmissionLock.mutate({
@@ -1348,7 +1336,7 @@ export default function AdminPage() {
                                   }
                                 }}
                               >
-                                No object — clear stale lock
+                                {tr("noObjectClearStaleLock")}
                               </button>
                             </>
                           ) : null}
@@ -1363,7 +1351,7 @@ export default function AdminPage() {
                       colSpan={6}
                       className="px-3 py-6 text-center text-muted-foreground"
                     >
-                      No clinics have submitted carrier details yet.
+                      {tr("noClinicsHaveSubmittedCarrierDetailsYet")}
                     </td>
                   </tr>
                 ) : null}
@@ -1373,8 +1361,8 @@ export default function AdminPage() {
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
             {messagingQueueError
-              ? "Could not load messaging registrations."
-              : "Loading messaging registrations…"}
+              ? tr("couldNotLoadMessagingRegistrations")
+              : tr("loadingMessagingRegistrations")}
           </p>
         )}
       </div>
@@ -1384,10 +1372,9 @@ export default function AdminPage() {
         <div className="mt-4 rounded-lg border border-border bg-card p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold">Carrier lifecycle history</p>
+              <p className="text-sm font-semibold">{tr("carrierLifecycleHistory")}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {messagingHistorySelection.practiceName} · newest first · at
-                most {MESSAGING_HISTORY_LIMIT} redacted operational events
+                {messagingHistorySelection.practiceName} {tr("newestFirstAtMost")} {MESSAGING_HISTORY_LIMIT} {tr("redactedOperationalEvents")}
               </p>
             </div>
             <button
@@ -1395,12 +1382,12 @@ export default function AdminPage() {
               className="rounded border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
               onClick={() => setMessagingHistorySelection(null)}
             >
-              Close history
+              {tr("closeHistory")}
             </button>
           </div>
           {messagingHistoryError ? (
             <p className="mt-3 text-sm text-destructive">
-              Could not load carrier lifecycle history.
+              {tr("couldNotLoadCarrierLifecycleHistory")}
             </p>
           ) : messagingHistory ? (
             <>
@@ -1408,11 +1395,11 @@ export default function AdminPage() {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                      <th className="px-3 py-2 font-medium">Recorded</th>
-                      <th className="px-3 py-2 font-medium">Lifecycle event</th>
-                      <th className="px-3 py-2 font-medium">Status</th>
+                      <th className="px-3 py-2 font-medium">{tr("recorded")}</th>
+                      <th className="px-3 py-2 font-medium">{tr("lifecycleEvent")}</th>
+                      <th className="px-3 py-2 font-medium">{tr("status")}</th>
                       <th className="px-3 py-2 font-medium">
-                        Operational evidence
+                        {tr("operationalEvidence")}
                       </th>
                     </tr>
                   </thead>
@@ -1437,24 +1424,24 @@ export default function AdminPage() {
                             {recoveryLabel(event.statusAfter ?? "not recorded")}
                           </p>
                           <p className="mt-1 text-muted-foreground">
-                            Brand {event.providerBrandStatus ?? "—"} · campaign{" "}
+                            {tr("brand")} {event.providerBrandStatus ?? "—"} {tr("campaign2")}{" "}
                             {event.providerCampaignStatus ?? "—"}
                           </p>
                         </td>
                         <td className="px-3 py-2 font-mono text-[11px]">
-                          <p className="break-all">event {event.id}</p>
+                          <p className="break-all">{tr("event")} {event.id}</p>
                           <p className="mt-1 break-all text-muted-foreground">
-                            operation {event.operationId}
+                            {tr("operation")} {event.operationId}
                           </p>
                           <p className="mt-1 break-all text-muted-foreground">
-                            registration {event.registrationId} · location{" "}
+                            {tr("registration")} {event.registrationId} {tr("location")}{" "}
                             {event.locationId ?? "—"}
                           </p>
                           <p className="mt-1 capitalize text-muted-foreground">
-                            reason {recoveryLabel(event.reasonCode)}
+                            {tr("reason2")} {recoveryLabel(event.reasonCode)}
                           </p>
                           <p className="mt-1 text-muted-foreground">
-                            actor {event.actorLabel}
+                            {tr("actor")} {event.actorLabel}
                           </p>
                         </td>
                       </tr>
@@ -1465,7 +1452,7 @@ export default function AdminPage() {
                           colSpan={4}
                           className="px-3 py-6 text-center text-muted-foreground"
                         >
-                          No carrier lifecycle evidence has been recorded.
+                          {tr("noCarrierLifecycleEvidenceHasBeenRecorded")}
                         </td>
                       </tr>
                     ) : null}
@@ -1474,17 +1461,15 @@ export default function AdminPage() {
               </div>
               {messagingHistory.truncated ? (
                 <p className="mt-2 text-xs font-medium text-amber-700">
-                  History is truncated at {MESSAGING_HISTORY_LIMIT} events.
-                  Review the newest evidence before taking any separate operator
-                  action.
+                  {tr("historyIsTruncatedAt")} {MESSAGING_HISTORY_LIMIT} {tr("eventsReviewTheNewestEvidenceBeforeTaking")}
                 </p>
               ) : null}
             </>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
               {messagingHistoryFetching
-                ? "Loading redacted carrier history…"
-                : "Select History again to load carrier evidence."}
+                ? tr("loadingRedactedCarrierHistory")
+                : tr("selectHistoryAgainToLoadCarrierEvidence")}
             </p>
           )}
         </div>
@@ -1494,7 +1479,7 @@ export default function AdminPage() {
       <div className="mt-6 rounded-lg border border-border bg-card p-5">
         <div className="flex items-center gap-2 text-muted-foreground">
           <TrendingUp className="h-4 w-4" />
-          <span className="text-sm">Production journey cohorts (30 days)</span>
+          <span className="text-sm">{tr("productionJourneyCohorts30Days")}</span>
         </div>
         {journey ? (
           <>
@@ -1558,32 +1543,32 @@ export default function AdminPage() {
             </div>
 
             <div className="mt-5 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 xl:grid-cols-6">
-              <p>Left before trying (7d+): {journey.totals.leftBeforeTrying}</p>
-              <p>Demo without signup (7d+): {journey.totals.demoAbandoned}</p>
+              <p>{tr("leftBeforeTrying7d")} {journey.totals.leftBeforeTrying}</p>
+              <p>{tr("demoWithoutSignup7d")} {journey.totals.demoAbandoned}</p>
               <p>
-                Signup stalled (7d+): {journey.totals.registrationAbandoned}
+                {tr("signupStalled7d")} {journey.totals.registrationAbandoned}
               </p>
               <p>
-                Activation stalled (7d+): {journey.totals.activationAbandoned}
+                {tr("activationStalled7d")} {journey.totals.activationAbandoned}
               </p>
               <p>
-                Payment method without positive payment after trial (7d+):{" "}
+                {tr("paymentMethodWithoutPositivePaymentAfterTrial")}{" "}
                 {journey.totals.paymentAbandoned}
               </p>
-              <p>Client errors: {journey.totals.clientErrors}</p>
+              <p>{tr("clientErrors")} {journey.totals.clientErrors}</p>
             </div>
 
             <div className="mt-5 overflow-x-auto rounded-md border border-border">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">Cohort week</th>
-                    <th className="px-3 py-2 font-medium">Visit</th>
-                    <th className="px-3 py-2 font-medium">Demo</th>
-                    <th className="px-3 py-2 font-medium">Registered</th>
-                    <th className="px-3 py-2 font-medium">Activated</th>
-                    <th className="px-3 py-2 font-medium">Payment method</th>
-                    <th className="px-3 py-2 font-medium">Positive payment</th>
+                    <th className="px-3 py-2 font-medium">{tr("cohortWeek")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("visit2")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("demo")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("registered")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("activated")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("paymentMethod")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("positivePayment")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1616,7 +1601,7 @@ export default function AdminPage() {
                         colSpan={7}
                         className="px-3 py-6 text-center text-muted-foreground"
                       >
-                        No first-party journey cohorts recorded yet.
+                        {tr("noFirstPartyJourneyCohortsRecordedYet")}
                       </td>
                     </tr>
                   ) : null}
@@ -1624,23 +1609,20 @@ export default function AdminPage() {
               </table>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              Anonymous first touch is carried across openvpm.com, demo, and
-              signup. Rates are visit-to-step for demo and registration, then
-              step-to-step. Stalls require seven full days; an active trial with
-              a collected payment method is not treated as payment-abandoned.
+              {tr("anonymousFirstTouchIsCarriedAcrossOpenvpm")}
               {journey.totals.historicalUnattributedRegistrations > 0
-                ? ` ${journey.totals.historicalUnattributedRegistrations} historical registration(s) have no captured journey ID and remain explicitly unknown.`
+                ? tr("historicalRegistrationSHaveNoCapturedJourney", { value: String(journey.totals.historicalUnattributedRegistrations) })
                 : ""}
               {journey.totals.repairableAttributionGaps > 0
-                ? ` ${journey.totals.repairableAttributionGaps} registration(s) have a journey ID but are missing a first touch; reconciliation will repair them.`
+                ? tr("registrationSHaveAJourneyIDBut", { value: String(journey.totals.repairableAttributionGaps) })
                 : ""}
             </p>
           </>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
             {journeyError
-              ? "Could not load journey cohorts."
-              : "Loading journey cohorts..."}
+              ? tr("couldNotLoadJourneyCohorts")
+              : tr("loadingJourneyCohorts")}
           </p>
         )}
       </div>
@@ -1648,20 +1630,20 @@ export default function AdminPage() {
       <div className="mt-6 rounded-lg border border-border bg-card p-5">
         <div className="flex items-center gap-2 text-muted-foreground">
           <TrendingUp className="h-4 w-4" />
-          <span className="text-sm">Trial funnel (30 days)</span>
+          <span className="text-sm">{tr("trialFunnel30Days")}</span>
         </div>
         {funnel ? (
           <>
             <div className="mt-3 grid gap-4 sm:grid-cols-3 xl:grid-cols-8">
               <div>
-                <p className="text-sm text-muted-foreground">Signups</p>
+                <p className="text-sm text-muted-foreground">{tr("signups")}</p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
                   {funnel.totals.signups}
                 </p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">
-                  Reached workspace
+                  {tr("reachedWorkspace")}
                 </p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
                   {funnel.totals.reachedWorkspace}
@@ -1671,7 +1653,7 @@ export default function AdminPage() {
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Setup complete</p>
+                <p className="text-sm text-muted-foreground">{tr("setupComplete")}</p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
                   {funnel.totals.setupCompleted}
                   <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -1680,7 +1662,7 @@ export default function AdminPage() {
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Activated</p>
+                <p className="text-sm text-muted-foreground">{tr("activated")}</p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
                   {funnel.totals.activated}
                   <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -1690,7 +1672,7 @@ export default function AdminPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">
-                  First visit done
+                  {tr("firstVisitDone")}
                 </p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
                   {funnel.totals.firstVisitCompleted}
@@ -1700,7 +1682,7 @@ export default function AdminPage() {
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Payment method</p>
+                <p className="text-sm text-muted-foreground">{tr("paymentMethod")}</p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
                   {funnel.totals.paymentMethodCollected}
                   <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -1710,7 +1692,7 @@ export default function AdminPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">
-                  First positive payment
+                  {tr("firstPositivePayment")}
                 </p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
                   {funnel.totals.firstPositivePayment}
@@ -1721,7 +1703,7 @@ export default function AdminPage() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">
-                  Currently active
+                  {tr("currentlyActive")}
                 </p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
                   {funnel.totals.currentlyActive}
@@ -1732,56 +1714,42 @@ export default function AdminPage() {
               </div>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              {funnel.totals.signups - funnel.totals.reachedWorkspace} signup(s)
-              never reached their workspace (they stopped at the card or never
-              signed in) ·{" "}
-              {funnel.totals.reachedWorkspace - funnel.totals.activated} reached
-              it but have not booked a real visit yet.
+              {funnel.totals.signups - funnel.totals.reachedWorkspace} {tr("signupSNeverReachedTheirWorkspaceThey")}{" "}
+              {funnel.totals.reachedWorkspace - funnel.totals.activated} {tr("reachedItButHaveNotBookedA")}
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
               <span className="font-medium text-foreground">
-                Preview before card:
+                {tr("previewBeforeCard2")}
               </span>{" "}
-              preview {funnel.signupArms.preview.signups} signup(s) →{" "}
-              {funnel.signupArms.preview.reachedWorkspace} reached workspace →{" "}
-              {funnel.signupArms.preview.activated} activated (
+              {tr("preview")} {funnel.signupArms.preview.signups} {tr("signupS")}{" "}
+              {funnel.signupArms.preview.reachedWorkspace} {tr("reachedWorkspace2")}{" "}
+              {funnel.signupArms.preview.activated} {tr("activated2")}
               {formatPct(funnel.signupArms.preview.activationRate)}) →{" "}
-              {funnel.signupArms.preview.paymentMethodCollected} payment method
-              · card first {funnel.signupArms.control.signups} →{" "}
+              {funnel.signupArms.preview.paymentMethodCollected} {tr("paymentMethodCardFirst")} {funnel.signupArms.control.signups} →{" "}
               {funnel.signupArms.control.reachedWorkspace} →{" "}
               {funnel.signupArms.control.activated} (
               {formatPct(funnel.signupArms.control.activationRate)}) →{" "}
-              {funnel.signupArms.control.paymentMethodCollected} · not in the
-              experiment {funnel.signupArms.unassigned.signups}.
+              {funnel.signupArms.control.paymentMethodCollected} {tr("notInTheExperiment")} {funnel.signupArms.unassigned.signups}.
             </p>
             <p className="mt-3 text-xs text-muted-foreground">
-              Reached workspace = the clinic used its workspace with a trial,
-              subscription, or preview (first open, finished setup, or
-              activation); registering alone does not count. Activated =
-              added a real client and booked a real visit. First visit done
-              requires a completed clinical and billing closeout; its rate is
-              measured from activated clinics. Payment method = a signed
-              subscription Checkout completed with collection required. First
-              positive payment = a signed, positive subscription invoice
-              payment. Currently active is current billing state, not a
-              historical conversion milestone.
+              {tr("reachedWorkspaceTheClinicUsedItsWorkspace")}
             </p>
 
             <div className="mt-4 rounded-lg border border-primary/15 bg-primary/5 p-4">
               <p className="text-sm font-medium">
-                First real visit → billing setup
+                {tr("firstRealVisitBillingSetup")}
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <div>
                   <p className="text-xs text-muted-foreground">
-                    Conversion opportunities
+                    {tr("conversionOpportunities")}
                   </p>
                   <p className="mt-1 font-heading text-xl font-bold tabular-nums">
                     {funnel.firstVisitBillingConversion.opportunities}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Within 24h</p>
+                  <p className="text-xs text-muted-foreground">{tr("within24h")}</p>
                   <p className="mt-1 font-heading text-xl font-bold tabular-nums">
                     {funnel.firstVisitBillingConversion.convertedWithin24Hours}
                     <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -1793,7 +1761,7 @@ export default function AdminPage() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Within 72h</p>
+                  <p className="text-xs text-muted-foreground">{tr("within72h")}</p>
                   <p className="mt-1 font-heading text-xl font-bold tabular-nums">
                     {funnel.firstVisitBillingConversion.convertedWithin72Hours}
                     <span className="ml-2 text-sm font-normal text-muted-foreground">
@@ -1806,60 +1774,55 @@ export default function AdminPage() {
                 </div>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Uses only first real visits at least 72 hours old. Clinics that
-                connected billing before that visit are reported separately (
-                {funnel.firstVisitBillingConversion.alreadyConnectedAtVisit})
-                and are not in the opportunity denominator.
+                {tr("usesOnlyFirstRealVisitsAtLeast")}
+                {funnel.firstVisitBillingConversion.alreadyConnectedAtVisit}{tr("andAreNotInTheOpportunityDenominator")}
               </p>
             </div>
             <div className="mt-4 rounded-md border border-amber-300/60 bg-amber-50/50 p-3 text-xs text-muted-foreground dark:bg-amber-950/10">
               <p className="font-medium text-foreground">
-                Conversion evidence quality
+                {tr("conversionEvidenceQuality")}
               </p>
               <p className="mt-1">
-                Legacy business-stage rows are excluded; unknown evidence is
-                never counted as zero or assigned a synthetic date.
+                {tr("legacyBusinessStageRowsAreExcludedUnknown")}
               </p>
               <p className="mt-2 font-medium text-foreground">
-                Jurisdiction cohorts: US{" "}
+                {tr("jurisdictionCohortsUS")}{" "}
                 {funnel.jurisdictionCohorts.confirmedUs.signups}
                 {" → "}
-                {funnel.jurisdictionCohorts.confirmedUs.activated} activated (
+                {funnel.jurisdictionCohorts.confirmedUs.activated} {tr("activated2")}
                 {formatPct(
                   funnel.jurisdictionCohorts.confirmedUs.activationRate,
                 )}
-                ) · non-US {funnel.jurisdictionCohorts.confirmedNonUs.signups}
+                {tr("nonUS")} {funnel.jurisdictionCohorts.confirmedNonUs.signups}
                 {" → "}
                 {funnel.jurisdictionCohorts.confirmedNonUs.activated} (
                 {formatPct(
                   funnel.jurisdictionCohorts.confirmedNonUs.activationRate,
                 )}
-                ) · historical unknown{" "}
+                {tr("historicalUnknown")}{" "}
                 {funnel.jurisdictionCohorts.unknown.signups}
                 {" → "}
                 {funnel.jurisdictionCohorts.unknown.activated} (
                 {formatPct(funnel.jurisdictionCohorts.unknown.activationRate)})
               </p>
               <p className="mt-2">
-                Legacy rows: {funnel.dataQuality.legacyBusinessStageRows} ·
-                Unknown payment method:{" "}
-                {funnel.dataQuality.unknownPaymentMethodPractices} · Unknown
-                positive payment:{" "}
+                {tr("legacyRows")} {funnel.dataQuality.legacyBusinessStageRows} {tr("unknownPaymentMethod")}{" "}
+                {funnel.dataQuality.unknownPaymentMethodPractices} {tr("unknownPositivePayment")}{" "}
                 {funnel.dataQuality.unknownPositivePaymentPractices}
-                {" · "}Missing registrations:{" "}
+                {" · "}{tr("missingRegistrations")}{" "}
                 {funnel.dataQuality.missingRegistrationMilestones}
-                {" · "}Missing activations:{" "}
+                {" · "}{tr("missingActivations")}{" "}
                 {funnel.dataQuality.missingActivationMilestones}
-                {" · "}Unprojected Stripe evidence:{" "}
+                {" · "}{tr("unprojectedStripeEvidence")}{" "}
                 {funnel.dataQuality.unprojectedStripeEvidence}
-                {" · "}Unmapped Stripe evidence:{" "}
+                {" · "}{tr("unmappedStripeEvidence")}{" "}
                 {funnel.dataQuality.unmappedStripeEvidence}
               </p>
             </div>
           </>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
-            {funnelError ? "Could not load the funnel." : "Loading funnel..."}
+            {funnelError ? tr("couldNotLoadTheFunnel") : tr("loadingFunnel")}
           </p>
         )}
       </div>
@@ -1867,33 +1830,33 @@ export default function AdminPage() {
       {/* Practices table */}
       {extendTrialError && (
         <div className="mt-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          Could not extend the trial: {extendTrialError}
+          {tr("couldNotExtendTheTrial")} {extendTrialError}
         </div>
       )}
       {analyticsError && (
         <div className="mt-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          Could not update funnel inclusion: {analyticsError}
+          {tr("couldNotUpdateFunnelInclusion")} {analyticsError}
         </div>
       )}
       <div className="mt-8 overflow-x-auto rounded-lg border border-border">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-              <th className="px-4 py-2.5 font-medium">Practice</th>
-              <th className="px-4 py-2.5 font-medium">Plan</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
-              <th className="px-4 py-2.5 font-medium">Source</th>
-              <th className="px-4 py-2.5 font-medium">Intent</th>
-              <th className="px-4 py-2.5 font-medium">Setup</th>
-              <th className="px-4 py-2.5 font-medium">Metrics</th>
-              <th className="px-4 py-2.5 font-medium">Trial ends</th>
-              <th className="px-4 py-2.5 font-medium text-right">Locations</th>
-              <th className="px-4 py-2.5 font-medium text-right">Staff</th>
-              <th className="px-4 py-2.5 font-medium text-right">Base MRR</th>
-              <th className="px-4 py-2.5 font-medium text-right">Clients</th>
-              <th className="px-4 py-2.5 font-medium text-right">Patients</th>
-              <th className="px-4 py-2.5 font-medium">Country</th>
-              <th className="px-4 py-2.5 font-medium">Joined</th>
+              <th className="px-4 py-2.5 font-medium">{tr("practice")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("plan")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("status")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("source")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("intent2")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("setup")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("metrics")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("trialEnds")}</th>
+              <th className="px-4 py-2.5 font-medium text-right">{tr("locations")}</th>
+              <th className="px-4 py-2.5 font-medium text-right">{tr("staff")}</th>
+              <th className="px-4 py-2.5 font-medium text-right">{tr("baseMRR")}</th>
+              <th className="px-4 py-2.5 font-medium text-right">{tr("clients2")}</th>
+              <th className="px-4 py-2.5 font-medium text-right">{tr("patients")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("country")}</th>
+              <th className="px-4 py-2.5 font-medium">{tr("joined")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -1908,11 +1871,11 @@ export default function AdminPage() {
                     >
                       {p.adminName ? `${p.adminName} · ` : ""}
                       {p.adminEmail}
-                      {!p.adminEmailVerifiedAt ? " · unverified" : ""}
+                      {!p.adminEmailVerifiedAt ? tr("unverified") : ""}
                     </a>
                   ) : (
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      No active admin contact
+                      {tr("noActiveAdminContact")}
                     </p>
                   )}
                 </td>
@@ -1937,7 +1900,7 @@ export default function AdminPage() {
                   <p>{p.setupStage}</p>
                   {p.setupHelpRequestedAt ? (
                     <p className="mt-0.5 text-xs font-medium text-emerald-700">
-                      Help requested{" "}
+                      {tr("helpRequested")}{" "}
                       {formatDate(p.setupHelpRequestedAt, p.timezone)}
                     </p>
                   ) : null}
@@ -1947,8 +1910,8 @@ export default function AdminPage() {
                     type="button"
                     title={
                       p.analyticsExcluded
-                        ? "Include this practice in conversion reporting"
-                        : "Exclude this internal or test practice from conversion reporting"
+                        ? tr("includeThisPracticeInConversionReporting")
+                        : tr("excludeThisInternalOrTestPracticeFrom")
                     }
                     aria-pressed={p.analyticsExcluded}
                     disabled={setAnalyticsExcluded.isPending}
@@ -1964,7 +1927,7 @@ export default function AdminPage() {
                         : "border-border text-muted-foreground hover:bg-muted"
                     }`}
                   >
-                    {p.analyticsExcluded ? "Excluded" : "Exclude"}
+                    {p.analyticsExcluded ? tr("excluded") : tr("exclude")}
                   </button>
                 </td>
                 <td className="px-4 py-2.5 text-muted-foreground">
@@ -1973,14 +1936,14 @@ export default function AdminPage() {
                     {p.billingStatus === "trialing" && (
                       <button
                         type="button"
-                        title="Give this trial 14 more days"
+                        title={tr("giveThisTrial14MoreDays")}
                         disabled={extendTrial.isPending}
                         onClick={() =>
                           extendTrial.mutate({ practiceId: p.id, days: 14 })
                         }
                         className="rounded border border-border px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
                       >
-                        +14d
+                        {tr("text14d")}
                       </button>
                     )}
                   </span>
@@ -2014,7 +1977,7 @@ export default function AdminPage() {
                   colSpan={15}
                   className="px-4 py-8 text-center text-muted-foreground"
                 >
-                  No practices yet.
+                  {tr("noPracticesYet")}
                 </td>
               </tr>
             )}

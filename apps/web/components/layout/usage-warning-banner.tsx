@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PreviewAllotments } from "./preview-allotments";
@@ -31,6 +32,7 @@ function writeDismissed(key: string) {
  * again. Renders nothing on self-host.
  */
 export function UsageWarningBanner() {
+  const tr = useTranslations("layoutUsageWarningBanner");
   const status = trpc.subscription.usageStatus.useQuery(undefined, {
     staleTime: 5 * 60_000,
     retry: false,
@@ -48,9 +50,9 @@ export function UsageWarningBanner() {
     return <details className="border-b bg-card px-4 py-2 text-sm" onToggle={event => {
       if (event.currentTarget.open) void status.refetch();
     }}>
-      <summary className="cursor-pointer">{status.data.preview.ended ? "Preview ended" : "Preview allowances"}</summary>
+      <summary className="cursor-pointer">{status.data.preview.ended ? tr("previewEnded") : tr("previewAllowances")}</summary>
       {!status.data.preview.ended && <PreviewAllotments remaining={status.data.preview.remaining} />}
-      <p>Ask your administrator to start the free trial. No charge today. Everything you set up stays.</p>
+      <p>{tr("askYourAdministratorToStartTheFree")}</p>
     </details>;
   }
   if (!status.data || notices.length === 0 || dismissed) return null;
@@ -58,7 +60,7 @@ export function UsageWarningBanner() {
 
   return (
     <aside
-      aria-label="Usage notice"
+      aria-label={tr("usageNotice")}
       className={
         stopped
           ? "border-b border-amber-300/70 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-100 sm:px-6"
@@ -78,7 +80,7 @@ export function UsageWarningBanner() {
               href="/settings?tab=billing"
               className="mt-1 inline-flex min-h-8 items-center font-semibold underline underline-offset-4"
             >
-              See usage in Plan &amp; Billing
+              {tr("seeUsageInPlanBilling")}
             </Link>
           ) : null}
         </div>
@@ -89,7 +91,7 @@ export function UsageWarningBanner() {
             setDismissed(true);
           }}
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md opacity-70 hover:opacity-100"
-          aria-label="Dismiss usage notice"
+          aria-label={tr("dismissUsageNotice")}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

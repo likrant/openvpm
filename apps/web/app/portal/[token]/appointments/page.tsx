@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -44,6 +45,7 @@ function formatStatusLabel(status: string, isClientRequest: boolean): string {
 }
 
 export default function AppointmentsPage() {
+  const tr = useTranslations("appPortalTokenAppointments");
   const router = useRouter();
 
   const { data, isLoading, error } = trpc.portal.getAppointments.useQuery({});
@@ -62,8 +64,8 @@ export default function AppointmentsPage() {
         <EmptyState
           className="py-12"
           icon={AlertCircle}
-          title="Unable to load appointments"
-          description="Please refresh this page or contact your clinic if the portal link has expired."
+          title={tr("unableToLoadAppointments")}
+          description={tr("pleaseRefreshThisPageOrContactYour")}
         />
       </div>
     );
@@ -90,11 +92,11 @@ export default function AppointmentsPage() {
             d="M15.75 19.5L8.25 12l7.5-7.5"
           />
         </svg>
-        Back to portal
+        {tr("backToPortal")}
       </Link>
 
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900">Appointments</h1>
+        <h1 className="text-2xl font-bold text-gray-900">{tr("appointments")}</h1>
         <Link
           href="/portal/book"
           className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
@@ -112,7 +114,7 @@ export default function AppointmentsPage() {
               d="M12 4.5v15m7.5-7.5h-15"
             />
           </svg>
-          Request appointment
+          {tr("requestAppointment")}
         </Link>
       </div>
 
@@ -120,15 +122,15 @@ export default function AppointmentsPage() {
       <section className="mb-10">
         <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-primary" />
-          Upcoming and requests
+          {tr("upcomingAndRequests")}
         </h2>
         {upcoming.length === 0 ? (
           <EmptyState
             className="py-10"
             icon={CalendarClock}
-            title="No upcoming appointments or requests"
+            title={tr("noUpcomingAppointmentsOrRequests")}
             action={{
-              label: "Request appointment",
+              label: tr("requestAppointment"),
               onClick: () => router.push("/portal/book"),
               icon: CalendarPlus,
             }}
@@ -151,7 +153,7 @@ export default function AppointmentsPage() {
                           {speciesEmoji[appt.patientSpecies] || "🐾"}
                         </span>
                       )}
-                      {appt.patientName || "No patient"}
+                      {appt.patientName || tr("noPatient")}
                       {appt.typeName && (
                         <span className="text-gray-400">
                           {" "}
@@ -161,7 +163,7 @@ export default function AppointmentsPage() {
                     </p>
                     {appt.doctorName && (
                       <p className="text-sm text-gray-400 mt-0.5">
-                        with {appt.doctorName}
+                        {tr("with")} {appt.doctorName}
                       </p>
                     )}
                     {appt.locationName && (
@@ -189,13 +191,13 @@ export default function AppointmentsPage() {
       <section>
         <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-gray-400" />
-          Past
+          {tr("past")}
         </h2>
         {past.length === 0 ? (
           <EmptyState
             className="py-10"
             icon={History}
-            title="No past appointments"
+            title={tr("noPastAppointments")}
           />
         ) : (
           <div className="space-y-3">
@@ -215,7 +217,7 @@ export default function AppointmentsPage() {
                           {speciesEmoji[appt.patientSpecies] || "🐾"}
                         </span>
                       )}
-                      {appt.patientName || "No patient"}
+                      {appt.patientName || tr("noPatient")}
                       {appt.typeName && (
                         <span className="text-gray-400">
                           {" "}
@@ -225,7 +227,7 @@ export default function AppointmentsPage() {
                     </p>
                     {appt.doctorName && (
                       <p className="text-sm text-gray-400 mt-0.5">
-                        with {appt.doctorName}
+                        {tr("with")} {appt.doctorName}
                       </p>
                     )}
                     {appt.locationName && (

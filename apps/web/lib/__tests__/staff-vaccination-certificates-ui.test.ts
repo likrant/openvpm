@@ -1,16 +1,16 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const patientPage = readFileSync(
+const patientPage = readEnglishSource(
   "app/(dashboard)/patients/[id]/page.tsx",
   "utf8",
 );
-const recordsPage = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
-const vaccinationForm = readFileSync(
+const recordsPage = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
+const vaccinationForm = readEnglishSource(
   "components/records/vaccination-form-fields.tsx",
   "utf8",
 );
-const router = readFileSync("server/routers/records.ts", "utf8");
+const router = readEnglishSource("server/routers/records.ts", "utf8");
 
 describe("staff vaccination certificates", () => {
   it("prepares fresh server-authorized data before lazily loading PDF code", () => {
