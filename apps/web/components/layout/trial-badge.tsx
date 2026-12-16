@@ -98,7 +98,7 @@ export function TrialBadge() {
   }
 
   if (data.previewRemaining && data.previewEndsAt) {
-    return <PreviewPill label={data.previewActive ? previewTimeLeftLabel(data.previewEndsAt) : tr("previewEnded")}
+    return <PreviewPill label={data.previewActive ? previewTimeLeftLabel(tr, data.previewEndsAt) : tr("previewEnded")}
       remaining={data.previewActive ? data.previewRemaining : null} refresh={() => void subscription.refetch()} />;
   }
 
@@ -109,7 +109,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
       >
         <Clock className="h-3.5 w-3.5" />
-        {previewTimeLeftLabel(data.previewEndsAt)} {tr("startFreeTrial")}
+        {previewTimeLeftLabel(tr, data.previewEndsAt)} {tr("startFreeTrial")}
       </Link>
     );
   }
@@ -144,7 +144,7 @@ export function TrialBadge() {
         <Clock className="h-3.5 w-3.5" />
         {days === 0
           ? tr("trialEndsToday")
-          : tr("dayLeftInTrial", { days: String(days), value: String(days === 1 ? "" : "s") })}
+          : tr("trialDaysLeft", { count: days })}
         <span className="font-semibold">{tr("activateAccount2")}</span>
       </Link>
     );
@@ -167,13 +167,14 @@ export function TrialBadge() {
 }
 
 /** "Preview: 2 days left", or hours on the last day. */
-export function previewTimeLeftLabel(
+function previewTimeLeftLabel(
+  tr: ReturnType<typeof useTranslations<"layoutTrialBadge">>,
   endsAt: Date | string,
   now: Date = new Date(),
 ): string {
   const msLeft = new Date(endsAt).getTime() - now.getTime();
   const hours = Math.max(1, Math.ceil(msLeft / (60 * 60 * 1000)));
-  if (hours < 24) return `Preview: ${hours}h left`;
-  const days = Math.ceil(hours / 24);
-  return `Preview: ${days} day${days === 1 ? "" : "s"} left`;
+  return hours < 24
+    ? tr("previewHoursLeft", { hours })
+    : tr("previewDaysLeft", { count: Math.ceil(hours / 24) });
 }

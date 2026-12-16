@@ -32,7 +32,7 @@ export function ImportRowIssues({ errors, csv }: { errors: string[]; csv: string
     <section aria-label={tr("importIssuesToReview")} className="mt-4 rounded-lg border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-900 dark:bg-amber-950/10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h4 className="text-sm font-semibold">
-          {summary.affectedRows ? tr("dataRowToReview", { affectedRows: String(summary.affectedRows), value: String(summary.affectedRows === 1 ? "" : "s") }) : tr("checkTheCSVFile")}
+          {summary.affectedRows ? tr("rowsToReview", { count: summary.affectedRows }) : tr("checkTheCSVFile")}
         </h4>
         {summary.affectedRows > 0 ? (
           <Button type="button" variant="outline" size="sm" onClick={download} className="min-h-11">
@@ -48,7 +48,7 @@ export function ImportRowIssues({ errors, csv }: { errors: string[]; csv: string
       <ul className="mt-3 max-h-72 space-y-3 overflow-y-auto text-sm">
         {summary.groups.map((group) => (
           <li key={group.message}>
-            <p><span className="font-medium">{group.count} {tr("row")}{group.count === 1 ? "" : "s"}</span> — {group.message}</p>
+            <p><span className="font-medium">{tr("rowCount", { count: group.count })}</span> — {group.message}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {tr("dataRows")} {group.rows.join(", ")}{group.remaining ? tr("andMore", { remaining: String(group.remaining) }) : ""}
             </p>

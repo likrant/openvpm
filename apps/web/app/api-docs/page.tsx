@@ -1430,6 +1430,7 @@ function EndpointCard({ endpoint }: { endpoint: Endpoint }) {
 // ── Page ─────────────────────────────────────────────────────
 
 export default function ApiDocsPage() {
+  const describeEvent = useTranslations("webhookDescriptions");
   const tr = useTranslations("appApiDocs");
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">
@@ -1569,7 +1570,7 @@ export default function ApiDocsPage() {
                         </code>
                       </td>
                       <td className="px-4 py-2 text-sm text-slate-600 dark:text-slate-400">
-                        {ev.description}
+                        {describeEvent(ev.event)}
                       </td>
                     </tr>
                   ))}

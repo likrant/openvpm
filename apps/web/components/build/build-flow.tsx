@@ -294,25 +294,20 @@ function WelcomeText({
   const steps = [
     {
       title: tr("makeItYours"),
-      detail: "Add your clinic's name and color. It takes a few seconds.",
+      detail: tr("customizeClinic"),
     },
     {
       title: tr("watchADayPlayOut"),
-      detail: "A client books, gets a reminder, is seen, and pays.",
+      detail: tr("sampleVisit"),
     },
     mode === "preview"
       ? {
           title: tr("openYourClinic"),
-          detail: previewTools
-            ? `Use it for ${previewDays} days with no card, AI assistant and online forms included. Add a card when you're ready for your ${trialDays}-day trial.`
-            : `Use it for ${previewDays} days with no card. Add one when you're ready for your ${trialDays}-day trial.`,
+          detail: tr(previewTools ? "previewIntroWithTools" : "previewIntro", { previewDays, trialDays }),
         }
       : {
           title: tr("startYourFreeTrial"),
-          detail:
-            mode === "noCard"
-              ? `${trialDays} days free, no card needed. Your clinic opens right away.`
-              : `${trialDays} days free. Your clinic opens as soon as you start.`,
+          detail: tr(mode === "noCard" ? "noCardIntro" : "trialIntro", { trialDays }),
         },
   ];
   return (
@@ -1269,22 +1264,13 @@ function GateForm({
       <p className="mt-2 text-[11px] leading-[17px] text-slate-400">
         {mode === "preview" ? (
           <>
-            {previewTools ? (
-              <>
-                {tr("yourClinicOpensFor")} {previewDays} {tr("daysWithoutACardWithAStarter")}{" "}
-                {trialDays}{tr("dayFreeTrialAfterTheTrial")}{" "}
-              </>
-            ) : (
-              <>
-                {tr("yourClinicOpensFor")} {previewDays} {tr("daysWithoutACardEmailAndTexts")} {trialDays}{tr("dayFreeTrialAfterTheTrial")}{" "}
-              </>
-            )}
-            {then.replace("/", " USD/")} {tr("perActiveLocationPlusApplicableTaxes")}{" "}
+            {tr(previewTools ? "previewWithTools" : "previewWithoutTools", {
+              previewDays, trialDays, price: then.replace("/", " USD/"),
+            })}{" "}
           </>
         ) : mode === "noCard" ? (
           <>
-            {tr("your")} {trialDays}{tr("dayTrialStartsWithoutACardTo")}{" "}
-            {then.replace("/", " USD/")} {tr("perActiveLocationPlusApplicableTaxes")}{" "}
+            {tr("trialWithoutCard", { trialDays, price: then.replace("/", " USD/") })}{" "}
           </>
         ) : (
           <>
@@ -1303,7 +1289,7 @@ function GateForm({
         {savedEmail ? (
           <p role="status" className="flex items-center gap-2 text-sm text-slate-600">
             <Check className="h-4 w-4 shrink-0" style={{ color: "var(--b)" }} />
-            {tr("savedWellEmail")} {savedEmail} {tr("aLinkToPickThisUp")}
+            {tr("resumeLink", { email: savedEmail })}
           </p>
         ) : saveOpen ? (
           <div>

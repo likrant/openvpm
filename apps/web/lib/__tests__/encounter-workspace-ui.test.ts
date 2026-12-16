@@ -1,3 +1,5 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
 import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
@@ -210,7 +212,11 @@ describe("clinic encounter workspace", () => {
       "trpc.billing.updateInvoiceItems.useMutation",
     );
     expect(workspaceSource).toContain("Loading existing visit charges...");
-    expect(workspaceSource).toContain("Only unpaid");
+    expect(workspaceSource).toContain('tr("invoiceEditNotice"');
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("encountersAppointmentId.invoiceEditNotice", { status: "sent" })).toContain(
+      "Only unpaid draft charges can be edited.",
+    );
     expect(workspaceSource).toContain("Update visit invoice");
     expect(workspaceSource).toContain(
       "Visit-prescription stock was already dispensed and is not moved twice.",

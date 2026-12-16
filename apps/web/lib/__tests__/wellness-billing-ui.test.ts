@@ -1,3 +1,5 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
 import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
@@ -51,7 +53,10 @@ describe("wellness billing UI", () => {
   it("describes wellness billing as invoice scheduling instead of autopay", () => {
     const source = readEnglishSource("app/(dashboard)/billing/page.tsx", "utf8");
 
-    expect(source).toContain("scheduled invoice");
+    expect(source).toContain('tr("scheduledInvoicesDue"');
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("billing.scheduledInvoicesDue", { count: 2, subtotal: "$45" }))
+      .toBe("2 scheduled invoices due, $45 before tax");
     expect(source).toContain("OpenVPM generates invoices for each billing date");
     expect(source).toContain("staff still");
     expect(source).toContain("collect payment on each invoice");

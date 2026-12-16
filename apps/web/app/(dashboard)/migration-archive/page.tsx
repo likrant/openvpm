@@ -418,9 +418,11 @@ export default function MigrationArchivePage() {
               {list.data && list.data.total > 0 ? (
                 <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-muted-foreground">
-                    {tr("showing")} {page * PAGE_SIZE + 1}–
-                    {Math.min((page + 1) * PAGE_SIZE, list.data.total)} {tr("of")}{" "}
-                    {metric(list.data.total)}
+                    {tr("pageRange", {
+                      start: page * PAGE_SIZE + 1,
+                      end: Math.min((page + 1) * PAGE_SIZE, list.data.total),
+                      total: metric(list.data.total),
+                    })}
                   </p>
                   <div className="flex items-center gap-2">
                     <Button

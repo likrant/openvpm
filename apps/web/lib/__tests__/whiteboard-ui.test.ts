@@ -45,9 +45,9 @@ describe("whiteboard appointment workflow UI", () => {
   it("renders whiteboard times in the practice timezone", () => {
     const source = readEnglishSource("app/(dashboard)/whiteboard/page.tsx", "utf8");
 
-    expect(source).toContain("function formatCurrentTime(date: Date, timeZone?: string | null)");
-    expect(source).toContain("function formatCurrentDate(date: Date, timeZone?: string | null)");
-    expect(source).toContain("function formatAppointmentTime(date: Date, timeZone?: string | null)");
+    expect(source).toContain("function formatCurrentTime(date: Date, locale: string, timeZone?: string | null)");
+    expect(source).toContain("function formatCurrentDate(date: Date, locale: string, timeZone?: string | null)");
+    expect(source).toContain("function formatAppointmentTime(date: Date, locale: string, timeZone?: string | null)");
     expect(source).toContain("trpc.whiteboard.settings.useQuery");
     expect(source).toContain("const settingsQuery = trpc.whiteboard.settings.useQuery()");
     expect(source).toContain("const practiceSettings = settingsQuery.data");
@@ -75,13 +75,13 @@ describe("whiteboard appointment workflow UI", () => {
     );
     expect(source).toContain(") : isPageLoading ? (");
     expect(source).toContain("practiceClockReady && currentTime && verifiedPracticeSettings");
-    expect(source).toContain("formatCurrentTime(currentTime, verifiedPracticeSettings.timezone)");
-    expect(source).toContain("formatCurrentDate(currentTime, verifiedPracticeSettings.timezone)");
+    expect(source).toContain("formatCurrentTime(currentTime, locale, verifiedPracticeSettings.timezone)");
+    expect(source).toContain("formatCurrentDate(currentTime, locale, verifiedPracticeSettings.timezone)");
     expect(source).toContain("appointment={selectedAppointmentFromList}");
     expect(source).toContain("timeZone={verifiedPracticeSettings.timezone}");
     expect(source).toContain("pageReady &&");
     expect(source).toContain("selectedAppointmentStillActive &&");
-    expect(source).toContain("formatAppointmentTime(start, timeZone)");
+    expect(source).toContain("formatAppointmentTime(start, locale, timeZone)");
     expect(source).not.toContain("settingsQuery.data?.timezone");
     expect(source).not.toContain("settingsQuery.data?.name");
     expect(source).not.toContain("settingsQuery.data?.phone");

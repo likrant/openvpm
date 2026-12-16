@@ -38,37 +38,21 @@ export function isPrescriptionLifecycleReasonValid(value: string): boolean {
   );
 }
 
-export function prescriptionLifecycleLabel(
-  eventType: PrescriptionEventType,
+export function prescriptionLifecycleHistoryLabel(
+  input: {
+    eventType: PrescriptionEventType;
+    productId: string | null;
+    quantity: number | null;
+  },
+  translate: (key: PrescriptionEventType | "createdWithStock", values?: { quantity: number }) => string,
 ): string {
-  switch (eventType) {
-    case "created":
-      return "Prescription created";
-    case "refill_dispensed":
-      return "Refill dispensed";
-    case "refill_authorized":
-      return "External refill authorized";
-    case "completed":
-      return "Prescription completed";
-    case "cancelled":
-      return "Prescription cancelled";
-    case "expired":
-      return "Prescription expired";
-  }
-}
-
-export function prescriptionLifecycleHistoryLabel(input: {
-  eventType: PrescriptionEventType;
-  productId: string | null;
-  quantity: number | null;
-}): string {
   if (
     input.eventType === "created" &&
     input.productId &&
-    input.quantity &&
+    input.quantity != null &&
     input.quantity > 0
   ) {
-    return `Prescription created and ${input.quantity} dispensed from clinic inventory`;
+    return translate("createdWithStock", { quantity: input.quantity });
   }
-  return prescriptionLifecycleLabel(input.eventType);
+  return translate(input.eventType);
 }

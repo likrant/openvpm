@@ -505,8 +505,11 @@ export default function BillingPage() {
           {/* Pagination */}
           <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
             <p>
-              {tr("showing")} {offset + 1}--{Math.min(offset + limit, data.total)} {tr("of")}{" "}
-              {data.total}
+              {tr("pageRange", {
+                start: offset + 1,
+                end: Math.min(offset + limit, data.total),
+                total: data.total,
+              })}
             </p>
             <div className="flex gap-2">
               <Button
@@ -801,7 +804,7 @@ function DispenseChargeQueuePanel({
       {canWaive && waived.data && waived.data.items.length > 0 ? (
         <details className="border-t border-border p-4">
           <summary className="cursor-pointer text-sm font-medium">
-            {tr("recentlyWaived")}{waived.data.total})
+            {tr("recentlyWaived", { count: waived.data.total })}
           </summary>
           <div className="mt-3 space-y-3">
             {waived.data.items.map((item) => (
@@ -897,8 +900,7 @@ function WellnessBillingPanel({
 
   const generateInvoices = trpc.wellness.generateDueInvoices.useMutation({
     onSuccess: (result) => {
-      const label = result.generated === 1 ? "invoice" : "invoices";
-      toast.success(tr("wellnessGenerated", { generated: String(result.generated), label: String(label) }));
+      toast.success(tr("wellnessGenerated", { count: result.generated }));
       utils.wellness.listDue.invalidate();
       utils.billing.listInvoices.invalidate();
     },
@@ -946,7 +948,7 @@ function WellnessBillingPanel({
                 ? dueQuery.error.message
                 : dueMembershipsMissing
                 ? tr("unableToLoadDueWellnessMembershipsPlease")
-                : tr("scheduledInvoiceDueBeforeTax", { length: String(dueMemberships.length), value: String(dueMemberships.length === 1 ? "" : "s"), value3: String(formatCurrency(totalDue)) })}
+                : tr("scheduledInvoicesDue", { count: dueMemberships.length, subtotal: formatCurrency(totalDue) })}
             </p>
             {!dueMembershipsUnavailable && !dueQuery.isLoading && (
               <p className="mt-1 text-xs text-muted-foreground">

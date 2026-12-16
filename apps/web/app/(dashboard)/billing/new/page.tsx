@@ -725,7 +725,7 @@ function NewInvoiceForm({
               <span className="tabular-nums">{fmt(subtotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">{tr("tax")}{taxPercent}%)</span>
+              <span className="text-muted-foreground">{tr("tax", { rate: taxPercent })}</span>
               <span className="tabular-nums">{fmt(tax)}</span>
             </div>
             <div className="flex justify-between font-semibold border-t border-border pt-1">

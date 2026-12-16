@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -74,25 +74,29 @@ const EMPTY_COMPLETION: CompletionForm = {
   resultFlag: "unknown",
 };
 
-function formatEvidenceTime(
-  value: Date | string | null | undefined,
-  timeZone?: string | null,
-): string {
-  if (!value) return "Not recorded";
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return "Not recorded";
-  try {
-    return date.toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: timeZone ?? undefined,
-    });
-  } catch {
-    return date.toLocaleString("en-US");
-  }
+function useEvidenceTime() {
+  const locale = useLocale();
+  const tr = useTranslations("labResults");
+  return function formatEvidenceTime(
+    value: Date | string | null | undefined,
+    timeZone?: string | null,
+  ): string {
+    if (!value) return tr("missingTime");
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return tr("missingTime");
+    try {
+      return date.toLocaleString(locale, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: timeZone ?? undefined,
+      });
+    } catch {
+      return date.toLocaleString(locale);
+    }
+  };
 }
 
 function canManage(role?: string | null): boolean {
@@ -120,6 +124,7 @@ function LabResultHistory({
   resultId: string;
   timeZone?: string | null;
 }) {
+  const formatEvidenceTime = useEvidenceTime();
   const tr = useTranslations("labResults");
   const [expanded, setExpanded] = useState(false);
   const history = trpc.records.listLabResultHistory.useQuery(
@@ -153,7 +158,7 @@ function LabResultHistory({
                 <li key={event.id} className="rounded-md bg-muted/50 px-3 py-2 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium capitalize">
-                      {event.eventType.replaceAll("_", " ")}
+                      {tr("historyEvent", { type: event.eventType })}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {formatEvidenceTime(event.createdAt, timeZone)} · {event.actorName}
@@ -161,11 +166,12 @@ function LabResultHistory({
                   </div>
                   <p className="mt-1 text-muted-foreground">
                     {event.resultValue
-                      ? `Snapshot: ${event.resultValue}${event.unit ? ` ${event.unit}` : ""}${
-                          event.referenceRangeLow != null && event.referenceRangeHigh != null
-                            ? ` · reference ${event.referenceRangeLow}–${event.referenceRangeHigh}`
-                            : ""
-                        } · ${event.resultFlag}`
+                      ? tr(event.referenceRangeLow != null && event.referenceRangeHigh != null ? "snapshotRange" : "snapshot", {
+                          value: [event.resultValue, event.unit].filter(Boolean).join(" "),
+                          low: event.referenceRangeLow ?? "",
+                          high: event.referenceRangeHigh ?? "",
+                          flag: tr(event.resultFlag === "unknown" ? "notAssessed" : event.resultFlag),
+                        })
                       : tr("valuesPendingAtThisEvent")}
                   </p>
                   {event.note ? <p className="mt-1">{event.note}</p> : null}
@@ -184,6 +190,8 @@ function LabResultHistory({
 }
 
 function LabResultsInboxContent() {
+  const formatEvidenceTime = useEvidenceTime();
+  const roleLabel = useTranslations("sidebar.roles");
   const tr = useTranslations("labResults");
   const searchParams = useSearchParams();
   const { data: session } = useSession();
@@ -404,8 +412,8 @@ function LabResultsInboxContent() {
                           {isFrontDesk
                             ? tr("assignedFollowUp")
                             : row.resultFlag === "unknown"
-                              ? row.status.replace("_", " ")
-                              : row.resultFlag}
+                              ? tr("resultStatus", { status: row.status })
+                              : tr(row.resultFlag)}
                         </Badge>
                       </div>
                       <p className="mt-1 text-sm text-muted-foreground">
@@ -446,7 +454,9 @@ function LabResultsInboxContent() {
                       <dd className="mt-1 flex items-start gap-1.5">
                         <Clock3 className="mt-0.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                         {row.completedAt
-                          ? `${formatEvidenceTime(row.completedAt, timeZone)}${row.completionActorName ? ` · ${row.completionActorName}` : " · actor unavailable (legacy)"}`
+                          ? row.completionActorName
+                            ? [formatEvidenceTime(row.completedAt, timeZone), row.completionActorName].join(" · ")
+                            : tr("missingActor", { date: formatEvidenceTime(row.completedAt, timeZone) })
                           : tr("pendingSince", { value: String(formatEvidenceTime(row.createdAt, timeZone)) })}
                       </dd>
                     </div> : null}
@@ -464,7 +474,12 @@ function LabResultsInboxContent() {
                       <dd className="mt-1 flex items-start gap-1.5">
                         <UserRoundCheck className="mt-0.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                         {row.followUpStatus === "open"
-                          ? `${row.followUpAssigneeName ?? "Assigned"}${row.followUpDueAt ? ` · due ${formatEvidenceTime(row.followUpDueAt, timeZone)}` : ""}`
+                          ? row.followUpDueAt
+                            ? tr("assigneeDue", {
+                                name: row.followUpAssigneeName ?? tr("assigned"),
+                                date: formatEvidenceTime(row.followUpDueAt, timeZone),
+                              })
+                            : row.followUpAssigneeName ?? tr("assigned")
                           : row.followUpStatus === "completed"
                             ? tr("completed", { value: String(formatEvidenceTime(row.followUpCompletedAt, timeZone)), value2: String(row.followUpOutcome ? ` · ${row.followUpOutcome}` : "") })
                             : tr("notRequired")}
@@ -643,7 +658,7 @@ function LabResultsInboxContent() {
                           <select required className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={followUpAssignee} onChange={(event) => setFollowUpAssignee(event.target.value)}>
                             <option value="">{tr("chooseATeammate")}</option>
                             {assignees.data?.map((person) => (
-                              <option key={person.id} value={person.id}>{person.name} · {person.role.replace("_", " ")}</option>
+                              <option key={person.id} value={person.id}>{person.name} · {roleLabel.has(person.role) ? roleLabel(person.role) : person.role}</option>
                             ))}
                           </select>
                         </label>

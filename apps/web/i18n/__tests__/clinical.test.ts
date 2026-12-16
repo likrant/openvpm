@@ -54,6 +54,6 @@ describe("Ukrainian clinical screens", () => {
   ] as const)("formats staff counts for %i", (count, patients, visits) => {
     const t = createTranslator({ locale: "uk", messages: uk });
     expect(t("patients.totalCount", { count })).toBe(patients);
-    expect(t("schedule.appointment2Count", { count })).toBe(visits);
+    expect(t("schedule.appointmentCount", { count })).toBe(visits);
   });
 });

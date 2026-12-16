@@ -1,3 +1,5 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
 import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
@@ -29,8 +31,12 @@ describe("vaccination recall operator UI", () => {
     expect(pageSource).toContain("window.confirm(");
     expect(pageSource).toContain("Send selected ({selectedEligibleIds.length})");
     expect(pageSource).toContain("sendPatients([recipient.patientId])");
-    expect(pageSource).toContain("same exact");
-    expect(pageSource).toContain("recall snapshot");
+    expect(pageSource).toContain('tr("recallBatchInstructions", { limit: MAX_BATCH_SIZE })');
+    const t = createTranslator({ locale: "en", messages: en });
+    const instructions = t("recalls.recallBatchInstructions", { limit: 100 });
+    expect(instructions).toContain("Select up to 100 eligible patients");
+    expect(instructions).toContain("same exact overdue-vaccine set can only be sent once");
+    expect(instructions).toContain("recall snapshot");
     expect(pageSource).not.toContain("useEffect(");
   });
 

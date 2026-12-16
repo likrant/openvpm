@@ -346,11 +346,9 @@ function PatientAssignmentPanel({
             </p>
           ) : canSearch && patientSearch.data?.length === 0 ? (
             <p className="mt-2 text-xs">
-              {tr("noActivePatientMatched")}{" "}
-              <Link className="font-medium underline" href="/patients/new">
-                {tr("createThePatientRecord")}
-              </Link>{" "}
-              {tr("andThenReturnToThisVisit")}
+              {tr.rich("patientNotFound", {
+                create: (chunks) => <Link className="font-medium underline" href="/patients/new">{chunks}</Link>,
+              })}
             </p>
           ) : patientSearch.data?.length ? (
             <div className="mt-2 overflow-hidden rounded-md border border-amber-300 bg-background text-foreground dark:border-amber-800">
@@ -1917,8 +1915,7 @@ function VisitCloseout({
           {compactPendingActions.length > 0 ? (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
               <p className="text-sm font-medium">
-                {compactPendingActions.length} {tr("decision")}
-                {compactPendingActions.length === 1 ? "" : "s"} {tr("stillNeeded")}
+                {tr("pendingDecisions", { count: compactPendingActions.length })}
               </p>
               <ul className="mt-2 grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
                 {compactPendingActions.map((action) => (
@@ -1995,30 +1992,30 @@ function VisitCloseout({
             label={tr("clinicalNote")}
             value={
               data.soapDraft
-                ? `Draft in progress · revision ${data.soapDraft.revision}`
+                ? tr("draftRevision", { revision: String(data.soapDraft.revision) })
                 : data.linkedSoapCount > 0
-                  ? `${data.linkedSoapCount} linked SOAP note${data.linkedSoapCount === 1 ? "" : "s"}`
+                  ? tr("linkedNotes", { count: data.linkedSoapCount })
                   : closeout?.documentationExceptionReason
-                    ? "Documented exception"
+                    ? tr("noteException")
                     : data.missingSoapReplacement
-                      ? "Replacement or exception needed"
-                      : "Missing"
+                      ? tr("replacementRequired")
+                      : tr("missingNote")
             }
           />
           <ReadinessTile
             label={tr("visitMedications")}
             value={
               data.activeMedications.length > 0
-                ? `${data.activeMedications.length} active linked prescription${data.activeMedications.length === 1 ? "" : "s"}`
-                : "None linked"
+                ? tr("linkedPrescriptions", { count: data.activeMedications.length })
+                : tr("noLinkedPrescriptions")
             }
           />
           <ReadinessTile
             label={tr("billing")}
             value={
               activeInvoice
-                ? `${activeInvoice.status} · ${activeInvoice.itemCount} line${activeInvoice.itemCount === 1 ? "" : "s"}`
-                : "No active invoice"
+                ? tr("invoiceLines", { status: tr("invoiceStatus", { status: activeInvoice.status }), count: activeInvoice.itemCount })
+                : tr("noActiveInvoiceLabel")
             }
           />
         </div>
@@ -2098,8 +2095,7 @@ function VisitCloseout({
               <div>
                 <h3 className="font-medium">{tr("text1ClinicalHandoffFinalized")}</h3>
                 <p className="text-sm text-muted-foreground">
-                  {closeout?.medicationSnapshot.length ?? 0} {tr("visitMedication")}
-                  {closeout?.medicationSnapshot.length === 1 ? "" : "s"} ·{" "}
+                  {tr("visitMedicationCount", { count: closeout?.medicationSnapshot.length ?? 0 })} ·{" "}
                   {closeout?.followUpDisposition?.replace("_", " ")}
                 </p>
               </div>
@@ -2226,17 +2222,12 @@ function VisitCloseout({
                     </summary>
                     <div className="mt-3 space-y-2 text-muted-foreground">
                       <p>
-                        {tr("finalizedBy")} {amendment.clinicalFinalizerName} {tr("on")}{" "}
-                        {formatAppointmentTime(
-                          amendment.clinicalFinalizedAt,
-                          data.practice.timezone,
-                        )}
-                        {tr("correctionOpenedBy")} {amendment.reopenedByName} {tr("on")}{" "}
-                        {formatAppointmentTime(
-                          amendment.reopenedAt,
-                          data.practice.timezone,
-                        )}
-                        .
+                        {tr("amendmentHistory", {
+                          finalizer: amendment.clinicalFinalizerName,
+                          finalized: formatAppointmentTime(amendment.clinicalFinalizedAt, data.practice.timezone),
+                          editor: amendment.reopenedByName,
+                          reopened: formatAppointmentTime(amendment.reopenedAt, data.practice.timezone),
+                        })}
                       </p>
                       <p className="whitespace-pre-wrap">
                         {amendment.dischargeInstructions ||
@@ -2896,7 +2887,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
           <p className="text-sm font-medium">{tr("sOAPDraftInProgress")}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {tr("revision")} {props.soapDraft.revision} {tr("isNotPartOfTheSignedChart")}
+            {tr("unsignedRevision", { revision: String(props.soapDraft.revision) })}
           </p>
           <Button className="mt-3" size="sm" variant="outline" asChild>
             <a href={props.soapDraftHref}>
@@ -3040,7 +3031,10 @@ function FollowUpResolutionPanel({
       <div>
         <h3 className="font-medium">{tr("followUpObligation")}</h3>
         <p className="text-sm text-muted-foreground">
-          {tr("due")} {dueDate ? formatClinicDate(dueDate) : tr("dateUnavailable")} {tr("assignedTo")} {assigneeName ?? tr("clinicTeam")}{tr("thisQueueStateIsAuditedSeparatelyFrom")}
+          {tr("followUpAssignment", {
+            date: dueDate ? formatClinicDate(dueDate) : tr("dateUnavailable"),
+            assignee: assigneeName ?? tr("clinicTeam"),
+          })}
         </p>
       </div>
       {resolvedAt && resolution ? (
@@ -3333,7 +3327,7 @@ function OperationalCloseoutForm({
         <div className="rounded-md border border-border bg-muted/20 p-3 text-sm">
           {tr.rich("invoiceSummary", {
             strong: (chunks) => <strong>{chunks}</strong>,
-            status: activeInvoice.status,
+            status: tr("invoiceStatus", { status: activeInvoice.status }),
             count: activeInvoice.itemCount,
             balance: formatCurrency(activeInvoice.balanceDueCents / 100),
           })}{" "}
@@ -4138,7 +4132,7 @@ function ChargeCapture({
           </div>
         ) : activeInvoice && !activeInvoiceIsDraft ? (
           <div className="rounded-md border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-            {tr("thisVisitInvoiceIsAlready")} {activeInvoice.status}{tr("openItFromInvoiceStateToCollect")}
+            {tr("invoiceEditNotice", { status: tr("invoiceStatus", { status: activeInvoice.status }) })}
           </div>
         ) : activeInvoiceIsDraft && invoiceDetailQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -46,15 +46,20 @@ import {
 } from "@/lib/records/soap-navigation";
 import { useOnlineStatus } from "@/lib/use-online-status";
 
+function EditorLoading() {
+  const tr = useTranslations("recordsNewSoapPatientId");
+  return (
+    <div className="min-h-32 rounded-lg border border-border bg-muted/20 p-3 text-sm text-muted-foreground">
+      {tr("loadingEditor")}
+    </div>
+  );
+}
+
 const SoapNoteEditor = dynamic(
   () => import("@/components/SoapNoteEditor").then((mod) => mod.SoapNoteEditor),
   {
     ssr: false,
-    loading: () => (
-      <div className="min-h-32 rounded-lg border border-border bg-muted/20 p-3 text-sm text-muted-foreground">
-        Loading editor...
-      </div>
-    ),
+    loading: () => <EditorLoading />,
   },
 );
 

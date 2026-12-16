@@ -966,12 +966,11 @@ export default function PatientDetailPage() {
                 {tr("openedTheCanonicalChartForAMerged")}
               </p>
               <p className="mt-1">
-                {patient.mergeMetadata.sourceSnapshot.name} {tr("wasMergedIntoThisChartBy")} {patient.mergeMetadata.performedByName} {tr("on")}{" "}
-                {formatClinicalDateTime(
-                  patient.mergeMetadata.createdAt,
-                  recordsTimeZone,
-                )}
-                .
+                {tr("mergeHistory", {
+                  source: patient.mergeMetadata.sourceSnapshot.name,
+                  actor: patient.mergeMetadata.performedByName,
+                  date: formatClinicalDateTime(patient.mergeMetadata.createdAt, recordsTimeZone),
+                })}
               </p>
               <p className="mt-1 text-blue-800 dark:text-blue-200">
                 {tr("reason")} {patient.mergeMetadata.reason}
@@ -1591,8 +1590,7 @@ export default function PatientDetailPage() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div className="w-full sm:max-w-xs">
                     <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                      {tr("weight")}
-                      {chartMeasurementSystem === "us_customary" ? tr("lb") : tr("kg")})
+                      {tr("weight", { unit: chartMeasurementSystem === "us_customary" ? tr("lb") : tr("kg") })}
                     </label>
                     <input
                       type="number"
@@ -1669,11 +1667,7 @@ export default function PatientDetailPage() {
                           {tr("date")}
                         </th>
                         <th className="px-4 py-3 text-left font-medium text-muted-foreground">
-                          {tr("weight")}
-                          {chartMeasurementSystem === "us_customary"
-                            ? tr("lb")
-                            : tr("kg")}
-                          )
+                          {tr("weight", { unit: chartMeasurementSystem === "us_customary" ? tr("lb") : tr("kg") })}
                         </th>
                         <th className="px-4 py-3 text-left font-medium text-muted-foreground">
                           {tr("recordedBy")}
@@ -1935,7 +1929,7 @@ function VitalsTab({
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {tr("temp")}{measurementSystem === "us_customary" ? tr("f") : tr("c")})
+                {tr("temp", { unit: measurementSystem === "us_customary" ? "°F" : "°C" })}
               </label>
               <input
                 type="number"
@@ -2000,7 +1994,7 @@ function VitalsTab({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {tr("weight")}{measurementSystem === "us_customary" ? tr("lb") : tr("kg")})
+                {tr("weight", { unit: measurementSystem === "us_customary" ? tr("lb") : tr("kg") })}
               </label>
               <input
                 type="number"
@@ -2028,7 +2022,7 @@ function VitalsTab({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {tr("bCS1")}{bodyConditionScale})
+                {tr("bodyCondition", { scale: bodyConditionScale })}
               </label>
               <input
                 type="number"
@@ -3101,6 +3095,7 @@ function AppointmentsTab({
   patientId: string;
   timeZone?: string | null;
 }) {
+  const visitStatus = useTranslations("schedule.status");
   const tr = useTranslations("patientsId");
   const {
     data: visits,
@@ -3219,7 +3214,7 @@ function AppointmentsTab({
                           "bg-gray-100 text-gray-600",
                       )}
                     >
-                      {visit.status.replace(/_/g, " ")}
+                      {visitStatus.has(visit.status) ? visitStatus(visit.status) : visit.status}
                     </span>
                   </td>
                   <td className="max-w-xs truncate px-4 py-3 text-muted-foreground">
@@ -3543,6 +3538,7 @@ const invoiceStatusStyles: Record<string, string> = {
 };
 
 function InvoicesTab({ patientId }: { patientId: string }) {
+  const visitLabels = useTranslations("encountersAppointmentId");
   const tr = useTranslations("patientsId");
   const formatCurrency = useCurrencyFormatter();
   const { data, isLoading, error } = trpc.billing.listInvoices.useQuery({
@@ -3622,7 +3618,7 @@ function InvoicesTab({ patientId }: { patientId: string }) {
                     ] ?? "bg-gray-100 text-gray-600",
                   )}
                 >
-                  {invoice.isEstimate ? tr("estimate") : invoice.status}
+                  {invoice.isEstimate ? tr("estimate") : visitLabels("invoiceStatus", { status: invoice.status })}
                 </span>
               </td>
               <td className="px-4 py-3 text-right">

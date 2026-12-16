@@ -24,19 +24,10 @@ import {
   isOptionalPatientTextValid,
   isRequiredPatientTextValid,
 } from "@/lib/patients/policy";
+import { PATIENT_SEX_OPTIONS } from "@/lib/patients/sex";
 import { PATIENT_SPECIES_OPTIONS } from "@/lib/patients/species";
 
 const speciesOptions = PATIENT_SPECIES_OPTIONS;
-
-function getSexOptionsLabels(tr: ReturnType<typeof useTranslations<"patientsNew">>) {
-  const sexOptions = [
-    { value: "male", label: tr("labelMaleIntact") },
-    { value: "female", label: tr("labelFemaleIntact") },
-    { value: "male_neutered", label: tr("labelMaleNeutered") },
-    { value: "female_spayed", label: tr("labelFemaleSpayed") },
-  ] as const;
-  return sexOptions;
-}
 
 export default function NewPatientPage() {
   const tr = useTranslations("patientsNew");
@@ -103,7 +94,7 @@ function canManagePatientFormRole(role?: string | null): boolean {
 function NewPatientForm() {
   const speciesLabel = useTranslations("species");
   const tr = useTranslations("patientsNew");
-  const sexOptions = getSexOptionsLabels(tr);
+  const sexLabel = useTranslations("patientSex");
   const router = useRouter();
   const searchParams = useSearchParams();
   const [form, setForm] = useState({
@@ -400,9 +391,9 @@ function NewPatientForm() {
               className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">{tr("selectSex")}</option>
-              {sexOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              {PATIENT_SEX_OPTIONS.map((value) => (
+                <option key={value} value={value}>
+                    {sexLabel(value)}
                 </option>
               ))}
             </select>

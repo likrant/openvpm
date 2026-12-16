@@ -187,7 +187,7 @@ export default function VaccinationRecallsPage() {
           <div>
             <CardTitle>{tr("recipientPreview")}</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              {tr("selectUpTo")} {MAX_BATCH_SIZE} {tr("eligiblePatientsSendingIsAlwaysADeliberate")}
+              {tr("recallBatchInstructions", { limit: MAX_BATCH_SIZE })}
             </p>
           </div>
           <Button

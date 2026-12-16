@@ -1,3 +1,5 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
 import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
@@ -321,7 +323,10 @@ describe("records prescription form UX", () => {
       "advancePrescriptionProductPagination(current, currentPage)"
     );
     expect(inventoryPicker).toContain("Load more inventory items");
-    expect(inventoryPicker).toMatch(/Scroll for more or\s+use search/);
+    expect(inventoryPicker).toContain('tr("inventoryResults"');
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("recordsPrescriptionInventoryProductPicker.inventoryResults", { shown: 5, total: 10 }))
+      .toBe("Showing 5 of 10. Scroll for more or use search to jump to an item.");
     expect(inventoryPicker).toContain("Inventory unavailable. Please retry.");
     expect(inventoryPicker).toContain('role="status"');
     expect(inventoryPicker).toContain('aria-live="polite"');

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useEffect, useId, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -105,16 +105,6 @@ function getColumnsLabels(tr: ReturnType<typeof useTranslations<"whiteboard">>) 
   return COLUMNS;
 }
 
-const STATUS_LABELS: Record<AppointmentStatus, string> = {
-  scheduled: "Scheduled",
-  confirmed: "Confirmed",
-  checked_in: "Checked In",
-  in_exam: "In Exam",
-  checked_out: "Checked Out",
-  no_show: "No Show",
-  cancelled: "Cancelled",
-};
-
 const STATUS_COLORS: Record<AppointmentStatus, string> = {
   scheduled: "bg-blue-500",
   confirmed: "bg-blue-500",
@@ -143,45 +133,37 @@ function getSpeciesEmoji(species: string | null): string {
   return SPECIES_EMOJI[species.toLowerCase()] || "\uD83D\uDC3E";
 }
 
-function getTimeAgo(startTime: Date | string): string {
-  const start = new Date(startTime);
-  const now = new Date();
-  const diffMs = now.getTime() - start.getTime();
-  const diffMin = Math.floor(diffMs / 60000);
-
-  if (diffMin < 0) {
-    const absMin = Math.abs(diffMin);
-    if (absMin < 60) return `in ${absMin} min`;
-    const hours = Math.floor(absMin / 60);
-    return `in ${hours}h ${absMin % 60}m`;
-  }
-  if (diffMin < 1) return "just now";
-  if (diffMin < 60) return `${diffMin} min ago`;
-  const hours = Math.floor(diffMin / 60);
-  const mins = diffMin % 60;
-  if (mins === 0) return `${hours}h ago`;
-  return `${hours}h ${mins}m ago`;
+function getTimeAgo(
+  startTime: Date | string,
+  tr: ReturnType<typeof useTranslations<"whiteboard">>,
+): string {
+  const elapsed = Math.floor((Date.now() - new Date(startTime).getTime()) / 60000);
+  if (!elapsed) return tr("justNow");
+  const hours = Math.floor(Math.abs(elapsed) / 60);
+  const minutes = Math.abs(elapsed) % 60;
+  if (!hours) return tr(elapsed < 0 ? "inMinutes" : "minutesAgo", { minutes });
+  if (!minutes) return tr(elapsed < 0 ? "inHours" : "hoursAgo", { hours });
+  return tr(elapsed < 0 ? "inHoursMinutes" : "hoursMinutesAgo", { hours, minutes });
 }
 
-function formatCurrentTime(date: Date, timeZone?: string | null): string {
+function formatCurrentTime(date: Date, locale: string, timeZone?: string | null): string {
   const options: Intl.DateTimeFormatOptions = {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
-    hour12: true,
     timeZone: timeZone ?? undefined,
   };
   try {
-    return date.toLocaleTimeString("en-US", options);
+    return date.toLocaleTimeString(locale, options);
   } catch {
-    return date.toLocaleTimeString("en-US", {
+    return date.toLocaleTimeString(locale, {
       ...options,
       timeZone: undefined,
     });
   }
 }
 
-function formatCurrentDate(date: Date, timeZone?: string | null): string {
+function formatCurrentDate(date: Date, locale: string, timeZone?: string | null): string {
   const options: Intl.DateTimeFormatOptions = {
     weekday: "long",
     year: "numeric",
@@ -190,26 +172,25 @@ function formatCurrentDate(date: Date, timeZone?: string | null): string {
     timeZone: timeZone ?? undefined,
   };
   try {
-    return date.toLocaleDateString("en-US", options);
+    return date.toLocaleDateString(locale, options);
   } catch {
-    return date.toLocaleDateString("en-US", {
+    return date.toLocaleDateString(locale, {
       ...options,
       timeZone: undefined,
     });
   }
 }
 
-function formatAppointmentTime(date: Date, timeZone?: string | null): string {
+function formatAppointmentTime(date: Date, locale: string, timeZone?: string | null): string {
   const options: Intl.DateTimeFormatOptions = {
     hour: "numeric",
     minute: "2-digit",
-    hour12: true,
     timeZone: timeZone ?? undefined,
   };
   try {
-    return date.toLocaleTimeString("en-US", options);
+    return date.toLocaleTimeString(locale, options);
   } catch {
-    return date.toLocaleTimeString("en-US", {
+    return date.toLocaleTimeString(locale, {
       ...options,
       timeZone: undefined,
     });
@@ -311,7 +292,7 @@ function WhiteboardCard({
         )}
         <span className="text-[10px] text-muted-foreground flex items-center gap-1">
           <Clock className="h-2.5 w-2.5" />
-          {getTimeAgo(appointment.startTime)}
+          {getTimeAgo(appointment.startTime, tr)}
         </span>
       </div>
     </button>
@@ -334,6 +315,8 @@ function AppointmentDetailModal({
   isUpdating: boolean;
 }) {
   const tr = useTranslations("whiteboard");
+  const locale = useLocale();
+  const statusLabel = useTranslations("schedule.status");
   const modalRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const restoreFocusRef = useRef(true);
@@ -414,7 +397,7 @@ function AppointmentDetailModal({
   const clientName =
     [appointment.clientFirstName, appointment.clientLastName]
       .filter(Boolean)
-      .join(" ") || "Unknown Client";
+      .join(" ") || tr("unknownClient");
 
   const current = appointment.status as AppointmentStatus;
   const missingClinicalTarget =
@@ -450,7 +433,7 @@ function AppointmentDetailModal({
           <div className="flex items-center gap-2">
             <StatusDot status={appointment.status} />
             <span className="text-sm font-medium">
-              {STATUS_LABELS[current] || appointment.status}
+              {statusLabel.has(current) ? statusLabel(current) : appointment.status}
             </span>
           </div>
           <button
@@ -489,8 +472,8 @@ function AppointmentDetailModal({
             <div className="flex items-center gap-2 text-muted-foreground">
               <Clock className="h-3.5 w-3.5" />
               <span>
-                {formatAppointmentTime(start, timeZone)}{" "}
-                ({getTimeAgo(appointment.startTime)})
+                {formatAppointmentTime(start, locale, timeZone)}{" "}
+                ({getTimeAgo(appointment.startTime, tr)})
               </span>
             </div>
             {appointment.doctorName?.trim() && (
@@ -606,6 +589,7 @@ export default function WhiteboardPage() {
   } = trpc.whiteboard.getActive.useQuery(undefined, {
     refetchInterval: 30000,
   });
+  const locale = useLocale();
   const settingsQuery = trpc.whiteboard.settings.useQuery();
   const practiceSettings = settingsQuery.data;
   const pageError = error ?? settingsQuery.error;
@@ -698,12 +682,12 @@ export default function WhiteboardPage() {
         <div className="text-right">
           <p className="text-sm font-medium">
             {practiceClockReady && currentTime && verifiedPracticeSettings
-              ? formatCurrentTime(currentTime, verifiedPracticeSettings.timezone)
+              ? formatCurrentTime(currentTime, locale, verifiedPracticeSettings.timezone)
               : "\u00A0"}
           </p>
           <p className="text-xs text-muted-foreground">
             {practiceClockReady && currentTime && verifiedPracticeSettings
-              ? formatCurrentDate(currentTime, verifiedPracticeSettings.timezone)
+              ? formatCurrentDate(currentTime, locale, verifiedPracticeSettings.timezone)
               : "\u00A0"}
           </p>
         </div>

@@ -2,20 +2,21 @@ import { useTranslations } from "next-intl";
 import { WEBHOOK_EVENT_DEFINITIONS } from "@/lib/webhook-events";
 
 export default function AIIntegrationDocs() {
+  const describeEvent = useTranslations("webhookDescriptions");
   const tr = useTranslations("appApiDocsAi");
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="mx-auto max-w-4xl px-6 py-16">
+      <div className="mx-auto max-w-4xl px-4 py-10 [overflow-wrap:anywhere] sm:px-6 sm:py-16">
         {/* Header */}
         <div className="mb-12">
           <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-teal-600">
             {tr("developerDocumentation")}
           </p>
-          <h1 className="mb-4 text-4xl font-bold text-gray-900">
-            {tr("aIIntegrationGuide")}
+          <h1 className="mb-4 text-3xl font-bold sm:text-4xl text-gray-900">
+            {tr("guideTitle")}
           </h1>
           <p className="text-lg text-gray-600">
-            {tr("connectAIToolsToOpenVPMForAutomated")}
+            {tr("guideIntro")}
           </p>
         </div>
 
@@ -30,7 +31,7 @@ export default function AIIntegrationDocs() {
         </Section>
 
         {/* API Key Agent Endpoint */}
-        <Section id="api-key-agent" title={tr("aPIKeyAgentEndpoint")}>
+        <Section id="api-key-agent" title={tr("agentEndpoint")}>
           <p className="mb-4 text-gray-700">
             {tr.rich("agentKeyInstructions", {
               strong: (chunks) => <strong>{chunks}</strong>,
@@ -50,7 +51,7 @@ export default function AIIntegrationDocs() {
         </Section>
 
         {/* SOAP Note Integration */}
-        <Section id="soap-notes" title={tr("sOAPNoteIntegration")}>
+        <Section id="soap-notes" title={tr("soapIntegrationTitle")}>
           <p className="mb-4 text-gray-700">
             {tr.rich("soapIntegration", { strong: (chunks) => <strong>{chunks}</strong> })}
           </p>
@@ -85,7 +86,7 @@ Content-Type: application/json`}
           </p>
 
           <h3 className="mb-2 mt-6 text-sm font-semibold uppercase tracking-wider text-gray-500">
-            {tr("exampleCURL")}
+            {tr("curlExample")}
           </h3>
           <CodeBlock>
             {`curl -X POST https://your-practice.openvpm.com/api/v1/soap-notes \\
@@ -110,9 +111,9 @@ Content-Type: application/json`}
           </p>
 
           <QueryCard
-            name="Overdue Vaccinations"
-            endpoint="tRPC: ai.patientsOverdueVaccinations (session cookie)"
-            description={tr("returnsPatientsWhoseVaccinationsArePastDue")}
+            name={tr("overdueVaccinations")}
+            endpoint={tr("sessionProcedure", { procedure: "ai.patientsOverdueVaccinations" })}
+            description={tr("overdueVaccinationsDescription")}
             response={`[
   {
     "patientId": "uuid",
@@ -127,9 +128,9 @@ Content-Type: application/json`}
           />
 
           <QueryCard
-            name="Patients Needing Follow-Up"
-            endpoint="tRPC: ai.patientsNeedingFollowUp (session cookie)"
-            description={tr("identifiesPatientsSeenInTheLast7")}
+            name={tr("patientsForFollowUp")}
+            endpoint={tr("sessionProcedure", { procedure: "ai.patientsNeedingFollowUp" })}
+            description={tr("followUpDescription")}
             response={`[
   {
     "appointmentId": "uuid",
@@ -143,9 +144,9 @@ Content-Type: application/json`}
           />
 
           <QueryCard
-            name="Daily Practice Summary"
-            endpoint="tRPC: ai.dailySummary (session cookie)"
-            description={tr("returnsAnAggregateViewOfTodaysPractice")}
+            name={tr("dailySummary")}
+            endpoint={tr("sessionProcedure", { procedure: "ai.dailySummary" })}
+            description={tr("dailySummaryDescription")}
             response={`{
   "date": "2026-03-17",
   "appointments": {
@@ -169,7 +170,7 @@ Content-Type: application/json`}
         {/* Webhook Events */}
         <Section id="webhooks" title={tr("webhookEvents")}>
           <p className="mb-4 text-gray-700">
-            {tr("subscribeToRealTimeEventsForReactive")}
+            {tr("webhookIntro")}
           </p>
 
           <div className="mb-6 rounded-lg border border-gray-200 bg-white p-6">
@@ -181,7 +182,7 @@ Content-Type: application/json`}
                 <EventRow
                   key={definition.event}
                   event={definition.event}
-                  description={definition.description}
+                  description={describeEvent(definition.event)}
                 />
               ))}
             </div>
@@ -210,7 +211,7 @@ Content-Type: application/json`}
         {/* Footer */}
         <div className="mt-16 border-t border-gray-200 pt-8 text-center text-sm text-gray-500">
           <p>
-            {tr("openVPMAIIntegrationAPIMdashBuiltFor")}
+            {tr("guideFooter")}
           </p>
         </div>
       </div>
@@ -280,8 +281,8 @@ function EventRow({
   description: string;
 }) {
   return (
-    <div className="flex items-center gap-4">
-      <code className="shrink-0 rounded bg-teal-50 px-2 py-1 text-sm font-medium text-teal-700">
+    <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-4">
+      <code className="max-w-full rounded bg-teal-50 sm:shrink-0 px-2 py-1 text-sm font-medium text-teal-700">
         {event}
       </code>
       <span className="text-sm text-gray-600">{description}</span>

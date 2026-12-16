@@ -351,9 +351,9 @@ function RevenueTab({ dateRange }: { dateRange: DateRange }) {
       : null;
   const rangeSubtitle =
     diff !== null && diff !== 0
-      ? `${diff > 0 ? "+" : ""}${diff}% vs previous period`
+      ? tr("periodChange", { change: diff > 0 ? "+" + diff : String(diff) })
       : diff === null && data.total > 0
-        ? "New collections this period"
+        ? tr("newCollections")
         : undefined;
   const revenueRows = [
     [
@@ -762,7 +762,7 @@ function InventoryTab() {
           <div className="mb-4 flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
             <h3 className="text-sm font-medium text-amber-800 dark:text-amber-300">
-              {tr("lowStockAlerts")}{data.lowStock.length})
+              {tr("lowStockAlerts", { count: data.lowStock.length })}
             </h3>
           </div>
           <div className="overflow-x-auto">
@@ -799,7 +799,7 @@ function InventoryTab() {
           <div className="mb-4 flex items-center gap-2">
             <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
             <h3 className="text-sm font-medium text-red-800 dark:text-red-300">
-              {tr("expiredProducts")}{data.expired.length})
+              {tr("expiredProducts", { count: data.expired.length })}
             </h3>
           </div>
           <div className="overflow-x-auto">
@@ -836,7 +836,7 @@ function InventoryTab() {
           <div className="mb-4 flex items-center gap-2">
             <Activity className="h-5 w-5 text-orange-600 dark:text-orange-400" />
             <h3 className="text-sm font-medium text-orange-800 dark:text-orange-300">
-              {tr("expiringSoon")}{data.expiringSoon.length})
+              {tr("expiringSoon", { count: data.expiringSoon.length })}
             </h3>
           </div>
           <div className="overflow-x-auto">

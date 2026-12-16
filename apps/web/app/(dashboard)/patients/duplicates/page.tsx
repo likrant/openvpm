@@ -485,7 +485,7 @@ export default function PatientDuplicatesPage() {
                     </span>
                   </label>
                   <label className="block text-sm font-medium">
-                    {tr("type")} {MERGE_CONFIRMATION} {tr("toConfirm")}
+                    {tr("confirmMerge", { phrase: MERGE_CONFIRMATION })}
                     <Input
                       className="mt-1 max-w-sm font-mono"
                       value={confirmation}
@@ -496,7 +496,10 @@ export default function PatientDuplicatesPage() {
                   </label>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-xs text-muted-foreground">
-                      {selection.mergeName} {tr("willRedirectPermanentlyToTheCanonical")} {selection.keepName} {tr("chart")}
+                      {tr("mergeRedirect", {
+                        source: selection.mergeName,
+                        target: selection.keepName,
+                      })}
                     </p>
                     <Button
                       variant="destructive"

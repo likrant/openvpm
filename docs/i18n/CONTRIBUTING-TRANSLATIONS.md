@@ -15,7 +15,7 @@ codes to translate a screen.
    (Latin America).
 2. Edit only `apps/web/messages/<lang>.json`. Add keys that already exist in
    `apps/web/messages/en.json`. Supported files today are `en.json`,
-   `es-419.json`, `it.json`, and `uk.json`.
+   `ro.json`, `es-419.json`, `it.json`, and `uk.json`.
 3. Run the checks:
 
    ```bash
@@ -28,14 +28,11 @@ codes to translate a screen.
    not parse. It prints how much of each language is still untranslated, and
    that report does not fail the check.
 4. Preview the change with the language switcher on the sign-in screen, or set
-   the `NEXT_LOCALE` cookie to `en`, `es-419`, `it`, or `uk` and reload.
+   the `NEXT_LOCALE` cookie to `en`, `ro`, `es-419`, `it`, or `uk` and reload.
 5. Open a pull request that links the language issue. Say whether the strings
    are a native review or a draft that still needs one.
 
-`es-419.json` and `it.json` in the catalog proof of concept are machine drafts
-for the migrated screens. Native speakers should replace them.
-
-Ukrainian (`uk`) is an AI-assisted draft pending native review. See [#544](https://github.com/evangauer/openvpm/issues/544).
+The translated catalogs include machine-assisted text. Native review is especially important for clinical records, consent, billing and account access.
 
 ## Add UI copy
 
@@ -49,16 +46,50 @@ Ukrainian (`uk`) is an AI-assisted draft pending native review. See [#544](https
 4. Hardcoded English on a screen that already uses the catalog is rejected in
    review.
 
-Migrated surfaces today are document metadata, practice sign-in, and the
-not-found and error screens. Registration, the hosted demo sign-in, billing,
-and checkout are not in the catalog yet.
+## Counts and terminology
+
+Use named arguments and pass numeric counts directly to ICU plural messages. Keep the whole sentence in a single key. Check 0, 1, 2, 5, 11, 20, 21 and 22. Check date and time labels against the clinic timezone, including mobile appointment lists. Leave identifiers, database values and user-entered text unchanged.
+
+The catalog check also flags encoded HTML entities, replacement characters and translation-tool annotations. Text goes through React escaping, so enter ordinary punctuation directly.
 
 ## Glossary
+
+| Context | English | Ukrainian | Romanian | Spanish (Latin America) | Italian |
+| --- | --- | --- | --- | --- | --- |
+| Clinic settings | Practice | Клініка | Clinică | Clínica | Clinica |
+| Scheduling | Appointment | Прийом | Programare | Cita | Appuntamento |
+| Scheduling action | Book | Записати | Programează | Reservar | Prenota |
+| Medical history | Patient chart | Картка пацієнта | Fișa pacientului | Historia clínica | Cartella clinica |
+| Examination | Vital signs | Життєві показники | Semne vitale | Signos vitales | Parametri vitali |
+| Medical history | Allergen | Алерген | Alergen | Alérgeno | Allergene |
+| Prescription | Refill | Повторний відпуск | Eliberare repetată | Dispensación adicional | Nuova dispensazione |
+| Accounting | Estimate | Кошторис | Deviz | Presupuesto | Preventivo |
+| Invoice | Record payment | Зареєструвати оплату | Înregistrați plata | Registrar pago | Registra pagamento |
+| Invoice | Void invoice | Скасувати рахунок | Anulați factura | Anular factura | Annulla fattura |
+| Invoice | Refund payment | Повернути кошти | Rambursați plata | Reembolsar el pago | Rimborsa il pagamento |
+| Accounting | Balance | Залишок | Sold | Saldo | Saldo |
+| Invoice | Due date | Термін оплати | Data scadenței | Fecha de vencimiento | Scadenza |
+| Controlled substance register | Witness | Свідок | Martor | Testigo | Testimone |
+| Subscription | Trial | Пробний період | Perioadă de probă | Período de prueba | Periodo di prova |
+| Follow-up | Pending | Очікує | În așteptare | Pendiente | In attesa |
+
 
 Propose terminology in `docs/i18n/<lang>/glossary.md`. That path is a proposal.
 Confirm it with a maintainer before treating it as the canonical glossary.
 Keep regulatory notes out of the glossary. Link the language issue when you
 add terms.
+
+## Clinical and billing checks
+
+Keep product names, numeric values and measurement units intact. The vaccine
+name example must include the literal word `Rabies` because the current
+vaccination policy uses it to show the additional fields. Show the translated
+name alongside it. Verify the form in each locale without saving a record.
+
+Distinguish a refill authorized for an external pharmacy from a dispense
+from clinic stock. Check the stock and billing consequences in both dialogs.
+Voiding an invoice, waiving a charge, applying a credit and refunding a
+payment are separate actions.
 
 ## Inline formatting
 

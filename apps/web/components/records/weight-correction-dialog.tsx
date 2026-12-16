@@ -118,8 +118,7 @@ export function WeightCorrectionDialog({
               }}
             >
               <label className="block text-sm font-medium">
-                {tr("correctedWeight")}
-                {measurementSystem === "us_customary" ? tr("lb") : tr("kg")})
+                {tr("correctedWeight", { unit: measurementSystem === "us_customary" ? tr("lb") : tr("kg") })}
                 <input
                   className="mt-1 w-full rounded-md border bg-background p-2"
                   type="number"
@@ -138,7 +137,7 @@ export function WeightCorrectionDialog({
                 />
               </label>
               <label className="block text-sm font-medium">
-                {tr("measuredAt")}{timeZone})
+                {timeZone ? tr("measuredAt", { timeZone }) : tr("measurementTime")}
                 <input
                   className="mt-1 w-full rounded-md border bg-background p-2"
                   type="datetime-local"

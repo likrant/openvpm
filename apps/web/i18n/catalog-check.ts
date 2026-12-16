@@ -48,10 +48,13 @@ export function checkCatalogs(
   }
 
   const englishLeaves = collectLeaves(english);
+  const sourcePlaceholders = new Map<string, Set<string>>();
   for (const [path, message] of englishLeaves) {
     const parsed = parseIcu(message, "en");
     if (typeof parsed === "string") {
       errors.push({ language: "en", path, message: parsed });
+    } else {
+      sourcePlaceholders.set(path, parsed);
     }
   }
 
@@ -99,8 +102,9 @@ export function checkCatalogs(
         continue;
       }
 
-      const sourceNames = placeholderNames(source, "en");
-      const translatedNames = placeholderNames(message, language);
+      const sourceNames = sourcePlaceholders.get(path);
+      if (!sourceNames) continue;
+      const translatedNames = parsed;
       if (!sameNames(sourceNames, translatedNames)) {
         errors.push({
           language,
@@ -133,6 +137,10 @@ export function collectLeaves(
 }
 
 function parseIcu(message: string, locale: string): Set<string> | string {
+  // React escapes text. Encoded entities and translation-tool notes appear literally.
+  if (/&(?:amp|quot|apos|lt|gt|nbsp|#(?:[0-9]+|x[0-9a-f]+));|@\s*(?:info|label|action)\s*:\s*\w+|\uFFFD/i.test(message)) {
+    return "Unexpected HTML entity, translation annotation or replacement character.";
+  }
   try {
     const ast = new IntlMessageFormat(message, locale).getAst() as AstNode[];
     return collectPlaceholders(ast);
@@ -140,11 +148,6 @@ function parseIcu(message: string, locale: string): Set<string> | string {
     const detail = error instanceof Error ? error.message : "Invalid ICU message.";
     return `Invalid ICU message: ${detail}`;
   }
-}
-
-function placeholderNames(message: string, locale: string): Set<string> {
-  const parsed = parseIcu(message, locale);
-  return parsed instanceof Set ? parsed : new Set();
 }
 
 function collectPlaceholders(nodes: readonly AstNode[]): Set<string> {

@@ -466,8 +466,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
                 <ChevronRight className="h-3.5 w-3.5" />
               )}
               <Wrench className="h-3.5 w-3.5" />
-              {message.toolCalls.length} {tr("toolCall")}
-              {message.toolCalls.length === 1 ? "" : "s"}
+              {tr("toolCalls", { count: message.toolCalls.length })}
             </button>
             {traceOpen ? (
               <ul className="mt-2 space-y-2">

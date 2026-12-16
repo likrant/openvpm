@@ -63,7 +63,7 @@ function UnitMeter({
             ? tr("afterFirstPaidInvoice")
             : unit.trial
               ? tr("trialLimit")
-              : tr("location", { value: String(unit.perLocation.toLocaleString()), locations: String(unit.locations), value3: String(unit.locations === 1 ? "" : "s") })}
+              : tr("locationUsage", { amount: unit.perLocation.toLocaleString(), count: unit.locations })}
         </p>
       </div>
       {unavailable ? (
@@ -73,11 +73,11 @@ function UnitMeter({
       ) : (
         <>
           <p className="mt-2 font-heading text-xl font-semibold">
-            {unit.used.toLocaleString()}
-            <span className="text-sm font-normal text-muted-foreground">
-              {" "}
-              {tr("of")} {limit.toLocaleString()} {unit.trial ? tr("inYourTrial") : tr("included")}
-            </span>
+            {tr.rich(unit.trial ? "trialConsumption" : "planConsumption", {
+              used: unit.used.toLocaleString(),
+              limit: limit.toLocaleString(),
+              detail: (chunks) => <span className="text-sm font-normal text-muted-foreground">{chunks}</span>,
+            })}
           </p>
           <div
             className="mt-2 h-2 overflow-hidden rounded-full bg-muted"

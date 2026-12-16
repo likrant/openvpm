@@ -121,76 +121,78 @@ export function onboardingIntentForGoal(goal: FirstGoal): OnboardingIntent {
   );
 }
 
-const MODEL_FIRST_DAY_TASKS: Record<ClinicModel, readonly string[]> = {
+type FirstDayTask = keyof typeof import("@/messages/en.json").onboardingClinicIntentBuilder.tasks;
+
+const MODEL_FIRST_DAY_TASKS: Record<ClinicModel, readonly FirstDayTask[]> = {
   companion: [
-    "Review today’s schedule",
-    "Add your first real client",
-    "Complete one visit",
-    "Review the client handoff",
+    "schedule",
+    "client",
+    "visit",
+    "clientHandoff",
   ],
   mobile: [
-    "Map one house-call workflow",
-    "Add a real client and patient",
-    "Test a visit from your phone",
-    "Review the field handoff",
+    "houseCall",
+    "clientPatient",
+    "phone",
+    "fieldHandoff",
   ],
   equine: [
-    "Map one farm-call workflow",
-    "Add an owner, animal, and location",
-    "Test one low-risk visit",
-    "Review the ambulatory gaps together",
+    "farmCall",
+    "location",
+    "lowRisk",
+    "fieldReview",
   ],
   specialty: [
-    "Choose your first consult type",
-    "Capture the history you rely on",
-    "Complete one specialty visit",
-    "Plan the next follow-up",
+    "consult",
+    "history",
+    "specialty",
+    "followUp",
   ],
   shelter: [
-    "Map one intake workflow",
-    "Add a real animal record",
-    "Complete one care handoff",
-    "Review team access together",
+    "intake",
+    "animal",
+    "handoff",
+    "access",
   ],
   exploring: [
-    "Meet the sample clinic",
-    "Open a patient timeline",
-    "Walk through one visit",
-    "Choose what to make yours",
+    "sample",
+    "timeline",
+    "walkthrough",
+    "customize",
   ],
 };
 
-const GOAL_FIRST_DAY_TASKS: Partial<Record<FirstGoal, readonly string[]>> = {
+const GOAL_FIRST_DAY_TASKS: Partial<Record<FirstGoal, readonly FirstDayTask[]>> = {
   import_records: [
-    "Inventory your current export",
-    "Preview supported record counts",
-    "Review a representative chart",
-    "Plan your first live visit",
+    "exportData",
+    "counts",
+    "chart",
+    "planVisit",
   ],
   start_fresh: [
-    "Set your clinic basics",
-    "Add your first real client",
-    "Book the first appointment",
-    "Review the client handoff",
+    "basics",
+    "client",
+    "book",
+    "clientHandoff",
   ],
   explore_sample: [
-    "Meet the sample clinic",
-    "Review today’s schedule",
-    "Open a patient timeline",
-    "Choose what to make yours",
+    "sample",
+    "schedule",
+    "timeline",
+    "customize",
   ],
   self_host: [
-    "Confirm your deployment path",
-    "Make the workspace yours",
-    "Review data ownership controls",
-    "Plan your first local workflow",
+    "deployment",
+    "workspace",
+    "ownership",
+    "workflow",
   ],
 };
 
 export function firstDayTasks(
   model: ClinicModel,
   goal: FirstGoal,
-): readonly string[] {
+): readonly FirstDayTask[] {
   return GOAL_FIRST_DAY_TASKS[goal] ?? MODEL_FIRST_DAY_TASKS[model];
 }
 

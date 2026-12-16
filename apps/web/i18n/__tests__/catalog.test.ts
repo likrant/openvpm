@@ -24,6 +24,19 @@ describe("message catalogs", () => {
     }
   });
 
+  it.each(["Review &amp; create", "Plan &quot; Billing", "Sent@ info: whatsthis", "A\uFFFD"])(
+    "rejects translation artifacts in %s",
+    (label) => {
+      const original = { label: "Review & create" };
+      const { errors } = checkCatalogs({
+        en: original, uk: { label }, ro: original, it: original, "es-419": original,
+      });
+      expect(errors).toEqual([
+        expect.objectContaining({ language: "uk", path: "label", message: expect.stringContaining("Unexpected") }),
+      ]);
+    },
+  );
+
   it("accepts the shipped catalogs", () => {
     expect(checkCatalogs({ en, "es-419": es419, uk, ro, it: itMessages }).errors).toEqual([]);
   });

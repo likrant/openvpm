@@ -58,7 +58,6 @@ import {
   DEFAULT_CLINIC_MODEL,
   DEFAULT_FIRST_GOAL,
   FIRST_GOALS,
-  clinicModelOption,
   type ClinicModel,
   type FirstGoal,
 } from "@/lib/onboarding/clinic-profile";
@@ -157,6 +156,7 @@ function RegisterPageInner({
   const acquisition = acquisitionFromSearchParams(searchParams);
   const [stage, setStage] = useState<RegistrationStage>("profile");
   const [profileRestored, setProfileRestored] = useState(false);
+  const modelLabel = useTranslations("onboardingClinicIntentBuilder.models");
   const [clinicModel, setClinicModel] =
     useState<ClinicModel>(DEFAULT_CLINIC_MODEL);
   const [firstGoal, setFirstGoal] = useState<FirstGoal>(DEFAULT_FIRST_GOAL);
@@ -534,7 +534,7 @@ function RegisterPageInner({
               onFirstGoalChange={selectFirstGoal}
               intro={null}
               showClinicModel={false}
-              goalLegend="Choose your first useful workflow"
+              goalLegend={tr("chooseWorkflow")}
               beforeChoices={
                 <div className="max-w-3xl">
                   <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
@@ -653,7 +653,7 @@ function RegisterPageInner({
                 {tr("yourFirstDayIsReady")}
               </h1>
               <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-                {tr("heresAUsefulStartingPointFor")} {practiceName.trim()}{tr("youCanChangeAnyOfItOnce")}
+                {tr("firstDayIntro", { practice: practiceName.trim() })}
               </p>
             </div>
 
@@ -791,21 +791,14 @@ function RegisterPageInner({
 
             {country === "OTHER" ? (
               <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700">
-                {tr("hostedWorkspacesAreNotAvailableInYour")}{" "}
-                <a
-                  href="https://demo.openvpm.com"
-                  className="font-medium text-primary underline underline-offset-2"
-                >
-                  {tr("exploreTheImmediateDemo")}
-                </a>{" "}
-                {tr("orReviewThe")}{" "}
-                <a
-                  href="https://github.com/evangauer/openvpm"
-                  className="font-medium text-primary underline underline-offset-2"
-                >
-                  {tr("selfHostedProject")}
-                </a>
-                .
+                {tr.rich("hostingUnavailable", {
+                  demo: (chunks) => (
+                    <a href="https://demo.openvpm.com" className="font-medium text-primary underline underline-offset-2">{chunks}</a>
+                  ),
+                  project: (chunks) => (
+                    <a href="https://github.com/evangauer/openvpm" className="font-medium text-primary underline underline-offset-2">{chunks}</a>
+                  ),
+                })}
               </div>
             ) : null}
 
@@ -855,8 +848,9 @@ function RegisterPageInner({
 
             <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              {hostedBilling ? tr("freeForDays", { trialDays: String(trialDays) }) : tr("freeOpenSourceSoftware")}
-              {previewFirst ? tr("noCardNeededToLookAround2") : cardFirst ? tr("cardRequiredNoChargeToday2") : hostedBilling ? tr("noCreditCardRequired") : ""}
+              {hostedBilling ? tr("freeForDays", { trialDays }) : tr("freeOpenSourceSoftware")}
+              {" "}
+              {previewFirst ? tr("noCardNeededToLookAround") : cardFirst ? tr("cardRequiredNoChargeToday") : hostedBilling ? tr("noCreditCardRequired") : ""}
             </p>
 
             {cardFirst && (
@@ -904,8 +898,7 @@ function RegisterPageInner({
             {tr("yourFirstDayAlreadyTakingShape")}
           </h2>
           <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
-            {tr("builtAround")}{" "}
-            {clinicModelOption(clinicModel).shortLabel.toLowerCase()} {tr("careAndTheFirstOutcomeYouChose")}
+            {tr("personalizedSetup", { model: modelLabel(clinicModel) })}
           </p>
         </div>
 

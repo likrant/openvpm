@@ -108,7 +108,7 @@ export default function CareRemindersPage() {
       await utils.careReminders.list.invalidate();
       toast.success(
         variables.dismissed
-          ? tr("invalidReminderDismissed", { length: String(variables.items.length), value: String(variables.items.length === 1 ? "" : "s") })
+          ? tr("dismissedReminders", { count: variables.items.length })
           : tr("reminderRestored"),
       );
     },
@@ -666,7 +666,7 @@ export default function CareRemindersPage() {
               <span className="text-sm text-muted-foreground">
                 {selectedIds.size === 0
                   ? tr("selectUpTo100InvalidRemindersTo")
-                  : tr("reminderSelected", { size: String(selectedIds.size), value: String(selectedIds.size === 1 ? "" : "s") })}
+                  : tr("selectedReminders", { count: selectedIds.size })}
               </span>
               <Button
                 size="sm"

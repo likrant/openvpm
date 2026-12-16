@@ -756,9 +756,11 @@ function ControlledSubstancesLogPage() {
           {/* Pagination */}
           <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
             <p>
-              {tr("showing")} {offset + 1}&ndash;
-              {Math.min(offset + limit, verifiedLogPayload.log.total)} {tr("of")}{" "}
-              {verifiedLogPayload.log.total}
+              {tr("pageRange", {
+                start: offset + 1,
+                end: Math.min(offset + limit, verifiedLogPayload.log.total),
+                total: verifiedLogPayload.log.total,
+              })}
             </p>
             <div className="flex gap-2">
               <Button

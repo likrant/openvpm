@@ -1,3 +1,5 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
 import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
@@ -227,9 +229,11 @@ describe("onboarding UI states", () => {
       "aria-invalid={practiceNameInvalid || undefined}",
     );
     expect(practiceBasics).toContain('id="ob-practice-name-error"');
-    expect(practiceBasics).toContain(
-      "Practice name must be at most {PRACTICE_NAME_MAX_LENGTH} characters.",
-    );
+    expect(practiceBasics).toContain('tr("practiceNameLimit", { limit: PRACTICE_NAME_MAX_LENGTH })');
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("onboardingStepsPracticeBasics.practiceNameLimit", {
+      limit: PRACTICE_NAME_MAX_LENGTH,
+    })).toBe("Practice name must be at most " + PRACTICE_NAME_MAX_LENGTH + " characters.");
   });
 
   it("bounds onboarding AI helper prompts with the shared agent policy", () => {

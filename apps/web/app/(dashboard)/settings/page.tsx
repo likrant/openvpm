@@ -1674,7 +1674,7 @@ function BillingTab() {
                   {pendingTrial
                     ? tr("trialNotStarted")
                     : data.billingStatus === "trialing"
-                    ? tr("trialDayLeft", { daysLeft: String(daysLeft), value: String(daysLeft === 1 ? "" : "s") })
+                    ? tr("trialDaysLeft", { count: daysLeft })
                     : data.billingStatus.replace("_", " ")}
                 </Badge>
               </div>
@@ -1743,7 +1743,7 @@ function BillingTab() {
                     {pendingTrial
                       ? tr("freeForDaysThenAutomaticBillingAt", { tRIALDAYS: String(TRIAL_DAYS) })
                       : data.billingStatus === "trialing"
-                      ? tr("noChargeTodayTrialDayRemaining", { daysLeft: String(daysLeft), value: String(daysLeft === 1 ? "" : "s") })
+                      ? tr("trialPaymentNotice", { count: daysLeft })
                       : tr("stripeSecurelyCollectsAndStoresYourPayment")}
                   </p>
                 </div>
@@ -2011,8 +2011,7 @@ function ClientPaymentProcessingSection({
             <div className="sm:col-span-3">
               <p className="text-muted-foreground">{tr("stripeRequirements")}</p>
               <p className="font-medium">
-                {data.requirementsCurrentlyDue.length} {tr("item")}
-                {data.requirementsCurrentlyDue.length === 1 ? "" : "s"} {tr("due")}
+                {tr("requirementsDue", { count: data.requirementsCurrentlyDue.length })}
               </p>
             </div>
           ) : null}
@@ -2102,9 +2101,9 @@ function PlanGrid({
                 {p.seatLimit === null ? tr("all") : p.seatLimit} {tr("staffRolesIncluded")}
               </li>
               <li>
-                {p.locationLimit === null ? tr("unlimited") : p.locationLimit}{" "}
-                {tr("location3")}
-                {p.locationLimit === 1 ? "" : "s"}
+                {p.locationLimit === null
+                  ? tr("unlimitedLocations")
+                  : tr("locationLimit", { count: p.locationLimit })}
               </li>
               {p.usage?.map((usage) => (
                 <li key={usage.unit}>

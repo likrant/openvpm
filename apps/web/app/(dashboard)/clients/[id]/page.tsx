@@ -642,7 +642,7 @@ function WellnessEnrollmentPanel({
                 ? tr("unableToLoadWellnessPlansPleaseRetry")
                 : activePlans.length === 0
                 ? tr("noActiveWellnessPlansConfigured")
-                : tr("activePlan", { length: String(activePlans.length), value: String(activePlans.length === 1 ? "" : "s") })}
+                : tr("activePlans", { count: activePlans.length })}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {tr("enrollmentCreatesScheduledInvoicesSavedCardsAre")}

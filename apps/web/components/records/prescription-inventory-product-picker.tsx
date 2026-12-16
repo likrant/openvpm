@@ -294,7 +294,7 @@ export function PrescriptionInventoryProductPicker({
                 {tr("loadMoreInventoryItems")}
               </Button>
               <p className="mt-1 text-center text-xs text-muted-foreground">
-                {tr("showing")} {visibleProducts.length} {tr("of")} {total}{tr("scrollForMoreOrUseSearchTo")}
+                {tr("inventoryResults", { shown: visibleProducts.length, total })}
               </p>
             </div>
           ) : null}

@@ -79,7 +79,10 @@ describe("lab result clinical safety contract", () => {
     expect(router).toContain("listLabResultHistory: protectedProcedure");
     expect(router).toContain("eq(labResultEvents.practiceId, ctx.practiceId)");
     expect(inbox).toContain("Show evidence history");
-    expect(inbox).toContain("Snapshot:");
+    expect(inbox).toContain('event.referenceRangeLow != null && event.referenceRangeHigh != null ? "snapshotRange" : "snapshot"');
+    expect(inbox).toContain("value: [event.resultValue, event.unit]");
+    expect(inbox).toContain("low: event.referenceRangeLow");
+    expect(inbox).toContain("high: event.referenceRangeHigh");
     expect(router).toContain('const frontDeskMode = ctx.user.role === "front_desk"');
     expect(router).toContain('eq(labResults.followUpAssignedTo, ctx.user.id)');
     expect(router).toContain('resultFlag: "unknown" as const');

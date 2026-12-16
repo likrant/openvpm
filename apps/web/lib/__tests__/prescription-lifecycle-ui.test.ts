@@ -21,7 +21,8 @@ describe("prescription lifecycle UI safety", () => {
     expect(source).toContain("does not dispense stock or contact the pharmacy");
     expect(source).toContain("creates an unbilled dispense in Billing");
     expect(source).toContain("billing work created");
-    expect(source).toContain("Billing: {event.dispenseChargeStatus}");
+    expect(source).toContain('tr("charge", { status: event.dispenseChargeStatus })');
+    expect(source).toContain('event.dispenseChargeInvoiceId ? "chargeOnInvoice" : "billing"');
   });
 
   it("resets the idempotency key when lifecycle intent changes", () => {

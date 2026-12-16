@@ -587,6 +587,7 @@ function CorrectedLabResultHistory({
 }
 
 function RecordsPageContent() {
+  const labs = useTranslations("labResults");
   const tr = useTranslations("records");
   const router = useRouter();
   const utils = trpc.useUtils();
@@ -2459,7 +2460,7 @@ function RecordsPageContent() {
                                   getPrescriptionStatusBadge(rx.effectiveStatus)
                                 )}
                               >
-                                {rx.effectiveStatus ?? tr("unknown")}
+                                {rx.effectiveStatus ? tr("rxStatus", { status: rx.effectiveStatus }) : tr("unknown")}
                               </span>
                             </td>
                             <td className="px-4 py-3">
@@ -2623,7 +2624,7 @@ function RecordsPageContent() {
                         >
                           {PROBLEM_STATUSES.map((status) => (
                             <option key={status} value={status}>
-                              {status.charAt(0).toUpperCase() + status.slice(1)}
+                              {tr("problemStatus", { status })}
                             </option>
                           ))}
                         </select>
@@ -2724,7 +2725,7 @@ function RecordsPageContent() {
                                   : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400"
                             )}
                           >
-                            {problem.status ?? tr("active")}
+                            {tr("problemStatus", { status: problem.status ?? "active" })}
                           </span>
                           {canManageProblems && (
                             <div className="flex flex-wrap gap-1">
@@ -3219,7 +3220,7 @@ function RecordsPageContent() {
                                         getLabStatusBadge(lab.status)
                                       )}
                                     >
-                                      {lab.status}
+                                      {labs("resultStatus", { status: lab.status })}
                                     </span>
                                     {lab.resultFlag !== "unknown" ? (
                                       <span className={cn(
@@ -3230,7 +3231,7 @@ function RecordsPageContent() {
                                             ? "text-amber-700 dark:text-amber-300"
                                             : "text-emerald-700 dark:text-emerald-300",
                                       )}>
-                                        {lab.resultFlag}
+                                        {labs(lab.resultFlag)}
                                       </span>
                                     ) : null}
                                   </div>

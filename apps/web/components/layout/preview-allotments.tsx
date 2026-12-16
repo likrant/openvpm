@@ -11,8 +11,6 @@ import { isSafeCheckoutRedirectUrl } from "@/lib/checkout-redirect";
 import { workspaceCheckoutReturn } from "@/lib/billing/checkout-return-path";
 import {
   PREVIEW_LIMITS,
-  PREVIEW_LABELS,
-  PREVIEW_VERIFY_ADMIN,
   TRIAL_ACTION,
   type PreviewBalance,
   type PreviewResource,
@@ -70,15 +68,22 @@ export function PreviewAllotments({
         {(Object.keys(PREVIEW_LIMITS) as PreviewResource[]).map((resource) => (
           <li key={resource}>
             {resource === "uploadBytes"
-              ? tr("ofMBOfUploadsLeft", { value: String(Number((remaining.uploadBytes / 1048576).toFixed(2))), uploadBytes1048576: String(PREVIEW_LIMITS.uploadBytes / 1048576) })
-              : tr("ofLeft", { remainingResource: String(remaining[resource]), pREVIEWLIMITSResource: String(PREVIEW_LIMITS[resource]), pREVIEWLABELSResource: String(PREVIEW_LABELS[resource]) })}
+              ? tr("uploadRemaining", {
+                  remaining: Number((remaining.uploadBytes / 1048576).toFixed(2)),
+                  limit: PREVIEW_LIMITS.uploadBytes / 1048576,
+                })
+              : tr("resourceRemaining", {
+                  resource,
+                  remaining: remaining[resource],
+                  limit: PREVIEW_LIMITS[resource],
+                })}
           </li>
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">
         {tr("eachAssistantRequestScribeDraftOrTranscribed")}
       </p>
-      <p className="text-xs text-muted-foreground">{PREVIEW_VERIFY_ADMIN}</p>
+      <p className="text-xs text-muted-foreground">{tr("verifyAdminEmail")}</p>
     </div>
   );
 }

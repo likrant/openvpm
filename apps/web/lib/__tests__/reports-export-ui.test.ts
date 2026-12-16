@@ -152,8 +152,8 @@ describe("reports export UI", () => {
 
     expect(inventoryBlock).toContain("data.expired.length");
     expect(inventoryBlock).toContain("data.expiringSoon.length");
-    expect(inventoryBlock).toContain("Expired Products");
-    expect(inventoryBlock).toContain("Expiring Soon");
+    expect(inventoryBlock).toContain('tr("expiredProducts", { count: data.expired.length })');
+    expect(inventoryBlock).toContain('tr("expiringSoon", { count: data.expiringSoon.length })');
     expect(inventoryBlock).toContain('"expired"');
     expect(inventoryBlock).toContain('"expiring_soon"');
     expect(inventoryBlock).not.toContain("data.expiring.length");

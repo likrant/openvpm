@@ -15,7 +15,9 @@ export default getRequestConfig(async () => {
 
   const messages = messagesFor(
     language,
-    language === DEFAULT_LANGUAGE ? undefined : logMissingOnce,
+    language !== DEFAULT_LANGUAGE && process.env.NODE_ENV === "development"
+      ? logMissingOnce
+      : undefined,
   );
 
   return {

@@ -466,6 +466,6 @@ describe("medication dispense billing queue", () => {
       'const canWaiveDispenseCharges = session?.user?.role === "admin"',
     );
     expect(source).toContain("canWaive={canWaiveDispenseCharges}");
-    expect(source).toContain("Recently waived");
+    expect(source).toContain('tr("recentlyWaived", { count: waived.data.total })');
   });
 });

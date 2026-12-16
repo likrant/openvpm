@@ -14,13 +14,22 @@ const CATALOGS: Record<Language, MessageTree> = {
   ro,
 };
 
+const mergedCatalogs = new Map<Language, MessageTree>();
+
 /** English under the target catalog, so a missing translation still renders. */
 export function messagesFor(
   language: Language,
   onMissing?: (path: string) => void,
 ): MessageTree {
   if (language === DEFAULT_LANGUAGE) return CATALOGS.en;
-  return deepMergeMessages(CATALOGS.en, CATALOGS[language], onMissing);
+  // Diagnostics must still run for every explicit coverage check.
+  if (onMissing) return deepMergeMessages(CATALOGS.en, CATALOGS[language], onMissing);
+  let messages = mergedCatalogs.get(language);
+  if (!messages) {
+    messages = deepMergeMessages(CATALOGS.en, CATALOGS[language]);
+    mergedCatalogs.set(language, messages);
+  }
+  return messages;
 }
 
 export function englishMessages(): MessageTree {

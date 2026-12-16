@@ -164,8 +164,7 @@ export function PatientNotes({
           </p>
           {tooLong ? (
             <p role="alert" className="text-sm text-destructive">
-              {tr("theNoteExceeds")} {PATIENT_NOTE_MAX_LENGTH.toLocaleString()}{" "}
-              {tr("charactersShortenItBeforeSavingYourText")}
+              {tr("noteTooLong", { limit: PATIENT_NOTE_MAX_LENGTH.toLocaleString() })}
             </p>
           ) : null}
           {create.error ? (

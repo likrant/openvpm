@@ -201,7 +201,9 @@ describe("schedule appointment form UX", () => {
     expect(source).toContain("APPOINTMENT_RECURRENCE_OCCURRENCES_MAX");
     expect(source).toContain("hasRecurringPatient");
     expect(source).toContain("Select a patient for recurring appointments.");
-    expect(source).toContain("Created ${result.created} recurring appointments");
+    expect(source).toContain('tr("recurringCreated"');
+    expect(source).toContain("created: result.created");
+    expect(source).toContain("skipped: result.skipped");
   });
 
   it("surfaces patient search loading, error, and empty states in the modal", () => {

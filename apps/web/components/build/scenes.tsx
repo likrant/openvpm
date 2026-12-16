@@ -1537,8 +1537,11 @@ export function GateSummary({ draft }: SceneProps) {
         ))}
       </ul>
       <p className="mt-6 border-t border-slate-900/5 pt-4 text-[13px] leading-5 text-slate-500 [@media(max-height:720px)]:lg:hidden">
-        {tr("alreadySetUp")} {draft.logo ? tr("yourLogoAndColor") : tr("yourColor")},{" "}
-        {offered} {tr("service")}{offered === 1 ? "" : "s"}{tr("andYourBookingPageAtBook")}{bookingSlug(draft)}.
+        {tr("bookingSetup", {
+          logo: draft.logo ? "yes" : "no",
+          count: offered,
+          path: "/book/" + bookingSlug(draft),
+        })}
       </p>
     </div>
   );

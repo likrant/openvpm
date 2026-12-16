@@ -182,7 +182,7 @@ export function ProviderHours() {
                     <p className="text-xs text-muted-foreground">
                       {windows.length === 0
                         ? tr("noHoursSetAt", { name: String(selectedLocation.name) })
-                        : tr("dayWorkingWindow", { dayCount: String(dayCount), value: String(dayCount === 1 ? "" : "s"), length: String(windows.length), value4: String(windows.length === 1 ? "" : "s") })}
+                        : tr("scheduleSummary", { days: dayCount, windows: windows.length })}
                     </p>
                     {homeLocation ? (
                       <p className="text-xs text-muted-foreground">

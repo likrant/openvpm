@@ -18,6 +18,7 @@ import {
   isOptionalPatientTextValid,
   isRequiredPatientTextValid,
 } from "@/lib/patients/policy";
+import { PATIENT_SEX_OPTIONS } from "@/lib/patients/sex";
 import { PATIENT_SPECIES_OPTIONS } from "@/lib/patients/species";
 
 function EditPatientLoadingPanel() {
@@ -31,16 +32,6 @@ function EditPatientLoadingPanel() {
 }
 
 const speciesOptions = PATIENT_SPECIES_OPTIONS;
-
-function getSexOptionsLabels(tr: ReturnType<typeof useTranslations<"patientsIdEdit">>) {
-  const sexOptions = [
-    { value: "male", label: tr("labelMaleIntact") },
-    { value: "female", label: tr("labelFemaleIntact") },
-    { value: "male_neutered", label: tr("labelMaleNeutered") },
-    { value: "female_spayed", label: tr("labelFemaleSpayed") },
-  ] as const;
-  return sexOptions;
-}
 
 function getStatusOptionsLabels(tr: ReturnType<typeof useTranslations<"patientsIdEdit">>) {
   const statusOptions = [
@@ -106,7 +97,7 @@ function canManagePatientFormRole(role?: string | null): boolean {
 function EditPatientForm() {
   const speciesLabel = useTranslations("species");
   const tr = useTranslations("patientsIdEdit");
-  const sexOptions = getSexOptionsLabels(tr);
+  const sexLabel = useTranslations("patientSex");
   const statusOptions = getStatusOptionsLabels(tr);
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -316,9 +307,9 @@ function EditPatientForm() {
               className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">{tr("selectSex")}</option>
-              {sexOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              {PATIENT_SEX_OPTIONS.map((value) => (
+                <option key={value} value={value}>
+                    {sexLabel(value)}
                 </option>
               ))}
             </select>

@@ -413,12 +413,12 @@ describe("patient detail UI states", () => {
       'measurementSystem === "us_customary" ? poundsToKilograms : undefined',
     );
     expect(source).toContain(
-      'Temp ({measurementSystem === "us_customary" ? "F" : "C"})',
+      'tr("temp", { unit: measurementSystem === "us_customary" ? "°F" : "°C" })',
     );
     expect(source).toContain(
-      'Weight ({measurementSystem === "us_customary" ? "lb" : "kg"})',
+      'tr("weight", { unit: measurementSystem === "us_customary" ? tr("lb") : tr("kg") })',
     );
-    expect(source).toContain("BCS (1-{bodyConditionScale})");
+    expect(source).toContain('tr("bodyCondition", { scale: bodyConditionScale })');
     expect(source).toContain(
       "formatClinicalTemperature(\n                        v.temperatureC,\n                        measurementSystem",
     );

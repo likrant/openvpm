@@ -171,7 +171,7 @@ export function PracticeBasicsStep({
         />
         {practiceNameInvalid ? (
           <p id="ob-practice-name-error" className="text-xs text-destructive">
-            {tr("practiceNameMustBeAtMost")} {PRACTICE_NAME_MAX_LENGTH} {tr("characters")}
+            {tr("practiceNameLimit", { limit: PRACTICE_NAME_MAX_LENGTH })}
           </p>
         ) : null}
       </FormField>

@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AIIntegrationDocs from "@/app/api-docs/ai/page";
+import { WEBHOOK_EVENT_DEFINITIONS } from "@/lib/webhook-events";
+import { lookupMessage } from "@/i18n/merge";
 import { messagesFor } from "@/i18n/catalog";
 import { SUPPORTED_LANGUAGES, type Language } from "@/i18n/config";
 
@@ -29,6 +31,14 @@ describe("AI integration docs", () => {
     }
     expect(paragraph).not.toMatch(/[\p{L}](?:<strong>|<code>)|<\/(?:strong|code)>\p{L}/u);
     expect(html).not.toContain("appApiDocsAi.");
+    const messages = messagesFor(locale);
+    for (const { event, description } of WEBHOOK_EVENT_DEFINITIONS) {
+      const label = lookupMessage(messages, "webhookDescriptions." + event);
+      if (locale === "en") expect(label).toBe(description);
+      else expect(label).not.toBe(description);
+      expect(html).toContain(event);
+      expect(html).toContain(label);
+    }
   });
 
   it("documents live API key and webhook integration paths", () => {

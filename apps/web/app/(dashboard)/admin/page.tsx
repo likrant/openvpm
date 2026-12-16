@@ -818,10 +818,12 @@ export default function AdminPage() {
               {nps.score}
             </p>
             <p className="text-sm text-muted-foreground tabular-nums">
-              {nps.responses} {tr("clinic")}{nps.responses === 1 ? "" : "s"} ·{" "}
-              {nps.promoters} {tr("promoter")}{nps.promoters === 1 ? "" : "s"} ·{" "}
-              {nps.passives} {tr("passive")} {nps.detractors} {tr("detractor")}
-              {nps.detractors === 1 ? "" : "s"} {tr("latestAnswerPerClinic180Days")}
+              {tr("npsSummary", {
+                clinics: nps.responses,
+                promoters: nps.promoters,
+                passives: nps.passives,
+                detractors: nps.detractors,
+              })}
             </p>
           </div>
           <ul className="mt-4 divide-y divide-border rounded-md border border-border text-sm">
@@ -945,13 +947,12 @@ export default function AdminPage() {
                     <td className="px-3 py-2 text-xs text-muted-foreground">
                       <p>{tr("first")} {formatDate(lead.firstSeenAt)}</p>
                       <p>
-                        {tr("last")} {formatDate(lead.lastSeenAt)} · {lead.seenCount}{" "}
-                        {tr("visit")}{lead.seenCount === 1 ? "" : "s"}
+                        {tr("leadVisits", { date: formatDate(lead.lastSeenAt), count: lead.seenCount })}
                       </p>
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">
                       <p className="tabular-nums">
-                        {lead.toolCount} {tr("tool")}{lead.toolCount === 1 ? "" : "s"}
+                        {tr("toolCount", { count: lead.toolCount })}
                       </p>
                       {lead.firstTool ? (
                         <p>{tr("first2")} {recoveryLabel(lead.firstTool)}</p>

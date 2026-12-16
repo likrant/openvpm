@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import {
   Check,
@@ -36,16 +36,16 @@ export interface PrescriptionLifecycleControlProps {
   onChanged: () => void | Promise<void>;
 }
 
-function formatEventTime(value: Date | string, timeZone?: string | null) {
+function formatEventTime(value: Date | string, locale: string, timeZone?: string | null) {
   const date = value instanceof Date ? value : new Date(value);
   try {
-    return date.toLocaleString("en-US", {
+    return date.toLocaleString(locale, {
       dateStyle: "medium",
       timeStyle: "short",
       timeZone: timeZone ?? undefined,
     });
   } catch {
-    return date.toLocaleString("en-US", {
+    return date.toLocaleString(locale, {
       dateStyle: "medium",
       timeStyle: "short",
     });
@@ -59,6 +59,7 @@ export function PrescriptionLifecycleControl({
   onChanged,
 }: PrescriptionLifecycleControlProps) {
   const tr = useTranslations("recordsPrescriptionLifecycleControl");
+  const locale = useLocale();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [mode, setMode] = useState<ActionMode | null>(null);
   const [reason, setReason] = useState("");
@@ -82,17 +83,17 @@ export function PrescriptionLifecycleControl({
     onSuccess: (result) =>
       finishAction(
         result.event.eventType === "refill_dispensed"
-          ? "Clinic-stock refill dispensed; billing work created"
-          : "External refill authorized",
+          ? tr("stockRefilled")
+          : tr("refill_authorized"),
       ),
     onError: (error) => toast.error(error.message),
   });
   const complete = trpc.records.completePrescription.useMutation({
-    onSuccess: () => finishAction("Prescription completed"),
+    onSuccess: () => finishAction(tr("completed")),
     onError: (error) => toast.error(error.message),
   });
   const cancel = trpc.records.cancelPrescription.useMutation({
-    onSuccess: () => finishAction("Prescription cancelled"),
+    onSuccess: () => finishAction(tr("cancelled")),
     onError: (error) => toast.error(error.message),
   });
   const isPending = refill.isPending || complete.isPending || cancel.isPending;
@@ -297,31 +298,29 @@ export function PrescriptionLifecycleControl({
                   className="border-l-2 border-border pl-3 text-xs"
                 >
                   <p className="font-medium">
-                    {prescriptionLifecycleHistoryLabel({
-                      eventType: event.eventType,
-                      productId: event.productId,
-                      quantity: event.quantity,
-                    })}
+                    {prescriptionLifecycleHistoryLabel(event, tr)}
                   </p>
                   <p className="text-muted-foreground">
-                    {formatEventTime(event.createdAt, timeZone)} ·{" "}
+                    {formatEventTime(event.createdAt, locale, timeZone)} ·{" "}
                     {event.actorName}
                   </p>
-                  {event.eventType === "refill_dispensed" ? (
+                  {event.eventType === "refill_dispensed" && event.quantity != null && (
                     <p className="text-muted-foreground">
-                      {tr("dispensed")} {event.quantity}; {tr("refillsLeft", { count: event.refillsAfter })}
+                      {tr("dispensedQuantity", { quantity: event.quantity })}
                     </p>
-                  ) : event.eventType === "refill_authorized" ? (
+                  )}
+                  {(event.eventType === "refill_dispensed" || event.eventType === "refill_authorized") && (
                     <p className="text-muted-foreground">
-                      {tr("externalRefillAuthorized")} {tr("refillsLeft", { count: event.refillsAfter })}
+                      {tr("refillsLeft", { count: event.refillsAfter })}
                     </p>
-                  ) : null}
-                  {event.dispenseChargeStatus ? (
+                  )}
+                  {event.dispenseChargeStatus && (
                     <p className="mt-1 font-medium">
-                      {tr("billing")} {event.dispenseChargeStatus}
-                      {event.dispenseChargeInvoiceId ? tr("onInvoice") : ""}
+                      {tr(event.dispenseChargeInvoiceId ? "chargeOnInvoice" : "billing", {
+                        status: tr("charge", { status: event.dispenseChargeStatus }),
+                      })}
                     </p>
-                  ) : null}
+                  )}
                   {event.reason ? <p className="mt-1">{event.reason}</p> : null}
                 </li>
               ))}

@@ -102,7 +102,7 @@ export function VerifyEmailBanner() {
           </span>
         ) : (
           <>
-            {tr("verifyYourEmail")}{data.email ? ` (${data.email})` : ""} {tr("toSecureYourAccountAndKeepReminders")}
+            {tr("verificationNotice", { email: data.email ? " (" + data.email + ")" : "" })}
           </>
         )}
         {resend.error ? (
