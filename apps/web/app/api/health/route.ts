@@ -94,6 +94,9 @@ const HOSTED_STORAGE_ENV_NAMES = [
 ];
 
 function hostedStorageEnvCheck(): { ok: boolean; detail: string } {
+  if (envValue("FILE_STORAGE_PROVIDER") === "filesystem") {
+    return hostedEnvCheck(["FILE_STORAGE_PATH"], "Filesystem storage env present");
+  }
   if (envValue("FILE_STORAGE_PROVIDER") === "vercel_blob") {
     return hostedEnvCheck(
       ["BLOB_READ_WRITE_TOKEN"],
@@ -714,6 +717,9 @@ export async function GET() {
     };
     checks.hostedCronHeartbeat = cronHeartbeatConfigured();
   } else {
+    if (envValue("FILE_STORAGE_PROVIDER") === "filesystem") {
+      checks.storage = await checkObjectStorageHealth();
+    }
     checks.hostedConfig = {
       ok: true,
       detail: "Hosted checks disabled; self-host mode",

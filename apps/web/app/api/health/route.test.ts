@@ -1227,6 +1227,17 @@ describe("health route", () => {
     expect(body).not.toContain("clinic-private-bucket");
   });
 
+  it("fails self-host readiness when the filesystem probe fails", async () => {
+    vi.stubEnv("FILE_STORAGE_PROVIDER", "filesystem");
+    mocks.checkObjectStorageHealth.mockResolvedValueOnce({
+      ok: false,
+      detail: "Object storage check failed",
+    });
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect((await response.json()).checks.storage.ok).toBe(false);
+  });
+
   it("accepts a private Blob primary without requiring S3 credentials", async () => {
     mocks.billingEnforced.mockReturnValue(true);
     stubHostedRequiredEnvs();
