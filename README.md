@@ -142,7 +142,7 @@ Structured data models queryable by AI agents. Signed webhook events for agent s
 | **Events**       | Signed webhook delivery for integrations                           |
 | **Email/SMS**    | Resend + Telnyx SMS (Twilio fallback)                              |
 | **Payments**     | Stripe                                                             |
-| **File Storage** | S3-compatible or Vercel Blob (PGSTY Silo for self-hosted)               |
+| **File Storage** | S3-compatible, private Vercel Blob or a persistent volume               |
 | **Monorepo**     | Turborepo + pnpm workspaces                                        |
 | **Testing**      | Vitest + Playwright                                                |
 | **Deployment**   | Docker Compose (self-host) or Vercel (cloud)                       |
@@ -302,6 +302,47 @@ credentials are for this single-host setup and must not be exposed to a network.
 > connect to `localhost:5432` or open `http://localhost:9001`.
 
 The Docker setup includes PostgreSQL 16 with health checks, PGSTY Silo for S3-compatible file storage, automatic bucket bootstrap, and a multi-stage production build of the web application. For production, run `pnpm db:migrate`, then `OPENPIMS_APP_DB_PASSWORD='<strong>' pnpm db:rls`, verify with `OPENPIMS_APP_DB_PASSWORD='<same>' pnpm db:rls:test`, and point the app at the generated least-privilege `openpims_app` database role before serving traffic.
+
+#### Private filesystem storage
+
+For a new self-hosted installation, you can use a persistent directory
+without S3 credentials. In your Compose file, remove the web service's
+`S3_*` entries and `minio-bootstrap` dependency, omit both MinIO services,
+and merge these settings into the existing web and volumes sections:
+
+```yaml
+services:
+  web:
+    environment:
+      FILE_STORAGE_PROVIDER: filesystem
+      FILE_STORAGE_PATH: /mnt/openvpm
+    volumes:
+      - openvpm_files:/mnt/openvpm
+volumes:
+  openvpm_files:
+```
+
+Pre-create the absolute directory and grant the web user (UID 1001 in
+the image) read, write and directory traversal permissions. Initialize
+ownership on a new named volume before starting the app. Use a private
+mount outside web roots, without symlinks or other writers. Fail startup
+if the mount is absent. The app cannot distinguish a writable empty
+mount point from a persistent volume. Health checks write, read and
+remove a probe.
+
+All replicas and overlapping revisions must see the same data. Verify
+exclusive creation, flush, coherent reads and atomic directory rename
+that rejects replacement of a non-empty directory on your mount before
+use. Enforce access through mount permissions where Unix modes are ignored.
+A timeout cannot cancel an in-flight filesystem call. Remove abandoned
+`.pending-*` directories only with all writers stopped.
+
+Back up the entire volume alongside PostgreSQL and test restoring both.
+Object directories use SHA-256 hashes of logical keys. Existing objects
+cannot be overwritten, including different backups for the same daily key.
+Changing providers does not migrate data. Downloads use the authenticated
+proxy. Direct signed URLs, immutable versions and filesystem replica targets
+are unavailable. Keep independent recovery copies on versioned storage.
 
 #### Reverse proxies and sign-in limits
 

@@ -15,6 +15,14 @@ import {
 } from "@vercel/blob";
 import { createHash } from "node:crypto";
 
+import {
+  filesystemOperation,
+  writeFilesystem,
+  readFilesystem,
+  deleteFilesystem,
+  probeFilesystem,
+} from "./filesystem-storage";
+
 export const FILE_REPLICA_TARGET = "independent-v1";
 
 const REPLICA_ENV_NAMES = [
@@ -44,7 +52,8 @@ interface BlobStorageConfig {
   token: string;
 }
 
-type StorageConfig = S3StorageConfig | BlobStorageConfig;
+type RemoteStorageConfig = S3StorageConfig | BlobStorageConfig;
+type StorageConfig = RemoteStorageConfig | { provider: "filesystem"; root: string };
 
 export interface StoredObjectWrite {
   url: string;
@@ -94,6 +103,9 @@ function storageEnv(name: string): string | undefined {
 }
 
 function primaryStorageConfig(): StorageConfig {
+  if (storageEnv("FILE_STORAGE_PROVIDER") === "filesystem") {
+    return { provider: "filesystem", root: storageEnv("FILE_STORAGE_PATH") ?? "" };
+  }
   if (storageEnv("FILE_STORAGE_PROVIDER") === "vercel_blob") {
     return {
       provider: "vercel_blob",
@@ -111,7 +123,7 @@ function primaryStorageConfig(): StorageConfig {
   };
 }
 
-function replicaStorageConfig(): StorageConfig | null {
+function replicaStorageConfig(): RemoteStorageConfig | null {
   const readiness = replicaStorageReadiness();
   if (!readiness.ready) return null;
 
@@ -155,6 +167,7 @@ function s3Client(config: StorageConfig): S3Client {
 }
 
 function canonicalStorageIdentity(config: StorageConfig): string {
+  if (config.provider === "filesystem") return "filesystem";
   if (config.provider === "vercel_blob") {
     return `vercel_blob/${createHash("sha256").update(config.token).digest("hex")}`;
   }
@@ -329,6 +342,11 @@ async function putObject(
   );
 
   try {
+    if (config.provider === "filesystem") {
+      return await filesystemOperation(controller.signal, () =>
+        writeFilesystem(config.root, key, body, contentType, checksumSha256, controller.signal),
+      );
+    }
     if (config.provider === "vercel_blob") {
       const result = await putBlob(key, body, {
         access: "private",
@@ -447,6 +465,12 @@ async function readObject(
   );
 
   try {
+    if (config.provider === "filesystem") {
+      if (requestedVersionId) return { status: "failed" };
+      return await filesystemOperation(controller.signal, () =>
+        readFilesystem(config.root, key, options.maxBytes, controller.signal),
+      );
+    }
     if (config.provider === "vercel_blob") {
       const res = await getBlob(key, {
         access: "private",
@@ -580,6 +604,9 @@ export async function getSignedUrl(
   expiresIn = 3600,
 ): Promise<string> {
   const config = primaryStorageConfig();
+  if (config.provider === "filesystem") {
+    throw new Error("Use the authenticated file proxy for filesystem storage.");
+  }
   if (config.provider !== "s3") {
     throw new Error(
       "Direct signed URLs are unavailable for private Blob storage; use the authenticated file proxy.",
@@ -609,6 +636,9 @@ export async function deleteFile(key: string): Promise<void> {
   );
 
   try {
+    if (config.provider === "filesystem") {
+      return await filesystemOperation(controller.signal, () => deleteFilesystem(config.root, key));
+    }
     if (config.provider === "vercel_blob") {
       await deleteBlob(key, {
         token: config.token,
@@ -639,6 +669,10 @@ export async function checkObjectStorageHealth(
 
   try {
     const config = primaryStorageConfig();
+    if (config.provider === "filesystem") {
+      await filesystemOperation(controller.signal, () => probeFilesystem(config.root, controller.signal));
+      return { ok: true, detail: "Filesystem storage reachable" };
+    }
     if (config.provider === "vercel_blob") {
       await listBlobs({
         token: config.token,
