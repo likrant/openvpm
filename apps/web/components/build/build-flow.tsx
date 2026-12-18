@@ -303,11 +303,11 @@ function WelcomeText({
     mode === "preview"
       ? {
           title: tr("openYourClinic"),
-          detail: tr(previewTools ? "previewIntroWithTools" : "previewIntro", { previewDays, trialDays }),
+          detail: tr(previewTools ? "previewIntroWithTools" : "previewIntro", { previewDays }),
         }
       : {
-          title: tr("startYourFreeTrial"),
-          detail: tr(mode === "noCard" ? "noCardIntro" : "trialIntro", { trialDays }),
+          title: tr("openYourClinic"),
+          detail: mode === "noCard" ? tr("noCardIntro", { trialDays }) : tr("firstMonthOffer"),
         },
   ];
   return (
@@ -431,7 +431,7 @@ function GateScene({
                   ? tr("openItNowAndUseItFor", { previewDays: String(previewDays) })
                   : mode === "noCard"
                     ? tr("startYourDayFreeTrialAndOpen", { trialDays: String(trialDays) })
-                    : tr("startYourDayFreeTrialAndOpen2", { trialDays: String(trialDays) })}
+                    : tr("firstMonthOffer")}
               </p>
             </div>
             {/* Stacked, what's included follows the form instead. */}
@@ -451,14 +451,14 @@ function GateScene({
   );
 }
 
-const NEXT_LABEL: Record<Exclude<BuildScene, "gate">, string> = {
-  welcome: "Get started",
-  brand: "See it in action",
-  story: "Start my free trial",
-};
+const NEXT_LABEL = {
+  welcome: "getStarted",
+  brand: "seeInAction",
+  story: "chooseMyPlan",
+} as const satisfies Record<Exclude<BuildScene, "gate">, string>;
 
-function nextLabel(scene: Exclude<BuildScene, "gate">, mode: GateMode): string {
-  return scene === "story" && mode === "preview" ? "Open my clinic" : NEXT_LABEL[scene];
+function nextLabel(scene: Exclude<BuildScene, "gate">, mode: GateMode) {
+  return scene === "story" && mode === "preview" ? "openMyClinic" : NEXT_LABEL[scene];
 }
 
 /**
@@ -831,7 +831,7 @@ export function BuildFlow({
               className="inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-xl px-6 text-base font-semibold text-white transition-[background] duration-500"
               style={{ background: "var(--b)" }}
             >
-              {nextLabel(scene, gateMode)}
+              {tr(nextLabel(scene, gateMode))}
               <ArrowRight className="h-[18px] w-[18px]" />
             </motion.button>
         </footer>
@@ -965,8 +965,9 @@ function GateForm({
     [previewDays],
   );
   const then = annual
-    ? `$${annualPriceUsd.toLocaleString("en-US")}/year`
-    : `$${monthlyPriceUsd}/month`;
+    ? tr("yearlyRate", { amount: annualPriceUsd.toLocaleString("en-US") })
+    : tr("monthlyRate", { amount: monthlyPriceUsd });
+  const price = annual ? then : tr("introRate", { rate: then });
   const arm = experimentRunning
     ? mode === "preview"
       ? "preview"
@@ -1091,19 +1092,18 @@ function GateForm({
           <PlanOption
             selected={!annual}
             onSelect={() => setCadence("month")}
-            name="Monthly"
+            name={tr("monthly")}
             price={monthlyPriceUsd}
-            interval="/mo"
-            detail="Cancel anytime"
+            interval={tr("monthUnit")}
+            detail={mode === "noCard" ? tr("cancelAnytime") : tr("firstMonthPrice")}
           />
           <PlanOption
             selected={annual}
             onSelect={() => setCadence("year")}
-            name="Annual"
+            name={tr("annual")}
             price={annualPriceUsd}
-            interval="/yr"
-            detail={`About $${Math.round(annualPriceUsd / 12)}/mo, billed yearly`}
-            badge={`Save $${(monthlyPriceUsd * 12 - annualPriceUsd).toLocaleString("en-US")}`}
+            interval={tr("yearUnit")}
+            detail={tr("annualEquivalent", { amount: Math.round(annualPriceUsd / 12) })}
           />
         </div>
       ) : (
@@ -1198,11 +1198,11 @@ function GateForm({
                 ? tr("yourClinicOpensNoCard")
                 : mode === "noCard"
                   ? tr("dayFreeTrialStartsNoCard", { trialDays: String(trialDays) })
-                  : tr("dayFreeTrialStarts", { trialDays: String(trialDays) })}
+                  : annual ? tr("annualSubscription") : tr("firstMonth")}
             </span>
           </dt>
           <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
-            $0.00
+            {mode === "card" ? annual ? then : "$0.99" : "$0.00"}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
@@ -1212,18 +1212,18 @@ function GateForm({
               aria-hidden="true"
             />
             <span className="whitespace-nowrap font-medium text-slate-700">
-              {mode === "preview" ? previewEnds : trialEnds}
+              {mode === "preview" ? previewEnds : mode === "noCard" ? trialEnds : annual ? tr("nextYear") : tr("nextMonth")}
             </span>
             <span className="w-full pl-[18px] text-slate-500 sm:w-auto sm:pl-0">
               {mode === "preview"
-                ? tr("addACardForYourDayFree", { trialDays: String(trialDays) })
+                ? tr("subscribeToContinue")
                 : mode === "noCard"
                   ? tr("addACardToKeepGoing")
                   : tr("unlessYouCancelFirst")}
             </span>
           </dt>
           <dd className="shrink-0 tabular-nums text-slate-600">
-            {mode === "preview" ? "$0.00" : then}
+            {mode === "preview" ? annual ? then : tr("firstMonthPrice") : then}
           </dd>
         </div>
       </dl>
@@ -1241,7 +1241,7 @@ function GateForm({
           </>
         ) : (
           <>
-            {mode === "preview" ? tr("openMyClinic") : tr("startFreeTrial")}
+            {mode === "preview" ? tr("openMyClinic") : mode === "card" ? tr("secureCheckout") : tr("startFreeTrial")}
             <ArrowRight className="h-4 w-4" />
           </>
         )}
@@ -1265,18 +1265,18 @@ function GateForm({
         {mode === "preview" ? (
           <>
             {tr(previewTools ? "previewWithTools" : "previewWithoutTools", {
-              previewDays, trialDays, price: then.replace("/", " USD/"),
+              previewDays, price,
             })}{" "}
           </>
         ) : mode === "noCard" ? (
           <>
-            {tr("trialWithoutCard", { trialDays, price: then.replace("/", " USD/") })}{" "}
+            {tr("trialWithoutCard", { trialDays, price })}{" "}
           </>
         ) : (
           <>
-            {tr.rich("trialPricing", {
+            {tr.rich("subscriptionPricing", {
               pricing: (chunks) => <a href="https://openvpm.com/pricing" className="underline" target="_blank" rel="noreferrer">{chunks}</a>,
-              days: String(trialDays), price: then.replace("/", " USD/"),
+              price,
             })}{" "}
           </>
         )}

@@ -121,9 +121,9 @@ describe("message catalogs", () => {
     expect(en.login.checkoutCompletedSignInToOpenYour).toBe(
       "Checkout completed. Sign in to open your clinic workspace. Your billing status updates after Stripe confirms checkout.",
     );
-    expect(source).toContain('tr("yourAccountIsSavedButYourTrial")');
-    expect(en.login.yourAccountIsSavedButYourTrial).toBe(
-      "Your account is saved, but your trial has not started. Sign in to resume secure checkout in Plan & Billing. No subscription charge was made.",
+    expect(source).toContain('tr("subscriptionPending")');
+    expect(en.login.subscriptionPending).toBe(
+      "Your account is saved, but your subscription has not started. Sign in to resume secure checkout in Plan & Billing. No subscription charge was made.",
     );
 
     const layout = readFileSync(resolve(process.cwd(), "app/layout.tsx"), "utf8");

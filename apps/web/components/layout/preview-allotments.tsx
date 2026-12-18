@@ -51,7 +51,7 @@ export function StartFreeTrial({
         });
       }}
     >
-      {checkout.isPending ? tr("openingCheckout") : tr("startFreeTrial")}
+      {checkout.isPending ? tr("openingCheckout") : tr("subscribe")}
     </Button>
   );
 }
@@ -95,7 +95,7 @@ export function PreviewRefusalAction({ message }: { message: string | null }) {
   return data?.user?.role === "admin" ? (
     <StartFreeTrial />
   ) : (
-    <span>{tr("askYourAdministratorToStartTheTrial")}</span>
+    <span>{tr("askAdmin")}</span>
   );
 }
 
@@ -141,7 +141,7 @@ export function PreviewPill({
       </summary>
       <div className="fixed right-3 z-50 mt-2 w-64 space-y-3 rounded-lg border bg-card p-4 shadow-lg sm:absolute sm:right-0">
         {remaining && <PreviewAllotments remaining={remaining} />}
-        <p className="text-xs">{tr("noChargeTodayEverythingYouSetUp")}</p>
+        <p className="text-xs">{tr("monthlyOffer")}</p>
         <StartFreeTrial />
       </div>
     </details>

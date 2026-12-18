@@ -123,7 +123,7 @@ function PracticeLogin() {
           >
             {checkoutState === "success"
               ? tr("checkoutCompletedSignInToOpenYour")
-              : tr("yourAccountIsSavedButYourTrial")}
+              : tr("subscriptionPending")}
           </div>
         )}
         <form onSubmit={handleSubmit} className="space-y-4">

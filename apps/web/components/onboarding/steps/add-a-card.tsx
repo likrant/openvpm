@@ -29,7 +29,7 @@ export function AddACardStep({
     register({ onContinue: async () => true });
   }, [register]);
 
-  const unitPrice = subscription.data?.locationUnitPriceMonthlyUsd ?? 79;
+  const unitPrice = subscription.data?.locationUnitPriceMonthlyUsd ?? 99;
   const annualPrice = subscription.data?.annualLocationUnitPriceUsd ?? 790;
   const alreadyHasCard = Boolean(
     subscription.data?.hasSubscription || subscription.data?.hasBillingAccount
@@ -39,7 +39,7 @@ export function AddACardStep({
     <div className="space-y-5">
       <p className="text-sm leading-6 text-slate-600">
         {alreadyHasCard
-          ? tr("billingIsConnectedReviewYourTrialEnd")
+          ? tr("manageSubscription")
           : tr("addPaymentDetailsSecurelyThroughStripeIf")}
       </p>
 
@@ -57,7 +57,7 @@ export function AddACardStep({
           </div>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          {tr("unlimitedStaffIncludedBilledOnlyAfterYour")}
+          {tr("firstMonthStaff")}
         </p>
       </div>
 

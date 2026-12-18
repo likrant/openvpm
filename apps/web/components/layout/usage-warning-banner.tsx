@@ -52,7 +52,7 @@ export function UsageWarningBanner() {
     }}>
       <summary className="cursor-pointer">{status.data.preview.ended ? tr("previewEnded") : tr("previewAllowances")}</summary>
       {!status.data.preview.ended && <PreviewAllotments remaining={status.data.preview.remaining} />}
-      <p>{tr("askYourAdministratorToStartTheFree")}</p>
+      <p>{tr("askAdminOffer")}</p>
     </details>;
   }
   if (!status.data || notices.length === 0 || dismissed) return null;
