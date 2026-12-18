@@ -7,7 +7,6 @@ import Link from "next/link";
 import { CalendarPlus, CreditCard, UserPlus } from "lucide-react";
 import { FirstDayRecommendations } from "@/components/onboarding/first-day-recommendations";
 import { trpc } from "@/lib/trpc";
-import { TRIAL_DAYS } from "@/lib/billing/plans";
 import type { JourneyState, StepHandle } from "../journey-types";
 
 /**
@@ -53,13 +52,13 @@ export function AllSetStep({
               {tr("yourClinicIsOpenInPreviewWith")}
             </p>
             <p className="mt-1">
-              {subscription.data?.previewRemaining ? tr("useAISendVisitFormsAndClient") : tr("yourPreviewLetsYouAddRealClients", { tRIALDAYS: String(TRIAL_DAYS) })}
+              {tr("subscribeToKeepRecords")}
             </p>
             {subscription.data?.previewRemaining ? <StartFreeTrial resumeSetup /> : <Link
               href="/settings?tab=billing&from=setup"
               className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
             >
-              {tr("startMyFreeTrialNow")}
+              {tr("choosePlan")}
             </Link>}
           </div>
         </div>

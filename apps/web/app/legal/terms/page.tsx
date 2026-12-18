@@ -33,10 +33,10 @@ export default function TermsPage() {
         {tr("yourPracticesRecordsAreYoursYouCan")}
       </p>
 
-      <h2>{tr("feesAndTrials")}</h2>
+      <h2>{tr("subscriptionFees")}</h2>
       <ul>
         <li>
-          {tr("newPracticesGetAFreeTrialWe")}
+          {tr("monthlyTerms")}
         </li>
         <li>
           {tr("paidPlansAreBilledThroughStripeAt")}

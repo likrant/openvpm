@@ -74,7 +74,7 @@ import { useCurrencyFormatter } from "@/lib/locale/useCurrency";
 import { formatDateInputForTimeZone } from "@/lib/date-input";
 import { isSafeCheckoutRedirectUrl } from "@/lib/checkout-redirect";
 import { checkoutReturnFrom, withCheckoutReturn } from "@/lib/checkout-return";
-import { TRIAL_DAYS } from "@/lib/billing/plans";
+import { CLOUD_FIRST_MONTH_USD } from "@/lib/billing/catalog";
 import { trialCalendarDaysLeft } from "@/lib/billing/trial-days";
 import { CloudBillingCadencePicker } from "@/components/billing/cloud-billing-cadence-picker";
 import { UsageCard } from "@/components/billing/usage-card";
@@ -1615,8 +1615,8 @@ function BillingTab() {
     .filter((option) => option.purchasable)
     .map((option) => option.cadence);
   const firstActivation = !data.hasSubscription;
-  const pendingTrial = firstActivation && !data.trialEndsAt && data.billingStatus === "none";
-  const previewEnded = pendingTrial && !!data.previewEndsAt && !data.previewActive;
+  const pendingActivation = firstActivation && !data.hasBillingAccount && !data.trialEndsAt && data.billingStatus === "none";
+  const previewEnded = pendingActivation && !!data.previewEndsAt && !data.previewActive;
   const checkoutStatus = searchParams.get("checkout");
   // Only surface the sync note when something actually needs attention.
   const showSyncNote =
@@ -1626,11 +1626,11 @@ function BillingTab() {
 
   return (
     <div className="min-w-0 w-full max-w-full space-y-6">
-      {checkoutStatus === "cancelled" && checkoutReturn?.from === "signup" && pendingTrial ? (
+      {checkoutStatus === "cancelled" && checkoutReturn?.from === "signup" && pendingActivation ? (
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
           <p className="font-medium">{tr("yourClinicIsSaved")}</p>
           <p className="mt-1 text-muted-foreground">
-            {tr("checkoutWasCanceledAndNothingWasCharged", { tRIALDAYS: String(TRIAL_DAYS) })}
+            {tr("checkoutWasCanceledAndNothingWasCharged")}
           </p>
         </div>
       ) : checkoutStatus === "cancelled" ? (
@@ -1651,7 +1651,7 @@ function BillingTab() {
             {data.hasFullAccess
               ? tr("yourSubscriptionIsConfirmed")
               : checkoutReturn?.from === "signup"
-                ? tr("openVPMIsConfirmingYourTrialWithStripe")
+                ? tr("confirmingSubscription")
                 : tr("openVPMIsConfirmingTheSubscriptionNow")}
           </p>
         </div>
@@ -1671,29 +1671,25 @@ function BillingTab() {
                 <Badge
                   variant={data.billingStatus === "active" ? "success" : "info"}
                 >
-                  {pendingTrial
-                    ? tr("trialNotStarted")
+                  {pendingActivation
+                    ? tr("pendingCheckout")
                     : data.billingStatus === "trialing"
                     ? tr("trialDaysLeft", { count: daysLeft })
                     : data.billingStatus.replace("_", " ")}
                 </Badge>
               </div>
               <h3 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
-                {pendingTrial
-                  ? tr("startYourFreeTrial")
+                {pendingActivation
+                  ? tr("startSubscription")
                   : firstActivation
                   ? tr("activateYourAccount")
                   : tr("yourCloudSubscription")}
               </h3>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                {pendingTrial && data.previewActive && data.previewRemaining
-                  ? tr("yourPreviewIncludesTheAllowancesBelowStart")
-                  : pendingTrial && data.previewActive
-                  ? tr("yourSetupIsSavedAddYourCard", { tRIALDAYS: String(TRIAL_DAYS) })
-                  : previewEnded
-                  ? tr("yourPreviewHasEndedAndEverythingYou", { tRIALDAYS: String(TRIAL_DAYS) })
-                  : pendingTrial
-                  ? tr("addYourCardSecurelyInStripeCheckout", { tRIALDAYS: String(TRIAL_DAYS) })
+                {previewEnded
+                  ? tr("previewEndedSubscribe")
+                  : pendingActivation
+                  ? tr("completeCheckout")
                   : firstActivation
                   ? tr("chooseABillingScheduleThenAddYour")
                   : tr("keepsYourClinicWorkspaceActiveWithUnlimited", { value: String(currentPlan?.name ?? "Cloud") })}
@@ -1740,8 +1736,10 @@ function BillingTab() {
                       : tr("billedMonthly", { estimatedMonthlyBase: String(data.estimatedMonthlyBase) })}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {pendingTrial
-                      ? tr("freeForDaysThenAutomaticBillingAt", { tRIALDAYS: String(TRIAL_DAYS) })
+                    {pendingActivation
+                      ? selectedCadence === "month"
+                        ? tr("monthlyRenewal", { price: (CLOUD_FIRST_MONTH_USD * Math.max(1, data.locationCount)).toFixed(2) })
+                        : tr("annualRenewal")
                       : data.billingStatus === "trialing"
                       ? tr("trialPaymentNotice", { count: daysLeft })
                       : tr("stripeSecurelyCollectsAndStoresYourPayment")}
@@ -1774,8 +1772,8 @@ function BillingTab() {
               <div>
                 <p className="text-sm font-medium">
                   {data.currentBillingCadence === "year"
-                    ? tr("perYear", { estimatedAnnualBase: String(data.estimatedAnnualBase) })
-                    : tr("perMonth", { estimatedMonthlyBase: String(data.estimatedMonthlyBase) })}
+                    ? tr("annualBilling")
+                    : tr("cloudBilling")}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {tr("updatePaymentDetailsInvoicesOrCancellationSecurely")}

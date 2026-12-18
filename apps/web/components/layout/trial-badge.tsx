@@ -109,7 +109,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
       >
         <Clock className="h-3.5 w-3.5" />
-        {previewTimeLeftLabel(tr, data.previewEndsAt)} {tr("startFreeTrial")}
+        {previewTimeLeftLabel(tr, data.previewEndsAt)} {tr("subscribe")}
       </Link>
     );
   }
@@ -121,7 +121,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
       >
         <CreditCard className="h-3.5 w-3.5" />
-        {tr("startTrialAddACard")}
+        {tr("choosePlan")}
       </Link>
     );
   }

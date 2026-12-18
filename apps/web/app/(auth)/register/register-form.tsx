@@ -671,7 +671,7 @@ function RegisterPageInner({
             </button>
             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-4">
               <p className="text-center text-xs text-slate-500">
-                {previewFirst ? tr("noCardNeededToLookAround") : cardFirst ? tr("cardRequiredNoChargeToday") : hostedBilling ? tr("noCardRequired") : tr("freeToSelfHost")}
+                {previewFirst ? tr("noCardNeededToLookAround") : cardFirst ? tr("cardRequiredOffer") : hostedBilling ? tr("noCardRequired") : tr("freeToSelfHost")}
               </p>
               <Button
                 type="button"
@@ -716,7 +716,7 @@ function RegisterPageInner({
             {previewFirst
               ? tr("nextExploreYourWorkspaceWithSampleData")
               : cardFirst
-              ? tr("nextAddYourCardSecurelyThroughStripe")
+              ? tr("firstMonthStripe")
               : hostedBilling
                 ? tr("yourFreeTrialStartsImmediately")
                 : tr("yourSelfHostedWorkspaceIsFree")}
@@ -848,16 +848,16 @@ function RegisterPageInner({
 
             <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              {hostedBilling ? tr("freeForDays", { trialDays }) : tr("freeOpenSourceSoftware")}
+              {hostedBilling && !cardRequired ? tr("freeForDays", { trialDays }) : hostedBilling ? "" : tr("freeOpenSourceSoftware")}
               {" "}
-              {previewFirst ? tr("noCardNeededToLookAround") : cardFirst ? tr("cardRequiredNoChargeToday") : hostedBilling ? tr("noCreditCardRequired") : ""}
+              {previewFirst ? tr("noCardNeededToLookAround") : cardFirst ? tr("cardRequiredOffer") : hostedBilling ? tr("noCreditCardRequired") : ""}
             </p>
 
             {cardFirst && (
               <p className="text-center text-xs leading-5 text-slate-500">
-                {tr.rich("trialPricing", {
+                {tr.rich("renewalPricing", {
                   pricing: (chunks) => <a href="https://openvpm.com/pricing" className="underline" target="_blank" rel="noreferrer">{chunks}</a>,
-                  days: String(trialDays), price: String(monthlyPriceUsd),
+                  price: String(monthlyPriceUsd),
                 })}
               </p>
             )}

@@ -44,7 +44,7 @@ export function CloudBillingCadencePicker({
         {tr("chooseABillingSchedule")}
       </legend>
       <p className="mt-1 text-sm text-muted-foreground">
-        {tr("oneCloudPlanWithUnlimitedStaffAnnual")}
+        {tr("perLocationPlan")}
       </p>
 
       <div className="mt-4 grid min-w-0 w-full max-w-full gap-3 sm:grid-cols-2">
@@ -88,13 +88,13 @@ export function CloudBillingCadencePicker({
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
                     {savings > 0 ? (
-                      <Badge variant="success">{tr("save")} {dollars(savings)}</Badge>
+                      <Badge variant="success">{tr("annualSavings", { amount: dollars(savings) })}</Badge>
                     ) : null}
                   </div>
                   <div>
-                    <CardTitle className="text-base">{option.name}</CardTitle>
+                    <CardTitle className="text-base">{option.cadence === "year" ? tr("annual") : tr("monthly")}</CardTitle>
                     <CardDescription className="mt-1">
-                      {option.supportingText}
+                      {option.cadence === "year" ? tr("annualDetail") : tr("monthlyDetail")}
                     </CardDescription>
                   </div>
                 </CardHeader>
@@ -104,7 +104,7 @@ export function CloudBillingCadencePicker({
                       {dollars(total)}
                     </span>
                     <span className="ml-1 text-sm text-muted-foreground">
-                      {option.shortIntervalLabel}
+                      {option.cadence === "year" ? tr("yearUnit") : tr("monthUnit")}
                     </span>
                     {normalizedLocationCount > 1 ? (
                       <p className="mt-1 text-xs text-muted-foreground">
