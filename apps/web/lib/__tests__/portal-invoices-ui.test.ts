@@ -52,7 +52,7 @@ describe("portal invoices UI", () => {
     expect(source).toContain(
       'import { formatPortalDate } from "@/lib/portal/date"',
     );
-    expect(source).toContain("return formatPortalDate(d, country, timeZone)");
+    expect(source).toContain("formatPortalDate(d, country, timeZone, locale)");
     expect(source).toContain(
       "formatDate(inv.createdAt, inv.country, inv.timezone)",
     );

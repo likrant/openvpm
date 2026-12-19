@@ -282,7 +282,7 @@ describe("patient detail UI states", () => {
     expect(source).toContain("formatClinicalDate(vax.administeredAt, timeZone");
     expect(source).toContain("formatClinicalDate(vax.nextDueDate, timeZone");
     expect(source).toContain(
-      "formatClinicalDate(v.administeredAt, recordsTimeZone",
+      "pdfDate(v.administeredAt, recordsTimeZone",
     );
     expect(source).toContain("formatClinicalDate(n.createdAt, recordsTimeZone");
     expect(source).toContain("practiceName: recordsPracticeName");
@@ -290,7 +290,7 @@ describe("patient detail UI states", () => {
       "practicePhone: recordsPracticePhone ?? undefined",
     );
     expect(source).toContain(
-      "generatedDate: formatClinicalDate(new Date(), recordsTimeZone)",
+      "generatedDate: pdfDate(new Date(), recordsTimeZone)",
     );
     expect(source).not.toContain(
       "const recordsTimeZone = recordsSettings?.timezone",

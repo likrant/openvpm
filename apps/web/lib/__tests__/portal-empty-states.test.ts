@@ -65,11 +65,11 @@ describe("portal empty states", () => {
     expect(home).toContain(
       'import { calculatePortalAge } from "@/lib/portal/date"',
     );
-    expect(home).toContain("calculatePortalAge(pet.dob)");
+    expect(home).toContain("calculatePortalAge(pet.dob, undefined, locale)");
     expect(home).not.toContain("new Date(dob)");
     expect(petDetail).toContain("formatPortalDate");
     expect(petDetail).toContain(
-      "return formatPortalDate(d, undefined, timeZone)",
+      "formatPortalDate(d, undefined, timeZone, locale)",
     );
     expect(petDetail).toContain(
       "formatDate(v.administeredAt, practiceTimeZone)",
@@ -80,7 +80,7 @@ describe("portal empty states", () => {
     expect(petDetail).toContain(
       "portalCalendarDayDifference(\n      nextDue,\n      new Date(),\n      practiceTimeZone",
     );
-    expect(petDetail).toContain("calculatePortalAge(data.dob)");
+    expect(petDetail).toContain("calculatePortalAge(data.dob, undefined, locale)");
     expect(petDetail).not.toContain("new Date(nextDue)");
     expect(petDetail).not.toContain("new Date(dob)");
   });
@@ -105,7 +105,7 @@ describe("portal empty states", () => {
     expect(appointments).toContain('title="No past appointments"');
     expect(appointments).toContain('label: "Request appointment"');
     expect(appointments).toContain(
-      "formatStatusLabel(status: string, isClientRequest: boolean)",
+      "formatStatusLabel = (status: string, isClientRequest: boolean)",
     );
     expect(appointments).toContain('status === "scheduled" && isClientRequest');
     expect(appointments).toContain("Requested — awaiting confirmation");
@@ -119,10 +119,10 @@ describe("portal empty states", () => {
       'import { formatPortalDateTime } from "@/lib/portal/date"',
     );
     expect(appointments).toContain(
-      "function formatDateTime(d: string | Date, timeZone?: string | null)",
+      "formatDateTime = (d: string | Date, timeZone?: string | null)",
     );
     expect(appointments).toContain(
-      "return formatPortalDateTime(d, undefined, timeZone)",
+      "formatPortalDateTime(d, undefined, timeZone, locale)",
     );
     expect(appointments).toContain(
       "formatDateTime(appt.startTime, appt.timezone)",

@@ -41,7 +41,7 @@ describe("prescription lifecycle UI safety", () => {
       "app/(dashboard)/patients/[id]/page.tsx",
       "utf8",
     );
-    expect(source).toContain('status: rx.effectiveStatus ?? "active"');
+    expect(source).toContain('status: recordLabel("rxStatus", rx.effectiveStatus ?? "active")');
     expect(source).not.toContain('status: rx.status ?? "active"');
   });
 });
