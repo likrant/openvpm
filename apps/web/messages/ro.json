@@ -5186,6 +5186,8 @@
     "continueSecurely": "Continuați în siguranță"
   },
   "appPortalTokenAppointments": {
+    "requestedStatus": "Solicitată — în așteptarea confirmării",
+    "appointmentState": "{status, select, scheduled {Programată} confirmed {Confirmată} checked_in {Sosit} in_exam {În consultație} checked_out {Încheiată} no_show {Neprezentare} cancelled {Anulată} other {{status}}}",
     "unableToLoadAppointments": "Nu s-a putut încărca vizitele programate",
     "pleaseRefreshThisPageOrContactYour": "Vă rugăm să reîmprospătați această pagină sau să contactați clinica în cazul în care link-ul portal a expirat.",
     "backToPortal": "Înapoi la portal",
@@ -5286,6 +5288,7 @@
     "send": "Trimite"
   },
   "appPortalTokenInvoices": {
+    "invoiceState": "{status, select, draft {Ciornă} sent {Trimisă} paid {Plătită} overdue {Restantă} void {Anulată} estimate {Estimare} other {{status}}}",
     "unableToStartPayment": "Nu s-a putut începe plata",
     "openingSecureCheckout": "Deschiderea seifului securizat…",
     "paySecurelyOnline": "Plătește în siguranță online",

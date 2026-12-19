@@ -10,6 +10,8 @@ export const DEFAULT_LANGUAGE: Language = "en";
 
 /** Cookie set by the language switcher. Contributors can also set it directly. */
 export const LOCALE_COOKIE = "NEXT_LOCALE";
+/** Browser-only preference scoped to the client portal. */
+export const PORTAL_LOCALE_COOKIE = "PORTAL_LOCALE";
 
 export const LOCALE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 

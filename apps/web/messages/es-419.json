@@ -5186,6 +5186,8 @@
     "continueSecurely": "Continúe seguro"
   },
   "appPortalTokenAppointments": {
+    "requestedStatus": "Solicitada — pendiente de confirmación",
+    "appointmentState": "{status, select, scheduled {Programada} confirmed {Confirmada} checked_in {Llegó} in_exam {En consulta} checked_out {Completada} no_show {No asistió} cancelled {Cancelada} other {{status}}}",
     "unableToLoadAppointments": "No se puede cargar las citas",
     "pleaseRefreshThisPageOrContactYour": "Por favor, refrescar esta página o ponerse en contacto con su clínica si el enlace del portal ha expirado.",
     "backToPortal": "Volver al portal",
@@ -5286,6 +5288,7 @@
     "send": "Enviar"
   },
   "appPortalTokenInvoices": {
+    "invoiceState": "{status, select, draft {Borrador} sent {Enviada} paid {Pagada} overdue {Vencida} void {Anulada} estimate {Presupuesto} other {{status}}}",
     "unableToStartPayment": "Incapaz de iniciar el pago",
     "openingSecureCheckout": "Abrir el registro seguro…",
     "paySecurelyOnline": "Pagar seguro en línea",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, MessageSquare, Send } from "lucide-react";
@@ -12,6 +12,7 @@ import { COMMUNICATION_CONTENT_MAX_LENGTH } from "@/lib/communications/policy";
 
 export default function PortalMessagesPage() {
   const tr = useTranslations("appPortalTokenMessages");
+  const locale = useLocale();
   const [content, setContent] = useState("");
   const utils = trpc.useUtils();
 
@@ -157,7 +158,8 @@ export default function PortalMessagesPage() {
                       {formatPortalDateTime(
                         message.createdAt,
                         undefined,
-                        data.timezone
+                        data.timezone,
+                        locale
                       )}
                     </p>
                   </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -28,24 +28,15 @@ const statusStyles: Record<string, string> = {
 
 const speciesEmoji: Record<string, string> = PATIENT_SPECIES_EMOJI;
 
-function formatDateTime(d: string | Date, timeZone?: string | null): string {
-  return formatPortalDateTime(d, undefined, timeZone);
-}
-
-function formatStatusLabel(status: string, isClientRequest: boolean): string {
-  // `scheduled` is the internal state for a request that clinic staff have
-  // not yet confirmed with the owner only when the server identified its
-  // request origin. A staff-created scheduled visit is already scheduled.
-  if (status === "scheduled" && isClientRequest) {
-    return "Requested — awaiting confirmation";
-  }
-  // Pet-owner wording: "checked out" is clinic jargon.
-  if (status === "checked_out") return "Completed";
-  return status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
 export default function AppointmentsPage() {
   const tr = useTranslations("appPortalTokenAppointments");
+  const locale = useLocale();
+  const formatDateTime = (d: string | Date, timeZone?: string | null) =>
+    formatPortalDateTime(d, undefined, timeZone, locale);
+  const formatStatusLabel = (status: string, isClientRequest: boolean) =>
+    status === "scheduled" && isClientRequest
+      ? tr("requestedStatus")
+      : tr("appointmentState", { status });
   const router = useRouter();
 
   const { data, isLoading, error } = trpc.portal.getAppointments.useQuery({});

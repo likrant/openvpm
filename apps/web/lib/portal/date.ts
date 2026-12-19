@@ -76,7 +76,8 @@ export function parsePortalDate(value: string | Date | null | undefined): Date |
 export function formatPortalDate(
   value: string | Date | null | undefined,
   country?: string | null,
-  timeZone?: string | null
+  timeZone?: string | null,
+  language?: string | null,
 ): string {
   const date = parsePortalDate(value);
   if (!date) return "N/A";
@@ -92,7 +93,7 @@ export function formatPortalDate(
     !(typeof value === "string" && DATE_ONLY_RE.test(value.trim()))
   ) {
     try {
-      return date.toLocaleDateString(localeForCountry(country), {
+      return date.toLocaleDateString(language ?? localeForCountry(country), {
         ...options,
         timeZone,
       });
@@ -101,13 +102,14 @@ export function formatPortalDate(
     }
   }
 
-  return date.toLocaleDateString(localeForCountry(country), options);
+  return date.toLocaleDateString(language ?? localeForCountry(country), options);
 }
 
 export function formatPortalDateTime(
   value: string | Date | null | undefined,
   country?: string | null,
-  timeZone?: string | null
+  timeZone?: string | null,
+  language?: string | null,
 ): string {
   if (!value) return "N/A";
 
@@ -124,12 +126,12 @@ export function formatPortalDateTime(
   };
 
   try {
-    return date.toLocaleString(localeForCountry(country), {
+    return date.toLocaleString(language ?? localeForCountry(country), {
       ...options,
       timeZone: timeZone ?? undefined,
     });
   } catch {
-    return date.toLocaleString(localeForCountry(country), options);
+    return date.toLocaleString(language ?? localeForCountry(country), options);
   }
 }
 
@@ -152,10 +154,11 @@ export function portalCalendarDayDifference(
 
 export function calculatePortalAge(
   dob: string | Date | null | undefined,
-  now = new Date()
+  now = new Date(),
+  language?: string | null,
 ): string {
   const birth = parsePortalDate(dob);
-  if (!birth) return "Unknown age";
+  if (!birth) return language && language !== "en" ? "—" : "Unknown age";
 
   let totalMonths =
     (now.getFullYear() - birth.getFullYear()) * 12 +
@@ -165,6 +168,11 @@ export function calculatePortalAge(
   }
   totalMonths = Math.max(0, totalMonths);
 
+  if (language && language !== "en") {
+    const unit = totalMonths < 12 ? "month" : "year";
+    const value = totalMonths < 12 ? totalMonths : Math.floor(totalMonths / 12);
+    return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(value);
+  }
   if (totalMonths < 12) {
     return `${totalMonths} month${totalMonths !== 1 ? "s" : ""} old`;
   }

@@ -3,6 +3,12 @@ import { DEFAULT_LANGUAGE } from "../config";
 import { resolveLanguage } from "../resolve";
 
 describe("resolveLanguage", () => {
+  it("prefers a valid portal-scoped choice and otherwise retains normal fallbacks", () => {
+    expect(resolveLanguage({ portalCookie: "uk", cookie: "en", acceptLanguage: "ro" })).toBe("uk");
+    expect(resolveLanguage({ portalCookie: "invalid", cookie: "it", acceptLanguage: "ro" })).toBe("it");
+    expect(resolveLanguage({ portalCookie: null, acceptLanguage: "uk-UA,uk;q=0.9" })).toBe("uk");
+  });
+
   it("lets a supported cookie win over Accept-Language", () => {
     expect(
       resolveLanguage({

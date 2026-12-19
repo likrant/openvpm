@@ -5186,6 +5186,8 @@
     "continueSecurely": "Continue securely"
   },
   "appPortalTokenAppointments": {
+    "requestedStatus": "Requested — awaiting confirmation",
+    "appointmentState": "{status, select, scheduled {Scheduled} confirmed {Confirmed} checked_in {Checked in} in_exam {In exam} checked_out {Completed} no_show {Missed} cancelled {Cancelled} other {{status}}}",
     "unableToLoadAppointments": "Unable to load appointments",
     "pleaseRefreshThisPageOrContactYour": "Please refresh this page or contact your clinic if the portal link has expired.",
     "backToPortal": "Back to portal",
@@ -5286,6 +5288,7 @@
     "send": "Send"
   },
   "appPortalTokenInvoices": {
+    "invoiceState": "{status, select, draft {Draft} sent {Sent} paid {Paid} overdue {Overdue} void {Void} estimate {Estimate} other {{status}}}",
     "unableToStartPayment": "Unable to start payment",
     "openingSecureCheckout": "Opening secure checkout...",
     "paySecurelyOnline": "Pay securely online",

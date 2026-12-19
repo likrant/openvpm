@@ -5186,6 +5186,8 @@
     "continueSecurely": "Продовжити безпечно"
   },
   "appPortalTokenAppointments": {
+    "requestedStatus": "Запит надіслано — очікує підтвердження",
+    "appointmentState": "{status, select, scheduled {Заплановано} confirmed {Підтверджено} checked_in {Прибули} in_exam {Триває огляд} checked_out {Завершено} no_show {Не з’явилися} cancelled {Скасовано} other {{status}}}",
     "unableToLoadAppointments": "Не вдається завантажити прийоми",
     "pleaseRefreshThisPageOrContactYour": "Будь ласка, оновіть цю сторінку або зв'яжіться з вашою клінікою, якщо посилання на портал викривлене.",
     "backToPortal": "Назад до порталу",
@@ -5286,6 +5288,7 @@
     "send": "Відправити"
   },
   "appPortalTokenInvoices": {
+    "invoiceState": "{status, select, draft {Чернетка} sent {Надіслано} paid {Сплачено} overdue {Прострочено} void {Анульовано} estimate {Попередній розрахунок} other {{status}}}",
     "unableToStartPayment": "Неможливо почати оплату",
     "openingSecureCheckout": "Відкривається безпечної оплати...",
     "paySecurelyOnline": "Оплата безпечно онлайн",

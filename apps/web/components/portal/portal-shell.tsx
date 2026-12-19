@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { PawMark } from "@/components/brand/paw-mark";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { trpc } from "@/lib/trpc";
 import { hexToHslString, initials } from "@/lib/utils";
 import { DEFAULT_PORTAL_BRAND_COLOR } from "@/lib/portal/branding";
@@ -80,16 +81,19 @@ export function PortalShell({ children }: { children: ReactNode }) {
               <p className="text-sm font-medium text-primary">{tr("petPortal")}</p>
             </div>
           </div>
-          {client.data ? (
-            <button
-              type="button"
-              onClick={signOut}
-              disabled={signingOut}
-              className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-800 disabled:opacity-60"
-            >
-              {signingOut ? tr("signingOut") : tr("signOut")}
-            </button>
-          ) : null}
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <LanguageSwitcher compact scope="portal" />
+            {client.data ? (
+              <button
+                type="button"
+                onClick={signOut}
+                disabled={signingOut}
+                className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-800 disabled:opacity-60"
+              >
+                {signingOut ? tr("signingOut") : tr("signOut")}
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
       <main id="main-content" className="mx-auto max-w-4xl px-4 py-6">
