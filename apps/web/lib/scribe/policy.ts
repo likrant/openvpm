@@ -1,4 +1,5 @@
 import type { SoapDraft } from "@/lib/ai/soap-draft";
+import type { ScribeLanguage } from "./language";
 
 /**
  * Limits and formatting shared by the Scribe page and its server route. Kept
@@ -19,9 +20,24 @@ export const SCRIBE_SECTIONS = [
   { key: "plan", label: "Plan" },
 ] as const satisfies ReadonlyArray<{ key: keyof SoapDraft; label: string }>;
 
+const SECTION_LABELS: Record<ScribeLanguage, readonly [string, string, string, string]> = {
+  en: ["Subjective", "Objective", "Assessment", "Plan"],
+  uk: ["Скарги й анамнез", "Об’єктивні дані", "Оцінка стану", "План"],
+  ro: ["Date subiective", "Date obiective", "Evaluare clinică", "Plan"],
+  it: ["Dati soggettivi", "Dati oggettivi", "Valutazione clinica", "Piano clinico"],
+  "es-419": ["Datos subjetivos", "Datos objetivos", "Evaluación clínica", "Plan"],
+};
+
+export function scribeSections(language: ScribeLanguage = "en") {
+  return SCRIBE_SECTIONS.map((section, index) => ({
+    key: section.key,
+    label: SECTION_LABELS[language][index]!,
+  }));
+}
+
 /** Plain-text note for pasting into another record system. */
-export function formatScribeNote(draft: SoapDraft): string {
-  return SCRIBE_SECTIONS.filter(({ key }) => draft[key].trim().length > 0)
+export function formatScribeNote(draft: SoapDraft, language: ScribeLanguage = "en"): string {
+  return scribeSections(language).filter(({ key }) => draft[key].trim().length > 0)
     .map(({ key, label }) => `${label}\n${draft[key].trim()}`)
     .join("\n\n");
 }

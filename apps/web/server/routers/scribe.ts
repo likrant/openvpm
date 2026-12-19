@@ -27,6 +27,7 @@ import {
   scribeRolloutEnabled,
 } from "@/lib/scribe/availability";
 import { draftScribeNote } from "@/lib/scribe/draft";
+import { SCRIBE_LANGUAGES } from "@/lib/scribe/language";
 import { loadScribeVocabulary } from "@/lib/scribe/vocabulary";
 import {
   activePracticeWhere,
@@ -310,6 +311,7 @@ export const scribeRouter = createRouter({
            * pasted or typed transcript is an AI action.
            */
           recordingKey: z.string().uuid().optional(),
+          language: z.enum(SCRIBE_LANGUAGES).optional(),
         })
         .strict(),
     )
@@ -443,8 +445,8 @@ export const scribeRouter = createRouter({
   draftVisitNote: protectedProcedure
     .use(requireRole("admin", "veterinarian"))
     .use(requireFeature("agent"))
-    .input(z.object({ appointmentId: z.string().guid() }).strict())
-    .mutation(async ({ ctx, input }) => draftVisitNote(ctx, input.appointmentId)),
+    .input(z.object({ appointmentId: z.string().guid(), language: z.enum(SCRIBE_LANGUAGES).optional() }).strict())
+    .mutation(async ({ ctx, input }) => draftVisitNote(ctx, input.appointmentId, input.language)),
 
   /** Throw away the visit's transcript and stop any phone recording. */
   clearVisitTranscript: protectedProcedure

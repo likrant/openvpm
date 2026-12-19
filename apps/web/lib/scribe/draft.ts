@@ -14,6 +14,7 @@ import {
   type SoapDraftContext,
 } from "@/lib/ai/soap-draft";
 import { withCommonDrugNames } from "./drug-names";
+import { SCRIBE_LANGUAGE_NAMES, type ScribeLanguage } from "./language";
 
 /**
  * Scribe turns what was said in a visit into a SOAP draft the clinician
@@ -38,6 +39,7 @@ Rules:
 
 export interface ScribeDraftInput {
   transcript: string;
+  language?: ScribeLanguage;
   patientName?: string;
   species?: string;
   /** The visit's chart, when Scribe runs inside a visit. */
@@ -48,6 +50,7 @@ export interface ScribeDraftInput {
 
 export function buildScribePrompt(input: ScribeDraftInput): string {
   let prompt = "Write a SOAP note from this veterinary visit transcript.\n";
+  prompt += `Write all four JSON values in ${SCRIBE_LANGUAGE_NAMES[input.language ?? "en"]}, regardless of the transcript language. Preserve patient names, drug names, numbers and units as spoken.\n`;
   const patientName = input.patientName?.trim();
   const species = input.species?.trim();
   if (input.chart) {

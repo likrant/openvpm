@@ -302,8 +302,9 @@ integration("Scribe in a visit", () => {
         assessment: "",
         plan: "Maropitant.",
       });
-      await caller().scribe.draftVisitNote({ appointmentId: visit!.id });
+      await caller().scribe.draftVisitNote({ appointmentId: visit!.id, language: "uk" });
       const draftInput = mocks.draftScribeNote.mock.calls[0]![0];
+      expect(draftInput.language).toBe("uk");
       expect(draftInput.transcript).toContain("Starting maropitant");
       expect(draftInput.chart.patient.name).toBe("Bella");
       expect(draftInput.chart.allergies).toEqual([

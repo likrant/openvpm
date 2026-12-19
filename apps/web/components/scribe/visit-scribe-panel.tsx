@@ -22,6 +22,7 @@ import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
 import { SCRIBE_MAX_RECORDING_SECONDS } from "@/lib/scribe/audio";
+import { scribeDocumentLanguage } from "@/lib/scribe/language";
 import {
   canUseScribeRole,
   scribeRolloutEnabled,
@@ -246,7 +247,7 @@ export function VisitScribePanel({
       }
       draftStartedEmptyRef.current = !noteHasTextRef.current;
       setHeldDraft(null);
-      draftMutate({ appointmentId });
+      draftMutate({ appointmentId, language: scribeDocumentLanguage() });
     },
     [appointmentId, draftMutate, draftPending],
   );

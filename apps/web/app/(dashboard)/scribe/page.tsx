@@ -24,6 +24,7 @@ import { FormField } from "@/components/ui/form-field";
 import { EmptyState } from "@/components/common/empty-state";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
 import { SCRIBE_MAX_RECORDING_SECONDS } from "@/lib/scribe/audio";
+import { scribeDocumentLanguage, type ScribeLanguage } from "@/lib/scribe/language";
 import {
   canUseScribeRole,
   scribeRolloutEnabled,
@@ -31,7 +32,7 @@ import {
 import {
   formatScribeNote,
   SCRIBE_PATIENT_NAME_MAX_LENGTH,
-  SCRIBE_SECTIONS,
+  scribeSections,
   SCRIBE_SPECIES_MAX_LENGTH,
   SCRIBE_TRANSCRIPT_MAX_LENGTH,
 } from "@/lib/scribe/policy";
@@ -209,6 +210,8 @@ function ScribeTool({
   aiBlocked: { needsCard: boolean; message: string } | null;
   canManage: boolean;
 }) {
+  const [language, setLanguage] = useState<ScribeLanguage>("en");
+  useEffect(() => setLanguage(scribeDocumentLanguage()), []);
   const [patientName, setPatientName] = useState("");
   const [species, setSpecies] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -281,7 +284,7 @@ function ScribeTool({
   // The page keeps nothing once you leave, so warn before work is lost.
   // Once the whole note has been copied out (and not changed since), leaving
   // loses nothing, so the warning would only get in the way.
-  const copiedFullNote = copiedNote !== null && draft !== null && copiedNote === formatScribeNote(draft);
+  const copiedFullNote = copiedNote !== null && draft !== null && copiedNote === formatScribeNote(draft, language);
   useUnsavedChangesGuard(
     recorder.busy || ((transcriptLength > 0 || draft !== null) && !copiedFullNote),
     "This recording, transcript and note are not saved anywhere. Leave without copying them?",
@@ -289,7 +292,10 @@ function ScribeTool({
 
   const draftMutate = draftNote.mutate;
   const sendDraft = useCallback(() => {
+    const selectedLanguage = scribeDocumentLanguage();
+    setLanguage(selectedLanguage);
     draftMutate({
+      language: selectedLanguage,
       transcript: transcript.trim(),
       patientName: patientName.trim() || undefined,
       species: species.trim() || undefined,
@@ -635,12 +641,12 @@ function ScribeTool({
             </div>
             <Button
               onClick={() => {
-                const note = formatScribeNote(draft);
+                const note = formatScribeNote(draft, language);
                 void copy("all", note).then((ok) => {
                   if (ok) setCopiedNote(note);
                 });
               }}
-              disabled={formatScribeNote(draft).length === 0}
+              disabled={formatScribeNote(draft, language).length === 0}
             >
               {copied === "all" ? (
                 <Check className="mr-2 h-4 w-4" />
@@ -650,7 +656,7 @@ function ScribeTool({
               {copied === "all" ? "Copied" : "Copy full note"}
             </Button>
           </div>
-          {SCRIBE_SECTIONS.map(({ key, label }) => (
+          {scribeSections(language).map(({ key, label }) => (
             <div key={key} className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label
