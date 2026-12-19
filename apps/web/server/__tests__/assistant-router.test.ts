@@ -12,7 +12,7 @@ vi.mock("@/lib/audit", () => ({ recordAuditLog: vi.fn(async () => undefined) }))
 const { assistantRouter } = await import("../routers/assistant");
 
 const practiceId = "00000000-0000-0000-0000-0000000000aa";
-const output = { reply: "Review", intent: "registration", owner: { name: null, phone: null }, patient: { name: "Мокс", species: "dog", breed: null, sex: null, age: null }, missing: [], uncertainty: [] };
+const output = { reply: "Review", intent: "registration", requestedActions: ["client.create", "patient.create"], owner: { name: null, phone: null }, patient: { name: "Мокс", species: "dog", breed: null, sex: null, age: null }, missing: [], uncertainty: [] };
 function caller(role: string) {
   const db: Record<string, unknown> = { transaction: async (fn: (tx: unknown) => unknown) => fn(db), execute: vi.fn(async () => undefined) };
   return assistantRouter.createCaller({ db, session: { user: { id: "00000000-0000-0000-0000-000000000001", email: "test@example.com", role, practiceId } } } as never);

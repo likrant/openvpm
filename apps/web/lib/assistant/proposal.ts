@@ -4,6 +4,7 @@ import { z } from "zod";
 export const assistantProposalSchema = z.object({
   reply: z.string().max(4000),
   intent: z.enum(["registration", "visit_note", "other"]),
+  requestedActions: z.array(z.enum(["client.find", "patient.find", "client.create", "patient.create", "visit.note"])).max(5),
   owner: z.object({ name: z.string().max(200).nullable(), phone: z.string().max(80).nullable() }),
   patient: z.object({ name: z.string().max(200).nullable(), species: z.string().max(80).nullable(), breed: z.string().max(120).nullable(), sex: z.string().max(80).nullable(), age: z.string().max(80).nullable() }),
   missing: z.array(z.string().max(200)).max(12),
@@ -28,7 +29,6 @@ export function decodeAssistantFile(file: { mimeType: string; data: string }): U
 }
 
 /** Server-owned, non-executable action list. No model output can enable a write. */
-export function proposedActions(intent: AssistantProposal["intent"]) {
-  const ids = intent === "registration" ? ["client.create", "patient.create"] as const : intent === "visit_note" ? ["visit.note"] as const : [];
-  return ids.map(id => ({ id, executable: false as const, reason: "not_implemented" as const }));
+export function proposedActions(requested: AssistantProposal["requestedActions"]) {
+  return [...new Set(requested)].map(id => ({ id, executable: false as const, reason: "not_implemented" as const }));
 }

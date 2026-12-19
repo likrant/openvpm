@@ -6422,6 +6422,8 @@
     "proposedAction": "Azione proposta",
     "actionClient": "Crea cliente",
     "actionPatient": "Crea paziente e collegalo al cliente",
-    "actionNote": "Prepara la nota della visita"
+    "actionNote": "Prepara la nota della visita",
+    "actionFindClient": "Cerca cliente",
+    "actionFindPatient": "Cerca paziente"
   }
 }

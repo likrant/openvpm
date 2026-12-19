@@ -73,7 +73,7 @@ function AssistantPanel() {
         [t("ownerName"), p.owner.name], [t("phone"), p.owner.phone], [t("patientName"), p.patient.name],
         [t("species"), p.patient.species], [t("breed"), p.patient.breed], [t("sex"), p.patient.sex], [t("age"), p.patient.age],
       ].filter((entry): entry is [string, string] => Boolean(entry[1]));
-      const actionLabels = { "client.create": t("actionClient"), "patient.create": t("actionPatient"), "visit.note": t("actionNote") };
+      const actionLabels = { "client.find": t("actionFindClient"), "patient.find": t("actionFindPatient"), "client.create": t("actionClient"), "patient.create": t("actionPatient"), "visit.note": t("actionNote") };
       const actions = result.actions.map(action => `${t("proposedAction")}: ${actionLabels[action.id]}`);
       const summary = [p.reply, ...actions, ...entries.map(([key, value]) => `${key}: ${value}`), ...p.missing.map(v => `${t("missing")}: ${v}`), ...p.uncertainty.map(v => `${t("uncertain")}: ${v}`)].join("\n");
       setMessages(previous => [...previous, { role: "user", content: [current, ...files.map(f => f.name)].filter(Boolean).join("\n"), history: current || t("documentSent") }, { role: "assistant", content: summary, history: JSON.stringify(p) }]);
@@ -107,6 +107,6 @@ function AssistantPanel() {
         </div>
       </div>
     </section>
-    <button type="button" aria-label={t("open")} aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><Mic className="h-6 w-6" />{recording && <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-red-500" />}</button>
+    <button type="button" aria-label={t("open")} aria-expanded={open} onClick={() => setOpen(!open)} className="relative flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><Mic className="h-6 w-6" />{recording && <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-red-500" />}</button>
   </div>;
 }

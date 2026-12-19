@@ -6422,6 +6422,8 @@
     "proposedAction": "Acțiune propusă",
     "actionClient": "Creează client",
     "actionPatient": "Creează pacient și leagă-l de client",
-    "actionNote": "Pregătește nota consultației"
+    "actionNote": "Pregătește nota consultației",
+    "actionFindClient": "Caută client",
+    "actionFindPatient": "Caută pacient"
   }
 }

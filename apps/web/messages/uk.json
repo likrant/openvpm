@@ -6422,6 +6422,8 @@
     "proposedAction": "Запропонована дія",
     "actionClient": "Створити клієнта",
     "actionPatient": "Створити пацієнта і прив’язати до клієнта",
-    "actionNote": "Підготувати нотатку прийому"
+    "actionNote": "Підготувати нотатку прийому",
+    "actionFindClient": "Знайти клієнта",
+    "actionFindPatient": "Знайти пацієнта"
   }
 }
