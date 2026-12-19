@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { recordUsageEvent } from "@/lib/billing/usage";
 import type { ModelUsage } from "@/lib/ai/model-usage";
 import { draftScribeNote } from "./draft";
+import type { ScribeLanguage } from "./language";
 import { loadScribeVocabulary } from "./vocabulary";
 import {
   assertMayCallProvider,
@@ -365,6 +366,7 @@ export function scribeVisitPreviewKey(appointmentId: string): string {
 export async function draftVisitNote(
   ctx: ScribeContext,
   appointmentId: string,
+  language?: ScribeLanguage,
 ): Promise<SoapDraft> {
   const visit = await requireOpenVisit(ctx, appointmentId);
   // The whole transcript, never a cut: a transcript stops taking new parts
@@ -402,6 +404,7 @@ export async function draftVisitNote(
       {
         transcript,
         chart,
+        language,
         vocabulary: await loadScribeVocabulary(ctx.db, ctx.practiceId),
       },
       { onUsage: (usage) => (model = usage) },
