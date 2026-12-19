@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -39,16 +39,12 @@ import {
   formatClinicalDate,
   formatClinicalDateTime,
 } from "@/lib/records/clinical-dates";
-import { communicationStatusLabel } from "@/lib/communications/status";
+import { communicationStatusKey } from "@/lib/communications/status";
 
 const speciesEmoji: Record<string, string> = PATIENT_SPECIES_EMOJI;
 
-const communicationChannelLabels = {
-  phone: "Phone",
-  sms: "SMS",
-  email: "Email",
-  portal: "Portal",
-} as const;
+const communicationChannels = ["phone", "sms", "email", "portal"] as const;
+type CommunicationChannel = (typeof communicationChannels)[number];
 
 function canManageClientDetailsRole(role?: string | null): boolean {
   return (
@@ -66,7 +62,7 @@ function canManageWellnessMembershipRole(role?: string | null): boolean {
 function CommunicationChannelIcon({
   channel,
 }: {
-  channel: keyof typeof communicationChannelLabels;
+  channel: CommunicationChannel;
 }) {
   const Icon =
     channel === "sms"
@@ -428,6 +424,8 @@ function ClientFormsPanel({ clientId }: { clientId: string }) {
 
 function CommunicationLogPanel({ clientId }: { clientId: string }) {
   const tr = useTranslations("clientsId");
+  const labels = useTranslations("communicationLogLabels");
+  const locale = useLocale();
   const {
     data: communicationSettings,
     isLoading: settingsLoading,
@@ -482,10 +480,9 @@ function CommunicationLogPanel({ clientId }: { clientId: string }) {
         <div className="mt-4 divide-y divide-border rounded-lg border border-border">
           {communications.map((message) => {
             const channel =
-              message.channel as keyof typeof communicationChannelLabels;
-            const directionLabel =
-              message.direction === "outbound" ? "Outbound" : "Inbound";
-            const statusLabel = communicationStatusLabel(message);
+              message.channel as CommunicationChannel;
+            const directionKey = message.direction === "outbound" ? "outbound" : "inbound";
+            const statusKey = communicationStatusKey(message);
 
             return (
               <article key={message.id} className="p-4">
@@ -494,13 +491,15 @@ function CommunicationLogPanel({ clientId }: { clientId: string }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline" className="gap-1.5">
                         <CommunicationChannelIcon channel={channel} />
-                        {communicationChannelLabels[channel]}
+                        {communicationChannels.includes(channel)
+                          ? labels(channel)
+                          : message.channel}
                       </Badge>
                       <span className="text-xs font-medium uppercase text-muted-foreground">
-                        {directionLabel}
+                        {labels(directionKey)}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {statusLabel}
+                        {statusKey ? labels(statusKey) : message.status?.trim() ?? ""}
                       </span>
                     </div>
                     {message.subject ? (
@@ -514,7 +513,9 @@ function CommunicationLogPanel({ clientId }: { clientId: string }) {
                     <Clock className="h-3.5 w-3.5" />
                     {formatClinicalDateTime(
                       message.createdAt,
-                      verifiedCommunicationSettings.timezone
+                      verifiedCommunicationSettings.timezone,
+                      "--",
+                      locale
                     )}
                   </div>
                 </div>

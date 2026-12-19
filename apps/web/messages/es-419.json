@@ -1,4 +1,22 @@
 {
+  "communicationLogLabels": {
+    "phone": "Teléfono",
+    "sms": "SMS",
+    "email": "Correo electrónico",
+    "portal": "Portal",
+    "inbound": "Entrante",
+    "outbound": "Saliente",
+    "pending": "Pendiente",
+    "sent": "Enviado",
+    "delivered": "Entregado",
+    "read": "Leído",
+    "failed": "Fallido",
+    "deliveryUnknown": "Entrega sin confirmar",
+    "readByClinic": "Leído por la clínica",
+    "unread": "Sin leer",
+    "readByClient": "Leído por el cliente",
+    "deliveredToPortal": "Entregado en el portal"
+  },
   "metadata": {
     "title": "OpenVPM: gestión veterinaria de código abierto",
     "description": "El primer sistema moderno de gestión de clínicas, de código abierto y con API, creado para la comunidad veterinaria. Claro, rápido y gratuito."
