@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -70,10 +71,13 @@ const shots = {
     fit: styles.productImageTop,
   },
 };
-const previewTabs = [
-  { id: "whiteboard", label: "The clinic board" },
-  { id: "visit-clinical-work", label: "The patient record" },
-] as const;
+function getPreviewTabsLabels(tr: ReturnType<typeof useTranslations<"demoDemoLogin">>) {
+  const previewTabs = [
+    { id: "whiteboard", label: tr("labelTheClinicBoard") },
+    { id: "visit-clinical-work", label: tr("labelThePatientRecord") },
+  ] as const;
+  return previewTabs;
+}
 function ProductImage({
   id,
   priority = false,
@@ -96,6 +100,8 @@ function ProductImage({
 }
 
 export function DemoLogin() {
+  const tr = useTranslations("demoDemoLogin");
+  const previewTabs = getPreviewTabsLabels(tr);
   const router = useRouter();
   const searchParams = useSearchParams();
   const visitorId = useFunnelVisitorId();
@@ -109,7 +115,7 @@ export function DemoLogin() {
   const [step, setStep] = useState<"role" | "email">("role");
   const [email, setEmail] = useState("");
   const [previewTab, setPreviewTab] =
-    useState<(typeof previewTabs)[number]["id"]>("whiteboard");
+    useState<(ReturnType<typeof getPreviewTabsLabels>)[number]["id"]>("whiteboard");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
@@ -155,7 +161,7 @@ export function DemoLogin() {
       setError(
         cause instanceof Error
           ? cause.message
-          : "The demo is temporarily unavailable. Please try again.",
+          : tr("theDemoIsTemporarilyUnavailablePleaseTry"),
       );
     } finally {
       submitting.current = false;
@@ -169,7 +175,7 @@ export function DemoLogin() {
       <header className={styles.header}>
         <a
           href="https://openvpm.com"
-          aria-label="OpenVPM home"
+          aria-label={tr("openVPMHome")}
           className={styles.brand}
         >
           <span>
@@ -178,13 +184,13 @@ export function DemoLogin() {
           OpenVPM
         </a>
         <a href="https://openvpm.com" className={styles.backLink}>
-          <ArrowLeft size={15} aria-hidden="true" /> Back to website
+          <ArrowLeft size={15} aria-hidden="true" /> {tr("backToWebsite")}
         </a>
       </header>
       <div className={styles.split}>
-        <section className={styles.formPanel} aria-label="Demo setup">
+        <section className={styles.formPanel} aria-label={tr("demoSetup")}>
           <div className={styles.formInner}>
-            <ol className={styles.progress} aria-label="Your demo setup">
+            <ol className={styles.progress} aria-label={tr("yourDemoSetup")}>
               <li aria-current={step === "role" ? "step" : undefined}>
                 <span>
                   {step === "email" ? (
@@ -193,22 +199,21 @@ export function DemoLogin() {
                     "1"
                   )}
                 </span>
-                Choose a role
+                {tr("chooseARole")}
               </li>
               <li className={styles.progressLine} aria-hidden="true" />
               <li aria-current={step === "email" ? "step" : undefined}>
-                <span>2</span>Your email
+                <span>2</span>{tr("yourEmail")}
               </li>
             </ol>
 
             {step === "role" ? (
               <>
                 <h1 ref={heading} tabIndex={-1}>
-                  A day in your shoes.
+                  {tr("aDayInYourShoes")}
                 </h1>
                 <p className={styles.intro}>
-                  Walk through OpenVPM with a clinic full of sample data. Who
-                  would you like to be?
+                  {tr("walkThroughOpenVPMWithAClinicFull")}
                 </p>
                 <div className={styles.roles}>
                   {demoRoles.map((item) => {
@@ -243,7 +248,7 @@ export function DemoLogin() {
                 </div>
                 <p className={styles.reassurance}>
                   <Check size={15} aria-hidden="true" />
-                  No setup. No credit card. Just explore.
+                  {tr("noSetupNoCreditCardJustExplore")}
                 </p>
               </>
             ) : (
@@ -257,22 +262,22 @@ export function DemoLogin() {
                   }}
                 >
                   <ArrowLeft size={15} aria-hidden="true" />
-                  Choose a different role
+                  {tr("chooseADifferentRole")}
                 </button>
                 <h1 ref={heading} tabIndex={-1}>
-                  One last thing.
+                  {tr("oneLastThing")}
                   <br />
-                  Drop your email.
+                  {tr("dropYourEmail")}
                 </h1>
                 <p className={styles.intro}>
-                  Your sample clinic is ready. Let’s get you in.
+                  {tr("yourSampleClinicIsReadyLetsGet")}
                 </p>
                 <div className={styles.selectedRole}>
                   <span className={styles.roleIcon}>
                     <RoleIcon size={22} aria-hidden="true" />
                   </span>
                   <div>
-                    <small>YOU’RE EXPLORING AS</small>
+                    <small>{tr("yOUREEXPLORINGAS")}</small>
                     <strong>{role?.label}</strong>
                   </div>
                   <CheckCircle2 size={19} aria-hidden="true" />
@@ -287,7 +292,7 @@ export function DemoLogin() {
                       {error}
                     </p>
                   )}
-                  <label htmlFor="demo-email">Email address</label>
+                  <label htmlFor="demo-email">{tr("emailAddress")}</label>
                   <input
                     id="demo-email"
                     type="email"
@@ -310,18 +315,18 @@ export function DemoLogin() {
                     type="submit"
                     disabled={loading}
                   >
-                    {loading ? "Opening demo…" : "Enter the demo"}
+                    {loading ? tr("openingDemo") : tr("enterTheDemo")}
                     <ArrowRight size={18} aria-hidden="true" />
                   </button>
                 </form>
                 <p className={styles.reassurance}>
                   <LockKeyhole size={14} aria-hidden="true" />
-                  No password or credit card needed.
+                  {tr("noPasswordOrCreditCardNeeded")}
                 </p>
               </>
             )}
             <p className={styles.startClinic}>
-              Ready for your own workspace?{" "}
+              {tr("readyForYourOwnWorkspace")}{" "}
               <a
                 href={buildDemoLoginSignupUrl(attribution, {
                   appOrigin: cloudSignupAppOrigin(),
@@ -334,25 +339,24 @@ export function DemoLogin() {
                   })
                 }
               >
-                Start my clinic
+                {tr("startMyClinic")}
               </a>
             </p>
           </div>
         </section>
 
-        <aside className={styles.showcase} aria-label="A look inside OpenVPM">
+        <aside className={styles.showcase} aria-label={tr("aLookInsideOpenVPM")}>
           <div className={styles.showcaseCopy}>
-            <span className={styles.liveDot} aria-hidden="true" />A LITTLE LOOK
-            INSIDE
+            <span className={styles.liveDot} aria-hidden="true" />{tr("aLITTLELOOKINSIDE")}
             <h2>
-              A whole clinic.
+              {tr("aWholeClinic")}
               <br />
-              Ready to explore.
+              {tr("readyToExplore")}
             </h2>
             <p>
-              Patients to meet. Visits to follow.
+              {tr("patientsToMeetVisitsToFollow")}
               <br />
-              See how the day comes together in OpenVPM.
+              {tr("seeHowTheDayComesTogetherIn")}
             </p>
           </div>
           <div className={styles.previewWindow}>
@@ -365,7 +369,7 @@ export function DemoLogin() {
               <div
                 className={styles.previewTabs}
                 role="group"
-                aria-label="Product preview"
+                aria-label={tr("productPreview")}
               >
                 {previewTabs.map((tab) => (
                   <button

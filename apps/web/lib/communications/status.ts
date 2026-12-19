@@ -20,22 +20,30 @@ const communicationStatusLabels: Record<CommunicationStatus, string> = {
   read: "Read",
   failed: "Failed",
 };
+export type CommunicationStatusKey =
+  | CommunicationStatus
+  | "deliveryUnknown"
+  | "readByClinic"
+  | "unread"
+  | "readByClient"
+  | "deliveredToPortal";
+
 const unreadInboundStatuses = new Set(["pending", "sent", "delivered"]);
 
-export function communicationStatusLabel(
+export function communicationStatusKey(
   input: CommunicationStatusInput
-): string {
+): CommunicationStatusKey | null {
   const status = input.status?.trim();
-  if (!status) return "";
+  if (!status) return null;
 
   // The provider never confirmed this send; it may have been delivered.
   if (status === "pending" && input.reminderOutcome === "outcome_unknown") {
-    return "Delivery unknown";
+    return "deliveryUnknown";
   }
 
   if (input.direction === "inbound") {
-    if (input.readAt || status === "read") return "Read by clinic";
-    if (unreadInboundStatuses.has(status)) return "Unread";
+    if (input.readAt || status === "read") return "readByClinic";
+    if (unreadInboundStatuses.has(status)) return "unread";
   }
 
   if (
@@ -43,7 +51,7 @@ export function communicationStatusLabel(
     input.channel === "portal" &&
     status === "read"
   ) {
-    return "Read by client";
+    return "readByClient";
   }
 
   if (
@@ -51,8 +59,26 @@ export function communicationStatusLabel(
     input.channel === "portal" &&
     status === "delivered"
   ) {
-    return "Delivered to portal";
+    return "deliveredToPortal";
   }
 
-  return communicationStatusLabels[status as CommunicationStatus] ?? status;
+  return Object.prototype.hasOwnProperty.call(communicationStatusLabels, status)
+    ? (status as CommunicationStatus)
+    : null;
+}
+
+const specialStatusLabels: Record<Exclude<CommunicationStatusKey, CommunicationStatus>, string> = {
+  deliveryUnknown: "Delivery unknown",
+  readByClinic: "Read by clinic",
+  unread: "Unread",
+  readByClient: "Read by client",
+  deliveredToPortal: "Delivered to portal",
+};
+
+export function communicationStatusLabel(input: CommunicationStatusInput): string {
+  const key = communicationStatusKey(input);
+  if (!key) return input.status?.trim() ?? "";
+  return key in communicationStatusLabels
+    ? communicationStatusLabels[key as CommunicationStatus]
+    : specialStatusLabels[key as keyof typeof specialStatusLabels];
 }

@@ -1,22 +1,28 @@
-import { readFileSync } from "node:fs";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 const readDashboardPage = (name: string) =>
-  readFileSync(`app/(dashboard)/${name}/page.tsx`, "utf8");
+  readEnglishSource(`app/(dashboard)/${name}/page.tsx`, "utf8");
 
 describe("mobile clinic-day UI", () => {
   it("uses a touch-friendly phone agenda while preserving the full schedule at larger viewports", () => {
     const source = readDashboardPage("schedule");
 
     expect(source).toContain("function PhoneAgenda({");
-    expect(source).toContain("aria-label={`${rangeLabel} appointment agenda`}");
+    expect(source).toContain("aria-label={agendaTitle}");
+    expect(source).toContain('tr("agendaTitle", { view })');
     expect(source).toContain(
       'className="mt-4 max-w-full space-y-4 overflow-hidden sm:hidden"'
     );
     expect(source).toContain('className="hidden sm:block"');
-    expect(source).toContain(
-      "aria-label={`Open ${patientName} appointment at ${formatTime(start, timeZone)}`}"
-    );
+    expect(source).toContain('aria-label={tr("openAppointmentAt"');
+    expect(source).toContain("time: formatTime(locale, start, timeZone)");
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("schedule.agendaTitle", { view: "week" })).toBe("Week appointment agenda");
+    expect(t("schedule.openAppointmentAt", { patientName: "Milo", time: "09:15" }))
+      .toBe("Open Milo appointment at 09:15");
     expect(source).toContain(
       'className="min-h-11 w-full overflow-hidden rounded-lg border border-border bg-card p-3'
     );

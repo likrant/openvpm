@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { PreviewPill } from "./preview-allotments";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -15,6 +16,7 @@ import { trialCalendarDaysLeft } from "@/lib/billing/trial-days";
  * clinic can compare monthly and annual billing before entering Stripe.
  */
 export function TrialBadge() {
+  const tr = useTranslations("layoutTrialBadge");
   const { data: session, status } = useSession();
   const isAdmin = status === "authenticated" && session?.user?.role === "admin";
 
@@ -31,11 +33,11 @@ export function TrialBadge() {
   if (isLoading) {
     return (
       <span
-        aria-label="Checking billing status"
+        aria-label={tr("checkingBillingStatus")}
         className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground"
       >
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        Billing
+        {tr("billing")}
       </span>
     );
   }
@@ -47,7 +49,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
       >
         <AlertTriangle className="h-3.5 w-3.5" />
-        Billing status unavailable
+        {tr("billingStatusUnavailable")}
       </Link>
     );
   }
@@ -63,7 +65,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100"
       >
         <CreditCard className="h-3.5 w-3.5" />
-        Payment retrying · Review billing
+        {tr("paymentRetryingReviewBilling")}
       </Link>
     );
   }
@@ -75,7 +77,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
       >
         <CreditCard className="h-3.5 w-3.5" />
-        Payment unpaid · Read only
+        {tr("paymentUnpaidReadOnly")}
       </Link>
     );
   }
@@ -90,13 +92,13 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
       >
         <CreditCard className="h-3.5 w-3.5" />
-        Billing connected · Manage billing
+        {tr("billingConnectedManageBilling")}
       </Link>
     );
   }
 
   if (data.previewRemaining && data.previewEndsAt) {
-    return <PreviewPill label={data.previewActive ? previewTimeLeftLabel(data.previewEndsAt) : "Preview ended"}
+    return <PreviewPill label={data.previewActive ? previewTimeLeftLabel(tr, data.previewEndsAt) : tr("previewEnded")}
       remaining={data.previewActive ? data.previewRemaining : null} refresh={() => void subscription.refetch()} />;
   }
 
@@ -107,7 +109,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
       >
         <Clock className="h-3.5 w-3.5" />
-        {previewTimeLeftLabel(data.previewEndsAt)} · Subscribe
+        {previewTimeLeftLabel(tr, data.previewEndsAt)} {tr("subscribe")}
       </Link>
     );
   }
@@ -119,7 +121,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
       >
         <CreditCard className="h-3.5 w-3.5" />
-        Choose a plan
+        {tr("choosePlan")}
       </Link>
     );
   }
@@ -131,7 +133,7 @@ export function TrialBadge() {
     return (
       <Link
         href="/settings?tab=billing"
-        aria-label="Activate account"
+        aria-label={tr("activateAccount")}
         className={cn(
           "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
           urgent
@@ -141,9 +143,9 @@ export function TrialBadge() {
       >
         <Clock className="h-3.5 w-3.5" />
         {days === 0
-          ? "Trial ends today"
-          : `${days} day${days === 1 ? "" : "s"} left in trial`}
-        <span className="font-semibold">· Activate account</span>
+          ? tr("trialEndsToday")
+          : tr("trialDaysLeft", { count: days })}
+        <span className="font-semibold">{tr("activateAccount2")}</span>
       </Link>
     );
   }
@@ -156,7 +158,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-3 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
       >
         <Clock className="h-3.5 w-3.5" />
-        Trial ended, read only · Turn it back on
+        {tr("trialEndedReadOnlyTurnItBack")}
       </Link>
     );
   }
@@ -165,13 +167,14 @@ export function TrialBadge() {
 }
 
 /** "Preview: 2 days left", or hours on the last day. */
-export function previewTimeLeftLabel(
+function previewTimeLeftLabel(
+  tr: ReturnType<typeof useTranslations<"layoutTrialBadge">>,
   endsAt: Date | string,
   now: Date = new Date(),
 ): string {
   const msLeft = new Date(endsAt).getTime() - now.getTime();
   const hours = Math.max(1, Math.ceil(msLeft / (60 * 60 * 1000)));
-  if (hours < 24) return `Preview: ${hours}h left`;
-  const days = Math.ceil(hours / 24);
-  return `Preview: ${days} day${days === 1 ? "" : "s"} left`;
+  return hours < 24
+    ? tr("previewHoursLeft", { hours })
+    : tr("previewDaysLeft", { count: Math.ceil(hours / 24) });
 }

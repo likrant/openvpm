@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { browserUuid } from "@/lib/browser-uuid";
 
 import { ReconciliationReasonActions } from "@/components/records/reconciliation-reason-actions";
@@ -209,15 +210,15 @@ function canManageBilling(role?: string | null): boolean {
   return role === "admin" || role === "front_desk";
 }
 
-function nextVisitAction(status: string): {
+function nextVisitAction(status: string, tr: ReturnType<typeof useTranslations<"encountersAppointmentId">>): {
   label: string;
   status: "checked_in" | "in_exam";
 } | null {
   if (status === "scheduled" || status === "confirmed") {
-    return { label: "Check in", status: "checked_in" };
+    return { label: tr("checkInPatient"), status: "checked_in" };
   }
   if (status === "checked_in") {
-    return { label: "Start exam", status: "in_exam" };
+    return { label: tr("beginExam"), status: "in_exam" };
   }
   return null;
 }
@@ -229,6 +230,7 @@ function PatientAssignmentPanel({
   appointmentId: string;
   clientName: string;
 }) {
+  const tr = useTranslations("encountersAppointmentId");
   const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
   const [selectedPatient, setSelectedPatient] = useState<{
@@ -248,7 +250,7 @@ function PatientAssignmentPanel({
   );
   const attachPatient = trpc.appointments.attachPatient.useMutation({
     onSuccess: async () => {
-      toast.success("Patient attached to visit");
+      toast.success(tr("patientAttachedToVisit"));
       await Promise.all([
         utils.appointments.getById.invalidate({ id: appointmentId }),
         utils.appointments.list.invalidate(),
@@ -263,12 +265,12 @@ function PatientAssignmentPanel({
       <div className="flex items-start gap-3">
         <UserRound className="mt-0.5 h-5 w-5 shrink-0" />
         <div>
-          <p className="font-medium">Attach a patient before clinical care</p>
+          <p className="font-medium">{tr("attachAPatientBeforeClinicalCare")}</p>
           <p className="mt-1 text-sm">
             {clientName
               ? "Choose a patient belonging to " + clientName + "."
-              : "Choose the patient and OpenVPM will attach the matching client."}{" "}
-            The exam cannot start until both records are active and matched.
+              : tr("chooseThePatientAndOpenVPMWillAttach")}{" "}
+            {tr("theExamCannotStartUntilBothRecords")}
           </p>
         </div>
       </div>
@@ -281,7 +283,7 @@ function PatientAssignmentPanel({
               <p className="text-xs text-muted-foreground">
                 {[selectedPatient.species, selectedPatient.breed]
                   .filter(Boolean)
-                  .join(" · ") || "Patient details unavailable"}
+                  .join(" · ") || tr("patientDetailsUnavailable")}
                 {selectedPatient.clientFirstName
                   ? " · " +
                     selectedPatient.clientFirstName +
@@ -298,7 +300,7 @@ function PatientAssignmentPanel({
                 disabled={attachPatient.isPending}
                 onClick={() => setSelectedPatient(null)}
               >
-                Change
+                {tr("change")}
               </Button>
               <Button
                 type="button"
@@ -314,7 +316,7 @@ function PatientAssignmentPanel({
                 {attachPatient.isPending ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : null}
-                Attach patient
+                {tr("attachPatient")}
               </Button>
             </div>
           </div>
@@ -324,31 +326,29 @@ function PatientAssignmentPanel({
           <Input
             value={search}
             maxLength={APPOINTMENT_PATIENT_SEARCH_MAX_LENGTH}
-            aria-label="Search patient to attach"
+            aria-label={tr("searchPatientToAttach")}
             aria-invalid={!searchIsValid}
-            placeholder="Search patient, owner, or breed"
+            placeholder={tr("searchPatientOwnerOrBreed")}
             onChange={(event) => setSearch(event.target.value)}
           />
           {!searchIsValid ? (
             <p className="mt-2 text-xs text-destructive">
-              Patient search is too long.
+              {tr("patientSearchIsTooLong")}
             </p>
           ) : patientSearch.error ? (
             <p className="mt-2 text-xs text-destructive">
-              Patient search failed. Retry before attaching a record.
+              {tr("patientSearchFailedRetryBeforeAttachingA")}
             </p>
           ) : canSearch && patientSearch.isLoading ? (
             <p className="mt-2 inline-flex items-center gap-2 text-xs">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Searching patients...
+              {tr("searchingPatients")}
             </p>
           ) : canSearch && patientSearch.data?.length === 0 ? (
             <p className="mt-2 text-xs">
-              No active patient matched.{" "}
-              <Link className="font-medium underline" href="/patients/new">
-                Create the patient record
-              </Link>{" "}
-              and then return to this visit.
+              {tr.rich("patientNotFound", {
+                create: (chunks) => <Link className="font-medium underline" href="/patients/new">{chunks}</Link>,
+              })}
             </p>
           ) : patientSearch.data?.length ? (
             <div className="mt-2 overflow-hidden rounded-md border border-amber-300 bg-background text-foreground dark:border-amber-800">
@@ -370,7 +370,7 @@ function PatientAssignmentPanel({
                   <span className="text-xs text-muted-foreground">
                     {[patient.clientFirstName, patient.clientLastName]
                       .filter(Boolean)
-                      .join(" ") || "No active client"}
+                      .join(" ") || tr("noActiveClient")}
                   </span>
                 </button>
               ))}
@@ -438,15 +438,17 @@ function formatClinicDate(value: string): string {
 }
 
 function EncounterLoading() {
+  const tr = useTranslations("encountersAppointmentId");
   return (
     <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-12 text-sm text-muted-foreground">
       <Loader2 className="h-4 w-4 animate-spin" />
-      Loading visit workspace...
+      {tr("loadingVisitWorkspace")}
     </div>
   );
 }
 
 export default function EncounterWorkspacePage() {
+  const tr = useTranslations("encountersAppointmentId");
   const params = useParams<{ appointmentId: string }>();
   const { data: session, status: sessionStatus } = useSession();
   const appointmentId = params.appointmentId;
@@ -479,7 +481,7 @@ export default function EncounterWorkspacePage() {
 
   const updateStatus = trpc.appointments.updateStatus.useMutation({
     onSuccess: () => {
-      toast.success("Visit status updated");
+      toast.success(tr("visitStatusUpdated"));
       utils.appointments.getById.invalidate({ id: appointmentId });
       utils.appointments.list.invalidate();
     },
@@ -494,13 +496,13 @@ export default function EncounterWorkspacePage() {
     return (
       <EmptyState
         icon={AlertCircle}
-        title="Unable to load this visit"
+        title={tr("unableToLoadThisVisit")}
         description={
           appointmentQuery.error?.message ??
-          "The appointment may have been removed or belongs to another clinic."
+          tr("theAppointmentMayHaveBeenRemovedOr")
         }
         action={{
-          label: "Back to schedule",
+          label: tr("backToSchedule"),
           onClick: () => window.location.assign("/schedule"),
           icon: ArrowLeft,
         }}
@@ -519,7 +521,7 @@ export default function EncounterWorkspacePage() {
   const clientName = [appointment.clientFirstName, appointment.clientLastName]
     .filter(Boolean)
     .join(" ");
-  const nextAction = nextVisitAction(appointment.status);
+  const nextAction = nextVisitAction(appointment.status, tr);
   const visitClinicalStateReady =
     Boolean(closeoutQuery.data) &&
     !closeoutQuery.error &&
@@ -542,7 +544,7 @@ export default function EncounterWorkspacePage() {
         <Button variant="ghost" size="sm" asChild>
           <Link href="/schedule">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to schedule
+            {tr("backToSchedule")}
           </Link>
         </Button>
       </div>
@@ -558,22 +560,20 @@ export default function EncounterWorkspacePage() {
       {isAmbulatoryWorkspace && appointment.status === "in_exam" ? (
         <section
           className="rounded-lg border border-primary/20 bg-primary/5 p-4"
-          aria-label="Field billing and documentation"
+          aria-label={tr("fieldBillingAndDocumentation")}
         >
-          <p className="font-medium">Bill now, finish notes later</p>
+          <p className="font-medium">{tr("billNowFinishNotesLater")}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Save any notes you have entered, then prepare charges or take
-            payment. Your clinical record stays unfinished until you return to
-            sign it and complete closeout.
+            {tr("saveAnyNotesYouHaveEnteredThen")}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {canManageBilling(role) ? (
               <Button variant="outline" size="sm" asChild>
-                <a href="#charge-capture">Charges and payment</a>
+                <a href="#charge-capture">{tr("chargesAndPayment")}</a>
               </Button>
             ) : null}
             <Button variant="outline" size="sm" asChild>
-              <Link href="/">Unfinished field visits</Link>
+              <Link href="/">{tr("unfinishedFieldVisits")}</Link>
             </Button>
           </div>
         </section>
@@ -587,7 +587,7 @@ export default function EncounterWorkspacePage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-heading text-2xl font-semibold">
-                {appointment.patientName ?? "Unassigned visit"}
+                {appointment.patientName ?? tr("unassignedVisit")}
               </h1>
               <Badge variant="outline">
                 {APPOINTMENT_STATUS_LABELS[appointment.status] ??
@@ -596,9 +596,9 @@ export default function EncounterWorkspacePage() {
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {appointment.origin === "field"
-                ? "Field visit"
-                : (appointment.typeName ?? "Appointment")}{" "}
-              · {clientName || "No client"}
+                ? tr("fieldVisit")
+                : (appointment.typeName ?? tr("appointment"))}{" "}
+              · {clientName || tr("noClient")}
             </p>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
@@ -631,7 +631,7 @@ export default function EncounterWorkspacePage() {
             }
             title={
               nextAction.status === "in_exam" && missingClinicalTarget
-                ? "Attach a patient before starting the exam."
+                ? tr("attachAPatientBeforeStartingTheExam")
                 : undefined
             }
             onClick={() =>
@@ -657,7 +657,7 @@ export default function EncounterWorkspacePage() {
             }}
           >
             <ClipboardCheck className="mr-2 h-4 w-4" />
-            Review closeout
+            {tr("reviewCloseout")}
           </Button>
         ) : null}
       </header>
@@ -674,15 +674,14 @@ export default function EncounterWorkspacePage() {
 
       {appointment.notes ? (
         <div className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
-          <span className="font-medium">Visit note:</span> {appointment.notes}
+          <span className="font-medium">{tr("visitNote")}</span> {appointment.notes}
         </div>
       ) : null}
 
       {appointment.origin === "field" &&
       (recordsSettingsQuery.error || !ambulatoryProfile) ? (
         <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-          Ambulatory settings could not be verified. Clinical writes are locked
-          until the practice profile reloads.
+          {tr("ambulatorySettingsCouldNotBeVerifiedClinical")}
         </div>
       ) : null}
 
@@ -690,9 +689,9 @@ export default function EncounterWorkspacePage() {
         <div className="flex flex-col gap-6">
           <Card id="clinical-work" className="scroll-mt-4">
             <CardHeader>
-              <CardTitle>Clinical work</CardTitle>
+              <CardTitle>{tr("clinicalWork")}</CardTitle>
               <CardDescription>
-                Document and capture visit work without losing the appointment.
+                {tr("documentAndCaptureVisitWorkWithoutLosing")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -705,20 +704,20 @@ export default function EncounterWorkspacePage() {
                 ) : (
                   <EmptyState
                     icon={UserRound}
-                    title="Patient assignment required"
-                    description="A teammate with visit access must attach the active patient and matching client before clinical care begins."
+                    title={tr("patientAssignmentRequired")}
+                    description={tr("aTeammateWithVisitAccessMustAttach")}
                     className="p-8"
                   />
                 )
               ) : patientQuery.error ||
                 (!patientQuery.isLoading && !patient) ? (
                 <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-                  Unable to load the patient chart. Refresh before documenting.
+                  {tr("unableToLoadThePatientChartRefresh")}
                 </div>
               ) : patientQuery.isLoading ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Loading patient context...
+                  {tr("loadingPatientContext")}
                 </div>
               ) : (
                 <div className="flex flex-col gap-4">
@@ -729,18 +728,18 @@ export default function EncounterWorkspacePage() {
                         <p className="text-sm capitalize text-muted-foreground">
                           {[patient?.species, patient?.breed]
                             .filter(Boolean)
-                            .join(" · ") || "Patient details unavailable"}
+                            .join(" · ") || tr("patientDetailsUnavailable")}
                         </p>
                       </div>
                       {!patient?.allergies.length ? (
-                        <Badge variant="secondary">No recorded allergies</Badge>
+                        <Badge variant="secondary">{tr("noRecordedAllergies")}</Badge>
                       ) : null}
                     </div>
                     {patient?.allergies.length ? (
                       <div
                         className="mt-3 grid gap-2"
                         role="alert"
-                        aria-label="Current allergy warnings"
+                        aria-label={tr("currentAllergyWarnings")}
                       >
                         {patient.allergies.map((allergy) => (
                           <div
@@ -756,7 +755,7 @@ export default function EncounterWorkspacePage() {
                               </span>
                             </div>
                             <p className="mt-1 text-xs text-foreground">
-                              Reaction: {allergy.reaction || "Not documented"}
+                              {tr("reaction")} {allergy.reaction || tr("notDocumented")}
                             </p>
                           </div>
                         ))}
@@ -775,7 +774,7 @@ export default function EncounterWorkspacePage() {
                           href={`/records/replace-soap/${appointment.patientId}?sourceNoteId=${closeoutQuery.data.missingSoapReplacement.sourceNoteId}&return=patient`}
                         >
                           <FileText className="mr-2 h-4 w-4" />
-                          Create missing SOAP replacement
+                          {tr("createMissingSOAPReplacement")}
                         </Link>
                       </Button>
                     ) : null}
@@ -793,8 +792,8 @@ export default function EncounterWorkspacePage() {
                         >
                           <FileText className="mr-2 h-4 w-4" />
                           {closeoutQuery.data?.soapDraft
-                            ? "Resume SOAP draft"
-                            : "Write SOAP note"}
+                            ? tr("resumeSOAPDraft")
+                            : tr("writeSOAPNote")}
                         </a>
                       </Button>
                     ) : null}
@@ -821,7 +820,7 @@ export default function EncounterWorkspacePage() {
                           href={`/records?patientId=${appointment.patientId}&appointmentId=${appointmentId}&tab=prescriptions&new=1`}
                         >
                           <Pill className="mr-2 h-4 w-4" />
-                          Prescribe
+                          {tr("prescribe")}
                         </Link>
                       </Button>
                     ) : null}
@@ -833,7 +832,7 @@ export default function EncounterWorkspacePage() {
                               href={`/records?patientId=${appointment.patientId}&appointmentId=${appointmentId}&tab=vaccinations&new=1`}
                             >
                               <Syringe className="mr-2 h-4 w-4" />
-                              Vaccination
+                              {tr("vaccination")}
                             </Link>
                           </Button>
                         ) : null}
@@ -842,7 +841,7 @@ export default function EncounterWorkspacePage() {
                             href={`/records?patientId=${appointment.patientId}&appointmentId=${appointmentId}&tab=labResults&new=1`}
                           >
                             <FlaskConical className="mr-2 h-4 w-4" />
-                            Lab result
+                            {tr("labResult")}
                           </Link>
                         </Button>
                       </>
@@ -853,14 +852,14 @@ export default function EncounterWorkspacePage() {
                           href={`/records?patientId=${appointment.patientId}&appointmentId=${appointmentId}&tab=procedures&new=1`}
                         >
                           <Scissors className="mr-2 h-4 w-4" />
-                          Procedure
+                          {tr("procedure")}
                         </Link>
                       </Button>
                     ) : null}
                     <Button size="sm" variant="outline" asChild>
                       <Link href={`/patients/${appointment.patientId}`}>
                         <ClipboardList className="mr-2 h-4 w-4" />
-                        Open patient chart
+                        {tr("openPatientChart")}
                       </Link>
                     </Button>
                     {canManageVisit(role) ? (
@@ -878,10 +877,7 @@ export default function EncounterWorkspacePage() {
                   </div>
 
                   <p className="text-xs text-muted-foreground">
-                    Use these visit actions so SOAP notes, prescriptions,
-                    vaccinations, lab results, procedures, photos, and
-                    signatures stay linked to this appointment and its charge
-                    reconciliation.
+                    {tr("useTheseVisitActionsSoSOAPNotes")}
                   </p>
                 </div>
               )}
@@ -1038,6 +1034,7 @@ function VisitCompletionGuide({
   invoicesQuery: InvoiceQueryState;
   hasActiveInvoice: boolean;
 }) {
+  const tr = useTranslations("encountersAppointmentId");
   const reconciliation = trpc.encounters.getVisitReconciliation.useQuery(
     { appointmentId },
     { enabled: Boolean(appointmentId && patientId) },
@@ -1075,11 +1072,11 @@ function VisitCompletionGuide({
     canManageVisit: canManageVisit(role),
   });
   const steps = [
-    { label: "Clinical record", complete: clinicalRecordComplete },
-    { label: "Visit charges", complete: billingComplete },
-    { label: "Reconcile work", complete: reconciliationComplete },
-    { label: "Owner handoff", complete: handoffComplete },
-    { label: "Checkout", complete: completed },
+    { label: tr("clinicalRecord"), complete: clinicalRecordComplete },
+    { label: tr("visitCharges"), complete: billingComplete },
+    { label: tr("reconcileWork"), complete: reconciliationComplete },
+    { label: tr("ownerHandoff"), complete: handoffComplete },
+    { label: tr("checkout"), complete: completed },
   ];
   const actionHref =
     action.target === "patient"
@@ -1118,7 +1115,7 @@ function VisitCompletionGuide({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              Finish this visit
+              {tr("finishThisVisit")}
             </p>
             <CardTitle className="mt-1">{action.title}</CardTitle>
             <CardDescription className="mt-1 max-w-2xl">
@@ -1144,34 +1141,31 @@ function VisitCompletionGuide({
               ) : null}
               {action.target === "charge_capture" ? (
                 <Button variant="ghost" asChild>
-                  <a href="#visit-closeout">No charge? Continue handoff</a>
+                  <a href="#visit-closeout">{tr("noChargeContinueHandoff")}</a>
                 </Button>
               ) : null}
             </div>
           ) : action.target === "loading" ? (
             <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Checking visit
+              {tr("checkingVisit")}
             </div>
           ) : null}
         </div>
         {action.target === "soap" ? (
           <p className="text-xs text-muted-foreground">
-            Truly exempt visit? Use the documented SOAP exception in Visit
-            closeout instead.
+            {tr("trulyExemptVisitUseTheDocumentedSOAP")}
           </p>
         ) : action.target === "charge_capture" ? (
           <p className="text-xs text-muted-foreground">
-            OpenVPM will not bill a suggestion automatically. A teammate must
-            add and save each charge, or document a no-charge disposition at
-            checkout.
+            {tr("openVPMWillNotBillASuggestionAutomatically")}
           </p>
         ) : null}
       </CardHeader>
       <CardContent>
         <ol
           className="grid gap-2 sm:grid-cols-5"
-          aria-label="Visit completion progress"
+          aria-label={tr("visitCompletionProgress")}
         >
           {steps.map((step, index) => (
             <li
@@ -1236,6 +1230,7 @@ function VisitCloseout({
   compact?: boolean;
   soapPlan?: string;
 }) {
+  const tr = useTranslations("encountersAppointmentId");
   const utils = trpc.useUtils();
   const isOnline = useOnlineStatus();
   const [compactExpanded, setCompactExpanded] = useState(!compact);
@@ -1417,7 +1412,7 @@ function VisitCloseout({
       conflictRef.current = false;
       setConflictRevision(null);
       setDraftSaveState("saved");
-      toast.success("Clinical handoff finalized");
+      toast.success(tr("clinicalHandoffFinalized"));
       await refresh();
     },
     onError: async (error) => {
@@ -1438,7 +1433,7 @@ function VisitCloseout({
   });
   const completeVisit = trpc.encounters.completeVisit.useMutation({
     onSuccess: async () => {
-      toast.success("Visit completed safely");
+      toast.success(tr("visitCompletedSafely"));
       await refresh();
     },
     onError: (error) => toast.error(error.message),
@@ -1446,7 +1441,7 @@ function VisitCloseout({
   const reopenClinical = trpc.encounters.reopenClinical.useMutation({
     onSuccess: async () => {
       toast.success(
-        "Amendment draft started; the signed handoff remains active",
+        tr("amendmentDraftStartedTheSignedHandoffRemains"),
       );
       setAmendmentReason("");
       await refresh();
@@ -1456,7 +1451,7 @@ function VisitCloseout({
   const resolveNeededFollowUp =
     trpc.encounters.resolveNeededFollowUp.useMutation({
       onSuccess: async () => {
-        toast.success("Follow-up obligation resolved with attribution");
+        toast.success(tr("followUpObligationResolvedWithAttribution"));
         setFollowUpResolution("");
         setResolutionAppointmentId("");
         setResolutionNotes("");
@@ -1495,7 +1490,7 @@ function VisitCloseout({
       plan: normalizedSoapPlan,
       instructions: normalizedSoapPlan,
     });
-    toast.success("Plan copied to owner instructions for review");
+    toast.success(tr("planCopiedToOwnerInstructionsForReview"));
   }
   const persistCloseoutDraft = useCallback(async () => {
     if (!draftInitializedRef.current || clinicalLocked || !canDraftClinical) {
@@ -1555,14 +1550,14 @@ function VisitCloseout({
           }
           setDraftSaveState("conflict");
           toast.error(
-            "Closeout changed in another session. Your local work is still here.",
+            tr("closeoutChangedInAnotherSessionYourLocal"),
           );
         } else {
           setDraftSaveState("error");
           toast.error(
             error instanceof Error
               ? error.message
-              : "Clinical closeout draft could not be saved",
+              : tr("clinicalCloseoutDraftCouldNotBeSaved"),
           );
         }
         return null;
@@ -1690,14 +1685,14 @@ function VisitCloseout({
       toast.error(
         error instanceof Error
           ? error.message
-          : "The server closeout could not be loaded",
+          : tr("theServerCloseoutCouldNotBeLoaded"),
       );
     }
   }
 
   async function overwriteServerCloseoutDraft() {
     if (!window.navigator.onLine) {
-      toast.error("Reconnect before replacing the server closeout draft");
+      toast.error(tr("reconnectBeforeReplacingTheServerCloseoutDraft"));
       return;
     }
     try {
@@ -1715,7 +1710,7 @@ function VisitCloseout({
       toast.error(
         error instanceof Error
           ? error.message
-          : "The local closeout could not replace the server draft",
+          : tr("theLocalCloseoutCouldNotReplaceThe"),
       );
     }
   }
@@ -1769,9 +1764,9 @@ function VisitCloseout({
       }).save(
         `discharge_${(appointment.patientName ?? "patient").replace(/\s+/g, "_")}.pdf`,
       );
-      toast.success("Discharge instructions downloaded");
+      toast.success(tr("dischargeInstructionsDownloaded"));
     } catch {
-      toast.error("Discharge instructions could not be generated");
+      toast.error(tr("dischargeInstructionsCouldNotBeGenerated"));
     }
   }
 
@@ -1826,9 +1821,9 @@ function VisitCloseout({
       }).save(
         `discharge_${(appointment.patientName ?? "patient").replace(/\s+/g, "_")}_revision_${amendment.priorRevision}.pdf`,
       );
-      toast.success(`Discharge revision ${amendment.priorRevision} downloaded`);
+      toast.success(tr("dischargeRevisionDownloaded", { priorRevision: String(amendment.priorRevision) }));
     } catch {
-      toast.error("Prior discharge instructions could not be generated");
+      toast.error(tr("priorDischargeInstructionsCouldNotBeGenerated"));
     }
   }
 
@@ -1837,7 +1832,7 @@ function VisitCloseout({
       <Card id="visit-closeout">
         <CardContent className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading closeout readiness...
+          {tr("loadingCloseoutReadiness")}
         </CardContent>
       </Card>
     );
@@ -1846,10 +1841,10 @@ function VisitCloseout({
     return (
       <Card id="visit-closeout" className="border-destructive">
         <CardHeader>
-          <CardTitle>Visit closeout unavailable</CardTitle>
+          <CardTitle>{tr("visitCloseoutUnavailable")}</CardTitle>
           <CardDescription className="text-destructive">
             {closeoutQuery.error?.message ??
-              "Readiness could not be verified. The visit cannot be checked out."}
+              tr("readinessCouldNotBeVerifiedTheVisit")}
           </CardDescription>
         </CardHeader>
       </Card>
@@ -1900,20 +1895,19 @@ function VisitCloseout({
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <CardTitle>Finish field visit</CardTitle>
+              <CardTitle>{tr("finishFieldVisit")}</CardTitle>
               <CardDescription>
-                Review only the clinical, billing, or owner-handoff decisions
-                still needed before safe checkout.
+                {tr("reviewOnlyTheClinicalBillingOrOwner")}
               </CardDescription>
             </div>
             <Badge variant={isCompleted ? "success" : "outline"}>
               {isCompleted
-                ? "Completed"
+                ? tr("completed")
                 : signedClinical
-                  ? "Clinical instructions signed"
+                  ? tr("clinicalInstructionsSigned")
                   : closeout
-                    ? "Draft saved"
-                    : "Ready for review"}
+                    ? tr("draftSaved")
+                    : tr("readyForReview")}
             </Badge>
           </div>
         </CardHeader>
@@ -1921,8 +1915,7 @@ function VisitCloseout({
           {compactPendingActions.length > 0 ? (
             <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
               <p className="text-sm font-medium">
-                {compactPendingActions.length} decision
-                {compactPendingActions.length === 1 ? "" : "s"} still needed
+                {tr("pendingDecisions", { count: compactPendingActions.length })}
               </p>
               <ul className="mt-2 grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
                 {compactPendingActions.map((action) => (
@@ -1936,18 +1929,17 @@ function VisitCloseout({
           ) : (
             <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
               {isCompleted
-                ? "The field visit has a durable clinical and operational closeout."
-                : "Visible field decisions are complete. Review the final server-validated safety checks."}
+                ? tr("theFieldVisitHasADurableClinical")
+                : tr("visibleFieldDecisionsAreCompleteReviewThe")}
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-2xl text-sm text-muted-foreground">
-              SOAP, performed-work reconciliation, and payment controls remain
-              enforced. Only outstanding field decisions are surfaced here.
+              {tr("sOAPPerformedWorkReconciliationAndPaymentControls")}
             </p>
             <Button type="button" onClick={() => setCompactExpanded(true)}>
               <ClipboardCheck className="mr-2 h-4 w-4" />
-              {isCompleted ? "View closeout" : "Review and finish"}
+              {isCompleted ? tr("viewCloseout") : tr("reviewAndFinish")}
             </Button>
           </div>
         </CardContent>
@@ -1961,26 +1953,26 @@ function VisitCloseout({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle>
-              {compact ? "Finish field visit" : "Visit closeout"}
+              {compact ? tr("finishFieldVisit") : tr("visitCloseout")}
             </CardTitle>
             <CardDescription>
               {compact
-                ? "Resolve the remaining owner, clinical, and billing decisions without bypassing checkout safeguards."
-                : "Finalize clinical instructions, then verify billing and owner handoff before checkout."}
+                ? tr("resolveTheRemainingOwnerClinicalAndBilling")
+                : tr("finalizeClinicalInstructionsThenVerifyBillingAnd")}
             </CardDescription>
           </div>
           <Badge variant={isCompleted ? "success" : "outline"}>
             {amendingClinical
               ? isCompleted
-                ? "Completed · amendment draft"
-                : "Signed · amendment draft"
+                ? tr("completedAmendmentDraft")
+                : tr("signedAmendmentDraft")
               : isCompleted
-                ? "Completed"
+                ? tr("completed")
                 : clinicalLocked
-                  ? "Clinical handoff finalized"
+                  ? tr("clinicalHandoffFinalized")
                   : closeout
-                    ? "Draft saved"
-                    : "Not started"}
+                    ? tr("draftSaved")
+                    : tr("notStarted")}
           </Badge>
           {compact ? (
             <Button
@@ -1989,7 +1981,7 @@ function VisitCloseout({
               variant="ghost"
               onClick={() => setCompactExpanded(false)}
             >
-              Collapse
+              {tr("collapse")}
             </Button>
           ) : null}
         </div>
@@ -1997,33 +1989,33 @@ function VisitCloseout({
       <CardContent className="space-y-6">
         <div className="grid gap-3 sm:grid-cols-3">
           <ReadinessTile
-            label="Clinical note"
+            label={tr("clinicalNote")}
             value={
               data.soapDraft
-                ? `Draft in progress · revision ${data.soapDraft.revision}`
+                ? tr("draftRevision", { revision: String(data.soapDraft.revision) })
                 : data.linkedSoapCount > 0
-                  ? `${data.linkedSoapCount} linked SOAP note${data.linkedSoapCount === 1 ? "" : "s"}`
+                  ? tr("linkedNotes", { count: data.linkedSoapCount })
                   : closeout?.documentationExceptionReason
-                    ? "Documented exception"
+                    ? tr("noteException")
                     : data.missingSoapReplacement
-                      ? "Replacement or exception needed"
-                      : "Missing"
+                      ? tr("replacementRequired")
+                      : tr("missingNote")
             }
           />
           <ReadinessTile
-            label="Visit medications"
+            label={tr("visitMedications")}
             value={
               data.activeMedications.length > 0
-                ? `${data.activeMedications.length} active linked prescription${data.activeMedications.length === 1 ? "" : "s"}`
-                : "None linked"
+                ? tr("linkedPrescriptions", { count: data.activeMedications.length })
+                : tr("noLinkedPrescriptions")
             }
           />
           <ReadinessTile
-            label="Billing"
+            label={tr("billing")}
             value={
               activeInvoice
-                ? `${activeInvoice.status} · ${activeInvoice.itemCount} line${activeInvoice.itemCount === 1 ? "" : "s"}`
-                : "No active invoice"
+                ? tr("invoiceLines", { status: tr("invoiceStatus", { status: activeInvoice.status }), count: activeInvoice.itemCount })
+                : tr("noActiveInvoiceLabel")
             }
           />
         </div>
@@ -2031,8 +2023,7 @@ function VisitCloseout({
         {!clinicalLocked ? (
           appointment.status !== "in_exam" && !amendingClinical ? (
             <div className="rounded-md border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-              Check the patient in and start the exam before preparing the
-              clinical closeout.
+              {tr("checkThePatientInAndStartThe")}
             </div>
           ) : canDraftClinical ? (
             <ClinicalCloseoutForm
@@ -2093,7 +2084,7 @@ function VisitCloseout({
             />
           ) : (
             <div className="rounded-md border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-              Your role cannot prepare clinical closeout instructions.
+              {tr("yourRoleCannotPrepareClinicalCloseoutInstructions")}
             </div>
           )
         ) : null}
@@ -2102,25 +2093,24 @@ function VisitCloseout({
           <div className="space-y-3 rounded-md border border-border bg-muted/20 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="font-medium">1. Clinical handoff finalized</h3>
+                <h3 className="font-medium">{tr("text1ClinicalHandoffFinalized")}</h3>
                 <p className="text-sm text-muted-foreground">
-                  {closeout?.medicationSnapshot.length ?? 0} visit medication
-                  {closeout?.medicationSnapshot.length === 1 ? "" : "s"} ·{" "}
+                  {tr("visitMedicationCount", { count: closeout?.medicationSnapshot.length ?? 0 })} ·{" "}
                   {closeout?.followUpDisposition?.replace("_", " ")}
                 </p>
               </div>
               <Button variant="outline" size="sm" onClick={downloadDischarge}>
                 <Download className="mr-2 h-4 w-4" />
-                Download discharge
+                {tr("downloadDischarge")}
               </Button>
             </div>
             <dl className="grid gap-3 rounded-md border border-border bg-background p-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Finalized by
+                  {tr("finalizedBy")}
                 </dt>
                 <dd className="mt-1">
-                  {closeout?.clinicalFinalizerName ?? "Unknown clinician"}
+                  {closeout?.clinicalFinalizerName ?? tr("unknownClinician")}
                   {closeout?.clinicalFinalizedAt
                     ? ` · ${formatAppointmentTime(
                         closeout.clinicalFinalizedAt,
@@ -2131,7 +2121,7 @@ function VisitCloseout({
               </div>
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Follow-up
+                  {tr("followUp")}
                 </dt>
                 <dd className="mt-1">
                   {closeout?.followUpDisposition === "scheduled" &&
@@ -2142,21 +2132,21 @@ function VisitCloseout({
                       )}`
                     : closeout?.followUpDisposition === "needed" &&
                         closeout.followUpDueDate
-                      ? `Needed by ${formatClinicDate(closeout.followUpDueDate)} · Assigned to ${closeout.followUpAssigneeName ?? "clinic team"}`
-                      : "No follow-up needed"}
+                      ? tr("neededByAssignedTo", { value: String(formatClinicDate(closeout.followUpDueDate)), value2: String(closeout.followUpAssigneeName ?? "clinic team") })
+                      : tr("noFollowUpNeeded")}
                 </dd>
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Diagnosis or visit summary
+                  {tr("diagnosisOrVisitSummary")}
                 </dt>
                 <dd className="mt-1 whitespace-pre-wrap">
-                  {closeout?.diagnosisSummary || "Not recorded"}
+                  {closeout?.diagnosisSummary || tr("notRecorded")}
                 </dd>
               </div>
             </dl>
             <div className="space-y-2">
-              <h4 className="text-sm font-medium">Medications</h4>
+              <h4 className="text-sm font-medium">{tr("medications")}</h4>
               {closeout?.medicationSnapshot.length ? (
                 <ul className="space-y-2">
                   {closeout.medicationSnapshot.map((medication) => (
@@ -2168,7 +2158,7 @@ function VisitCloseout({
                       <p className="text-muted-foreground">
                         {medication.dosage} · {medication.frequency}
                         {medication.quantity
-                          ? ` · Quantity ${medication.quantity}`
+                          ? tr("quantity", { quantity: String(medication.quantity) })
                           : ""}
                       </p>
                       {medication.instructions ? (
@@ -2181,27 +2171,27 @@ function VisitCloseout({
                 </ul>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  No visit medications.
+                  {tr("noVisitMedications")}
                 </p>
               )}
             </div>
             <div className="space-y-3 rounded-md border border-border bg-background p-3 text-sm">
               <div>
-                <h4 className="font-medium">Home care</h4>
+                <h4 className="font-medium">{tr("homeCare")}</h4>
                 {closeout?.dischargeInstructions ? (
                   <p className="mt-1 whitespace-pre-wrap">
                     {closeout.dischargeInstructions}
                   </p>
                 ) : (
                   <p className="mt-1 text-muted-foreground">
-                    No additional instructions: {closeout?.noInstructionsReason}
+                    {tr("noAdditionalInstructions")} {closeout?.noInstructionsReason}
                   </p>
                 )}
               </div>
               {closeout?.warningSigns ? (
                 <div>
                   <h4 className="font-medium">
-                    Warning signs and when to call
+                    {tr("warningSignsAndWhenToCall")}
                   </h4>
                   <p className="mt-1 whitespace-pre-wrap">
                     {closeout.warningSigns}
@@ -2210,7 +2200,7 @@ function VisitCloseout({
               ) : null}
               {closeout?.followUpNotes ? (
                 <div>
-                  <h4 className="font-medium">Follow-up notes</h4>
+                  <h4 className="font-medium">{tr("followUpNotes")}</h4>
                   <p className="mt-1 whitespace-pre-wrap">
                     {closeout.followUpNotes}
                   </p>
@@ -2220,7 +2210,7 @@ function VisitCloseout({
             {closeout?.amendmentHistory.length ? (
               <div className="space-y-2">
                 <p className="text-sm font-medium">
-                  Prior finalized versions ({closeout.amendmentHistory.length})
+                  {tr("priorFinalizedVersions")}{closeout.amendmentHistory.length})
                 </p>
                 {closeout.amendmentHistory.map((amendment) => (
                   <details
@@ -2228,30 +2218,25 @@ function VisitCloseout({
                     className="rounded-md border border-border bg-background p-3 text-sm"
                   >
                     <summary className="cursor-pointer font-medium">
-                      Revision {amendment.priorRevision} · {amendment.reason}
+                      {tr("revision")} {amendment.priorRevision} · {amendment.reason}
                     </summary>
                     <div className="mt-3 space-y-2 text-muted-foreground">
                       <p>
-                        Finalized by {amendment.clinicalFinalizerName} on{" "}
-                        {formatAppointmentTime(
-                          amendment.clinicalFinalizedAt,
-                          data.practice.timezone,
-                        )}
-                        . Correction opened by {amendment.reopenedByName} on{" "}
-                        {formatAppointmentTime(
-                          amendment.reopenedAt,
-                          data.practice.timezone,
-                        )}
-                        .
+                        {tr("amendmentHistory", {
+                          finalizer: amendment.clinicalFinalizerName,
+                          finalized: formatAppointmentTime(amendment.clinicalFinalizedAt, data.practice.timezone),
+                          editor: amendment.reopenedByName,
+                          reopened: formatAppointmentTime(amendment.reopenedAt, data.practice.timezone),
+                        })}
                       </p>
                       <p className="whitespace-pre-wrap">
                         {amendment.dischargeInstructions ||
-                          `No additional instructions: ${amendment.noInstructionsReason}`}
+                          tr("noAdditionalInstructions2", { noInstructionsReason: String(amendment.noInstructionsReason) })}
                       </p>
                       {amendment.diagnosisSummary ? (
                         <p className="whitespace-pre-wrap">
                           <span className="font-medium text-foreground">
-                            {"Visit summary: "}
+                            {tr("visitSummary")}
                           </span>
                           {amendment.diagnosisSummary}
                         </p>
@@ -2259,14 +2244,14 @@ function VisitCloseout({
                       {amendment.warningSigns ? (
                         <p className="whitespace-pre-wrap">
                           <span className="font-medium text-foreground">
-                            {"Warning signs: "}
+                            {tr("warningSigns")}
                           </span>
                           {amendment.warningSigns}
                         </p>
                       ) : null}
                       <p>
                         <span className="font-medium text-foreground">
-                          {"Follow-up: "}
+                          {tr("followUp2")}
                         </span>
                         {amendment.followUpDisposition === "scheduled" &&
                         amendment.followUpScheduledAt
@@ -2276,8 +2261,8 @@ function VisitCloseout({
                             )
                           : amendment.followUpDisposition === "needed" &&
                               amendment.followUpDueDate
-                            ? `Needed by ${formatClinicDate(amendment.followUpDueDate)} · Assigned to ${amendment.followUpAssigneeName ?? "clinic team"}`
-                            : "None needed"}
+                            ? tr("neededByAssignedTo", { value: String(formatClinicDate(amendment.followUpDueDate)), value2: String(amendment.followUpAssigneeName ?? "clinic team") })
+                            : tr("noneNeeded")}
                         {amendment.followUpNotes
                           ? ` · ${amendment.followUpNotes}`
                           : ""}
@@ -2299,7 +2284,7 @@ function VisitCloseout({
                         onClick={() => downloadHistoricalDischarge(amendment)}
                       >
                         <Download className="mr-2 h-4 w-4" />
-                        Download revision {amendment.priorRevision}
+                        {tr("downloadRevision")} {amendment.priorRevision}
                       </Button>
                     </div>
                   </details>
@@ -2313,13 +2298,13 @@ function VisitCloseout({
                   className="text-sm font-medium"
                   htmlFor="closeout-amendment-reason"
                 >
-                  Create an attributed correction
+                  {tr("createAnAttributedCorrection")}
                 </label>
                 <Input
                   id="closeout-amendment-reason"
                   value={amendmentReason}
                   onChange={(event) => setAmendmentReason(event.target.value)}
-                  placeholder="Reason this signed handoff needs correction"
+                  placeholder={tr("reasonThisSignedHandoffNeedsCorrection")}
                 />
                 <div className="flex justify-end">
                   <Button
@@ -2342,7 +2327,7 @@ function VisitCloseout({
                     ) : (
                       <Save className="mr-2 h-4 w-4" />
                     )}
-                    Start amendment
+                    {tr("startAmendment")}
                   </Button>
                 </div>
               </div>
@@ -2426,11 +2411,10 @@ function VisitCloseout({
         {isCompleted ? (
           <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm">
             <p className="font-medium">
-              Visit completed with a durable closeout.
+              {tr("visitCompletedWithADurableCloseout")}
             </p>
             <p className="mt-1 text-muted-foreground">
-              Billing: {closeout?.chargeDisposition?.replace("_", " ")} · Owner
-              handoff: {closeout?.handoffMethod}
+              {tr("billing2")} {closeout?.chargeDisposition?.replace("_", " ")} {tr("ownerHandoff2")} {closeout?.handoffMethod}
             </p>
           </div>
         ) : null}
@@ -2515,6 +2499,7 @@ type ClinicalCloseoutFormProps = {
 };
 
 function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
+  const tr = useTranslations("encountersAppointmentId");
   const finalizationIssues = [
     props.soapDraft
       ? "Finalize or discard the SOAP draft before signing clinical closeout."
@@ -2574,8 +2559,8 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
   const diagnosisField = (
     <div>
       <label className="text-sm font-medium" htmlFor="closeout-diagnosis">
-        Diagnosis or visit summary{" "}
-        <span className="text-muted-foreground">(optional)</span>
+        {tr("diagnosisOrVisitSummary")}{" "}
+        <span className="text-muted-foreground">{tr("optional")}</span>
       </label>
       <Textarea
         id="closeout-diagnosis"
@@ -2591,15 +2576,15 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
     <div className="space-y-4 rounded-md border border-border p-4">
       <div>
         <h3 className="font-medium">
-          1. {props.compact ? "Field owner handoff" : "Clinical owner handoff"}
-          {props.isAmendment ? " amendment" : ""}
+          1. {props.compact ? tr("fieldOwnerHandoff") : tr("clinicalOwnerHandoff")}
+          {props.isAmendment ? tr("amendment") : ""}
         </h3>
         <p className="text-sm text-muted-foreground">
           {props.isAmendment
-            ? "The current signed discharge remains active until this attributed replacement is finalized."
+            ? tr("theCurrentSignedDischargeRemainsActiveUntil")
             : props.compact
-              ? "Complete only the outstanding owner-facing decisions. Finalization still creates the same durable discharge record."
-              : "Finalized content becomes the durable discharge record and cannot be silently edited."}
+              ? tr("completeOnlyTheOutstandingOwnerFacingDecisions")
+              : tr("finalizedContentBecomesTheDurableDischargeRecord")}
         </p>
       </div>
       <div
@@ -2617,10 +2602,9 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
       </div>
       {props.saveState === "conflict" ? (
         <div className="space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-          <p className="text-sm font-medium">Choose which closeout to keep</p>
+          <p className="text-sm font-medium">{tr("chooseWhichCloseoutToKeep")}</p>
           <p className="text-xs text-muted-foreground">
-            Use the newest server version, or deliberately replace it with the
-            local fields still visible below. Nothing is overwritten silently.
+            {tr("useTheNewestServerVersionOrDeliberately")}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -2629,10 +2613,10 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
               variant="outline"
               onClick={props.onUseServer}
             >
-              Use server version
+              {tr("useServerVersion")}
             </Button>
             <Button type="button" size="sm" onClick={props.onOverwrite}>
-              Overwrite with local version
+              {tr("overwriteWithLocalVersion")}
             </Button>
           </div>
         </div>
@@ -2645,11 +2629,10 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
               className="text-sm font-medium"
               htmlFor="closeout-instructions"
             >
-              Home-care instructions <span aria-hidden="true">*</span>
+              {tr("homeCareInstructions")} <span aria-hidden="true">*</span>
             </label>
             <p className="text-xs text-muted-foreground">
-              Internal SOAP content is never added automatically. Copy the Plan
-              only as a starting point, then review the owner-facing wording.
+              {tr("internalSOAPContentIsNeverAddedAutomatically")}
             </p>
           </div>
           <Button
@@ -2660,7 +2643,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             onClick={props.onCopySoapPlan}
           >
             <Copy className="mr-2 h-4 w-4" />
-            Copy from Plan
+            {tr("copyFromPlan")}
           </Button>
         </div>
         <div
@@ -2676,14 +2659,14 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
           aria-live="polite"
         >
           {props.planCopyState === "copied"
-            ? "Copied from the current Plan. Review and edit the text below before signing the owner handoff."
+            ? tr("copiedFromTheCurrentPlanReviewAnd")
             : props.planCopyState === "instructions_edited"
-              ? "Owner instructions were edited after the Plan was copied. Verify the final wording before signing."
+              ? tr("ownerInstructionsWereEditedAfterThePlan")
               : props.planCopyState === "plan_changed"
-                ? "The SOAP Plan changed after the last copy. Review both records and copy again only if the owner instructions should be replaced."
+                ? tr("theSOAPPlanChangedAfterTheLast")
                 : props.soapPlan.trim()
-                  ? "The current Plan is available. Existing owner instructions stay unchanged unless you copy it."
-                  : "Add or load a SOAP Plan before using the copy action."}
+                  ? tr("theCurrentPlanIsAvailableExistingOwner")
+                  : tr("addOrLoadASOAPPlanBefore")}
         </div>
         <Textarea
           id="closeout-instructions"
@@ -2694,7 +2677,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
           }}
           rows={5}
           className="mt-1"
-          placeholder="Medication administration, diet, activity, wound care, or monitoring instructions reviewed with the owner."
+          placeholder={tr("medicationAdministrationDietActivityWoundCareOr")}
         />
       </div>
       <div>
@@ -2702,7 +2685,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
           className="text-sm font-medium"
           htmlFor="closeout-no-instructions"
         >
-          If none, clinical reason <span aria-hidden="true">*</span>
+          {tr("ifNoneClinicalReason")} <span aria-hidden="true">*</span>
         </label>
         <Input
           id="closeout-no-instructions"
@@ -2712,13 +2695,13 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             if (event.target.value) props.setDischargeInstructions("");
           }}
           className="mt-1"
-          placeholder="Example: No additional home care needed for this technician visit"
+          placeholder={tr("exampleNoAdditionalHomeCareNeededFor")}
         />
       </div>
       <div>
         <label className="text-sm font-medium" htmlFor="closeout-warning-signs">
-          Warning signs and when to call{" "}
-          <span className="text-muted-foreground">(optional)</span>
+          {tr("warningSignsAndWhenToCall")}{" "}
+          <span className="text-muted-foreground">{tr("optional")}</span>
         </label>
         <Textarea
           id="closeout-warning-signs"
@@ -2735,7 +2718,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             className="text-sm font-medium"
             htmlFor="closeout-prescriptions"
           >
-            Prescriptions <span aria-hidden="true">*</span>
+            {tr("prescriptions")} <span aria-hidden="true">*</span>
           </label>
           <select
             id="closeout-prescriptions"
@@ -2747,24 +2730,24 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             }
             className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           >
-            <option value="">Choose...</option>
+            <option value="">{tr("choose")}</option>
             <option
               value="prescribed"
               disabled={props.linkedMedicationCount === 0}
             >
-              Prescription created for this visit
+              {tr("prescriptionCreatedForThisVisit")}
             </option>
             <option
               value="not_needed"
               disabled={props.linkedMedicationCount > 0}
             >
-              No prescription needed
+              {tr("noPrescriptionNeeded")}
             </option>
           </select>
         </div>
         <div>
           <label className="text-sm font-medium" htmlFor="closeout-follow-up">
-            Follow-up <span aria-hidden="true">*</span>
+            {tr("followUp")} <span aria-hidden="true">*</span>
           </label>
           <select
             id="closeout-follow-up"
@@ -2781,10 +2764,10 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             }}
             className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           >
-            <option value="">Choose...</option>
-            <option value="none">No follow-up needed</option>
-            <option value="needed">Needed — not scheduled yet</option>
-            <option value="scheduled">Already scheduled</option>
+            <option value="">{tr("choose")}</option>
+            <option value="none">{tr("noFollowUpNeeded")}</option>
+            <option value="needed">{tr("neededNotScheduledYet")}</option>
+            <option value="scheduled">{tr("alreadyScheduled")}</option>
           </select>
         </div>
       </div>
@@ -2794,7 +2777,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             className="text-sm font-medium"
             htmlFor="closeout-follow-up-appointment"
           >
-            Scheduled appointment
+            {tr("scheduledAppointment")}
           </label>
           <select
             id="closeout-follow-up-appointment"
@@ -2804,7 +2787,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             }
             className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           >
-            <option value="">Choose...</option>
+            <option value="">{tr("choose")}</option>
             {props.followUpAppointments.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {formatAppointmentTime(candidate.startTime, props.timeZone)}
@@ -2817,7 +2800,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Schedule follow-up (opens new tab)
+              {tr("scheduleFollowUpOpensNewTab")}
             </Link>
           </Button>
           <Button
@@ -2827,16 +2810,14 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             className="mt-2 ml-2"
             onClick={props.onRefreshAppointments}
           >
-            Refresh appointments
+            {tr("refreshAppointments")}
           </Button>
           <p className="mt-1 text-xs text-muted-foreground">
-            Create the appointment, then refresh appointments here and select it
-            to link the follow-up. Your closeout stays open in this tab.
+            {tr("createTheAppointmentThenRefreshAppointmentsHere")}
           </p>
           {props.followUpAppointments.length === 0 ? (
             <p className="mt-1 text-xs text-muted-foreground">
-              No future appointment is scheduled. Save this draft, create the
-              follow-up from the schedule, then return to finalize.
+              {tr("noFutureAppointmentIsScheduledSaveThis")}
             </p>
           ) : null}
         </div>
@@ -2848,7 +2829,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
               className="text-sm font-medium"
               htmlFor="closeout-follow-up-due-date"
             >
-              Follow-up due date <span aria-hidden="true">*</span>
+              {tr("followUpDueDate")} <span aria-hidden="true">*</span>
             </label>
             <Input
               id="closeout-follow-up-due-date"
@@ -2863,7 +2844,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
               className="text-sm font-medium"
               htmlFor="closeout-follow-up-assignee"
             >
-              Accountable staff owner <span aria-hidden="true">*</span>
+              {tr("accountableStaffOwner")} <span aria-hidden="true">*</span>
             </label>
             <select
               id="closeout-follow-up-assignee"
@@ -2873,7 +2854,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
               }
               className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
             >
-              <option value="">Choose...</option>
+              <option value="">{tr("choose")}</option>
               {props.followUpAssignees.map((assignee) => (
                 <option key={assignee.id} value={assignee.id}>
                   {assignee.name || assignee.email} ·{" "}
@@ -2890,8 +2871,8 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             className="text-sm font-medium"
             htmlFor="closeout-follow-up-notes"
           >
-            Follow-up notes{" "}
-            <span className="text-muted-foreground">(optional)</span>
+            {tr("followUpNotes")}{" "}
+            <span className="text-muted-foreground">{tr("optional")}</span>
           </label>
           <Textarea
             id="closeout-follow-up-notes"
@@ -2904,58 +2885,53 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
       ) : null}
       {props.soapDraft ? (
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-          <p className="text-sm font-medium">SOAP draft in progress</p>
+          <p className="text-sm font-medium">{tr("sOAPDraftInProgress")}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Revision {props.soapDraft.revision} is not part of the signed chart.
-            Finalize or discard it before clinical closeout; a documentation
-            exception cannot leave an unfinished draft behind.
+            {tr("unsignedRevision", { revision: String(props.soapDraft.revision) })}
           </p>
           <Button className="mt-3" size="sm" variant="outline" asChild>
             <a href={props.soapDraftHref}>
               <FileText className="mr-2 h-4 w-4" />
-              Resume SOAP draft
+              {tr("resumeSOAPDraft")}
             </a>
           </Button>
         </div>
       ) : props.missingSoapReplacement ? (
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-          <p className="text-sm font-medium">The signed SOAP was voided</p>
+          <p className="text-sm font-medium">{tr("theSignedSOAPWasVoided")}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Create an attributed replacement to keep current clinical
-            documentation linked to this visit. If a replacement is not
-            clinically appropriate—for example, the note belonged to another
-            encounter—document the reason below.
+            {tr("createAnAttributedReplacementToKeepCurrent")}
           </p>
           <Button className="mt-3" size="sm" asChild>
             <Link href={props.soapReplacementHref ?? props.soapDraftHref}>
               <FileText className="mr-2 h-4 w-4" />
-              Create signed replacement
+              {tr("createSignedReplacement")}
             </Link>
           </Button>
           <Input
-            aria-label="SOAP documentation exception"
+            aria-label={tr("sOAPDocumentationException")}
             value={props.documentationExceptionReason}
             onChange={(event) =>
               props.setDocumentationExceptionReason(event.target.value)
             }
             className="mt-3"
-            placeholder="Why a replacement SOAP is not required"
+            placeholder={tr("whyAReplacementSOAPIsNotRequired")}
           />
         </div>
       ) : props.linkedSoapCount === 0 ? (
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-          <p className="text-sm font-medium">No SOAP note is linked</p>
+          <p className="text-sm font-medium">{tr("noSOAPNoteIsLinked")}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Link a SOAP note, or document the bounded exception below.
+            {tr("linkASOAPNoteOrDocumentThe")}
           </p>
           <Input
-            aria-label="SOAP documentation exception"
+            aria-label={tr("sOAPDocumentationException")}
             value={props.documentationExceptionReason}
             onChange={(event) =>
               props.setDocumentationExceptionReason(event.target.value)
             }
             className="mt-2"
-            placeholder="Why a SOAP note is not required"
+            placeholder={tr("whyASOAPNoteIsNotRequired")}
           />
         </div>
       ) : null}
@@ -2964,7 +2940,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
           className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3"
           role="status"
         >
-          <p className="text-sm font-medium">Before finalizing</p>
+          <p className="text-sm font-medium">{tr("beforeFinalizing")}</p>
           <ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
             {finalizationIssues.map((issue) => (
               <li key={issue}>{issue}</li>
@@ -2981,7 +2957,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
           onClick={props.onSave}
         >
           <Save className="mr-2 h-4 w-4" />
-          Save draft
+          {tr("saveDraft")}
         </Button>
         <Button disabled={!canFinalizeNow} onClick={props.onFinalize}>
           {props.isFinalizing ? (
@@ -2989,12 +2965,12 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
           ) : (
             <ClipboardCheck className="mr-2 h-4 w-4" />
           )}
-          Finalize clinical handoff
+          {tr("finalizeClinicalHandoff")}
         </Button>
       </div>
       {!props.canFinalize ? (
         <p className="text-right text-xs text-muted-foreground">
-          A veterinarian must finalize doctor-required visit instructions.
+          {tr("aVeterinarianMustFinalizeDoctorRequiredVisit")}
         </p>
       ) : null}
     </div>
@@ -3042,6 +3018,7 @@ function FollowUpResolutionPanel({
   isPending: boolean;
   onResolve: () => void;
 }) {
+  const tr = useTranslations("encountersAppointmentId");
   const ready = Boolean(
     selectedResolution &&
     (selectedResolution === "scheduled"
@@ -3052,20 +3029,21 @@ function FollowUpResolutionPanel({
   return (
     <div className="space-y-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-4">
       <div>
-        <h3 className="font-medium">Follow-up obligation</h3>
+        <h3 className="font-medium">{tr("followUpObligation")}</h3>
         <p className="text-sm text-muted-foreground">
-          Due {dueDate ? formatClinicDate(dueDate) : "date unavailable"} ·
-          Assigned to {assigneeName ?? "clinic team"}. This queue state is
-          audited separately from the signed discharge.
+          {tr("followUpAssignment", {
+            date: dueDate ? formatClinicDate(dueDate) : tr("dateUnavailable"),
+            assignee: assigneeName ?? tr("clinicTeam"),
+          })}
         </p>
       </div>
       {resolvedAt && resolution ? (
         <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
           <p className="font-medium">
-            Resolved as {resolution.replace("_", " ")}
+            {tr("resolvedAs")} {resolution.replace("_", " ")}
           </p>
           <p className="mt-1 text-muted-foreground">
-            {resolverName ?? "Clinic staff"} ·{" "}
+            {resolverName ?? tr("clinicStaff")} ·{" "}
             {formatAppointmentTime(resolvedAt, timeZone)}
             {resolutionScheduledAt
               ? ` · Scheduled ${formatAppointmentTime(
@@ -3086,7 +3064,7 @@ function FollowUpResolutionPanel({
                 className="text-sm font-medium"
                 htmlFor="closeout-follow-up-resolution"
               >
-                Resolution
+                {tr("resolution")}
               </label>
               <select
                 id="closeout-follow-up-resolution"
@@ -3098,12 +3076,12 @@ function FollowUpResolutionPanel({
                 }}
                 className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
-                <option value="">Choose...</option>
-                <option value="scheduled">Follow-up scheduled</option>
+                <option value="">{tr("choose")}</option>
+                <option value="scheduled">{tr("followUpScheduled")}</option>
                 <option value="completed">
-                  Follow-up completed another way
+                  {tr("followUpCompletedAnotherWay")}
                 </option>
-                <option value="not_needed">Clinically no longer needed</option>
+                <option value="not_needed">{tr("clinicallyNoLongerNeeded")}</option>
               </select>
             </div>
             {selectedResolution === "scheduled" ? (
@@ -3112,7 +3090,7 @@ function FollowUpResolutionPanel({
                   className="text-sm font-medium"
                   htmlFor="closeout-resolution-appointment"
                 >
-                  Scheduled appointment
+                  {tr("scheduledAppointment")}
                 </label>
                 <select
                   id="closeout-resolution-appointment"
@@ -3122,7 +3100,7 @@ function FollowUpResolutionPanel({
                   }
                   className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
-                  <option value="">Choose...</option>
+                  <option value="">{tr("choose")}</option>
                   {followUpAppointments.map((appointment) => (
                     <option key={appointment.id} value={appointment.id}>
                       {formatAppointmentTime(appointment.startTime, timeZone)}
@@ -3138,7 +3116,7 @@ function FollowUpResolutionPanel({
                 className="text-sm font-medium"
                 htmlFor="closeout-resolution-notes"
               >
-                Resolution notes
+                {tr("resolutionNotes")}
               </label>
               <Textarea
                 id="closeout-resolution-notes"
@@ -3146,7 +3124,7 @@ function FollowUpResolutionPanel({
                 onChange={(event) => setNotes(event.target.value)}
                 rows={2}
                 className="mt-1"
-                placeholder="Document the owner contact or clinical reason."
+                placeholder={tr("documentTheOwnerContactOrClinicalReason")}
               />
             </div>
           ) : null}
@@ -3157,13 +3135,13 @@ function FollowUpResolutionPanel({
               ) : (
                 <Check className="mr-2 h-4 w-4" />
               )}
-              Resolve follow-up
+              {tr("resolveFollowUp")}
             </Button>
           </div>
         </>
       ) : (
         <p className="text-sm text-muted-foreground">
-          A clinic staff member must resolve this obligation from the visit.
+          {tr("aClinicStaffMemberMustResolveThis")}
         </p>
       )}
     </div>
@@ -3212,6 +3190,7 @@ function OperationalCloseoutForm({
   onDownload: () => void;
   onComplete: () => void;
 }) {
+  const tr = useTranslations("encountersAppointmentId");
   const paidReady = Boolean(
     activeInvoice &&
     activeInvoice.itemCount > 0 &&
@@ -3249,10 +3228,9 @@ function OperationalCloseoutForm({
   return (
     <div className="space-y-4 rounded-md border border-border p-4">
       <div>
-        <h3 className="font-medium">2. Billing and owner handoff</h3>
+        <h3 className="font-medium">{tr("text2BillingAndOwnerHandoff")}</h3>
         <p className="text-sm text-muted-foreground">
-          Confirm the paid, pay-later, or documented no-charge outcome before
-          completing the visit.
+          {tr("confirmThePaidPayLaterOrDocumented")}
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -3261,7 +3239,7 @@ function OperationalCloseoutForm({
             className="text-sm font-medium"
             htmlFor="closeout-charge-state"
           >
-            Billing disposition
+            {tr("billingDisposition")}
           </label>
           <select
             id="closeout-charge-state"
@@ -3273,30 +3251,28 @@ function OperationalCloseoutForm({
             }
             className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           >
-            <option value="">Choose...</option>
+            <option value="">{tr("choose")}</option>
             <option value="paid" disabled={!paidReady}>
-              Invoice fully paid{paidReady ? "" : " — not ready"}
+              {tr("invoiceFullyPaid")}{paidReady ? "" : tr("notReady")}
             </option>
             <option
               value="accounts_receivable"
               disabled={!accountsReceivableReady}
             >
-              Pay later — present with due date
+              {tr("payLaterPresentWithDueDate")}
             </option>
             <option value="no_charge" disabled={!noChargeReady}>
               {!canWaiveCharges
-                ? "No charge — admin or front desk only"
+                ? tr("noChargeAdminOrFrontDeskOnly")
                 : zeroDollarInvoiceReady
-                  ? "No charge — $0 invoice"
-                  : `No charge for this visit${
-                      noChargeReady ? "" : " — invoice has a balance"
-                    }`}
+                  ? tr("noCharge0Invoice")
+                  : tr("noChargeForThisVisit", { value: String(noChargeReady ? "" : " — invoice has a balance") })}
             </option>
           </select>
         </div>
         <div>
           <label className="text-sm font-medium" htmlFor="closeout-handoff">
-            Owner handoff
+            {tr("ownerHandoff")}
           </label>
           <select
             id="closeout-handoff"
@@ -3306,17 +3282,17 @@ function OperationalCloseoutForm({
             }
             className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
           >
-            <option value="">Choose...</option>
-            <option value="print">Printed or downloaded for owner</option>
-            <option value="verbal">Reviewed verbally with owner</option>
-            <option value="declined">Owner declined instructions</option>
+            <option value="">{tr("choose")}</option>
+            <option value="print">{tr("printedOrDownloadedForOwner")}</option>
+            <option value="verbal">{tr("reviewedVerballyWithOwner")}</option>
+            <option value="declined">{tr("ownerDeclinedInstructions")}</option>
           </select>
         </div>
       </div>
       {chargeDisposition === "no_charge" ? (
         <div>
           <label className="text-sm font-medium" htmlFor="closeout-no-charge">
-            No-charge reason
+            {tr("noChargeReason")}
           </label>
           <Input
             id="closeout-no-charge"
@@ -3332,7 +3308,7 @@ function OperationalCloseoutForm({
             className="text-sm font-medium"
             htmlFor="closeout-invoice-due-date"
           >
-            Payment due date
+            {tr("paymentDueDate")}
           </label>
           <Input
             id="closeout-invoice-due-date"
@@ -3343,46 +3319,45 @@ function OperationalCloseoutForm({
             className="mt-1 max-w-xs"
           />
           <p className="mt-2 text-xs text-muted-foreground">
-            Completing the visit will present this invoice, preserve its open
-            balance, and place it in accounts receivable. This does not charge a
-            card or send an email automatically.
+            {tr("completingTheVisitWillPresentThisInvoice")}
           </p>
         </div>
       ) : null}
       {activeInvoice ? (
         <div className="rounded-md border border-border bg-muted/20 p-3 text-sm">
-          Invoice is <strong>{activeInvoice.status}</strong>, has{" "}
-          {activeInvoice.itemCount} line
-          {activeInvoice.itemCount === 1 ? "" : "s"}, and a balance of{" "}
-          {formatCurrency(activeInvoice.balanceDueCents / 100)}.{" "}
+          {tr.rich("invoiceSummary", {
+            strong: (chunks) => <strong>{chunks}</strong>,
+            status: tr("invoiceStatus", { status: activeInvoice.status }),
+            count: activeInvoice.itemCount,
+            balance: formatCurrency(activeInvoice.balanceDueCents / 100),
+          })}{" "}
           {paidReady
-            ? "Ready for paid checkout. "
+            ? tr("readyForPaidCheckout")
             : zeroDollarInvoiceReady
-              ? "Ready for no-charge checkout; the $0 invoice will be finalized without recording a payment. "
+              ? tr("readyForNoChargeCheckoutThe0")
               : accountsReceivableReady
-                ? "Ready for accounts-receivable checkout. "
-                : "Save charges and choose a valid due date before checkout. "}
+                ? tr("readyForAccountsReceivableCheckout")
+                : tr("saveChargesAndChooseAValidDue")}
           <Button variant="link" size="sm" asChild className="h-auto p-0">
             <Link href={`/billing?expand=${activeInvoice.id}`}>
-              Open billing
+              {tr("openBilling")}
             </Link>
           </Button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           <p>
-            No active invoice exists. Choose no charge with a reason, or save
-            visit charges first.
+            {tr("noActiveInvoiceExistsChooseNoCharge")}
           </p>
           <Button variant="outline" size="sm" asChild>
-            <a href="#charge-capture">Capture visit charges</a>
+            <a href="#charge-capture">{tr("captureVisitCharges")}</a>
           </Button>
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onDownload}>
           <Download className="mr-2 h-4 w-4" />
-          Download discharge
+          {tr("downloadDischarge")}
         </Button>
         <Button disabled={!canComplete} onClick={onComplete}>
           {isPending ? (
@@ -3390,7 +3365,7 @@ function OperationalCloseoutForm({
           ) : (
             <Check className="mr-2 h-4 w-4" />
           )}
-          Complete visit
+          {tr("completeVisit")}
         </Button>
       </div>
     </div>
@@ -3415,35 +3390,35 @@ function EncounterInvoices({
   }>;
   canManage: boolean;
 }) {
+  const tr = useTranslations("encountersAppointmentId");
   const fmt = useCurrencyFormatterWithConfig();
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Invoice state</CardTitle>
+        <CardTitle>{tr("invoiceState")}</CardTitle>
         <CardDescription>
-          Charges and payment status linked directly to this visit.
+          {tr("chargesAndPaymentStatusLinkedDirectlyTo")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         {invoicesQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading visit invoices...
+            {tr("loadingVisitInvoices")}
           </div>
         ) : invoicesQuery.error || !invoicesQuery.data ? (
           <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-            Unable to load invoice state. Do not create duplicate charges until
-            this is resolved.
+            {tr("unableToLoadInvoiceStateDoNot")}
           </div>
         ) : visitInvoices.length === 0 ? (
           <EmptyState
             icon={Receipt}
-            title="No active invoice for this visit"
+            title={tr("noActiveInvoiceForThisVisit")}
             description={
               canManage
-                ? "Add all known services and products in Charge capture to create a visit-linked draft."
-                : "An admin or front desk teammate can create this visit's charges."
+                ? tr("addAllKnownServicesAndProductsIn")
+                : tr("anAdminOrFrontDeskTeammateCan")
             }
             className="p-8"
           />
@@ -3464,7 +3439,7 @@ function EncounterInvoices({
                   <div>
                     <div className="flex items-center gap-2">
                       <p className="font-medium">
-                        {invoice.isEstimate ? "Estimate" : "Invoice"}
+                        {invoice.isEstimate ? tr("estimate") : tr("invoice")}
                       </p>
                       <Badge
                         variant={
@@ -3475,12 +3450,12 @@ function EncounterInvoices({
                       </Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Total {fmt(invoice.total)} · Balance {fmt(balance)}
+                      {tr("total")} {fmt(invoice.total)} {tr("balance")} {fmt(balance)}
                     </p>
                   </div>
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/billing?expand=${invoice.id}`}>
-                      Open invoice
+                      {tr("openInvoice")}
                     </Link>
                   </Button>
                 </div>
@@ -3488,7 +3463,7 @@ function EncounterInvoices({
             })}
           </div>
         )}
-        <span className="sr-only">Appointment {appointmentId}</span>
+        <span className="sr-only">{tr("appointment")} {appointmentId}</span>
       </CardContent>
     </Card>
   );
@@ -3519,6 +3494,7 @@ function VisitWorkReconciliation({
   canNoCharge: boolean;
   canVoid: boolean;
 }) {
+  const tr = useTranslations("encountersAppointmentId");
   const utils = trpc.useUtils();
   const fmt = useCurrencyFormatterWithConfig();
   const reconciliation = trpc.encounters.getVisitReconciliation.useQuery({
@@ -3530,14 +3506,14 @@ function VisitWorkReconciliation({
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const resolve = trpc.encounters.resolveVisitWork.useMutation({
     onSuccess: () => {
-      toast.success("Performed item reconciled");
+      toast.success(tr("performedItemReconciled"));
       utils.encounters.getVisitReconciliation.invalidate({ appointmentId });
     },
     onError: (error) => toast.error(error.message),
   });
   const reopen = trpc.encounters.reopenVisitWork.useMutation({
     onSuccess: () => {
-      toast.success("Reconciliation reopened for correction");
+      toast.success(tr("reconciliationReopenedForCorrection"));
       utils.encounters.getVisitReconciliation.invalidate({ appointmentId });
       utils.billing.listInvoices.invalidate({
         appointmentId,
@@ -3551,33 +3527,29 @@ function VisitWorkReconciliation({
   return (
     <Card id="visit-work-reconciliation" className="scroll-mt-4">
       <CardHeader>
-        <CardTitle>Performed work reconciliation</CardTitle>
+        <CardTitle>{tr("performedWorkReconciliation")}</CardTitle>
         <CardDescription>
-          Every vaccination, lab, procedure, and visit prescription must be
-          linked to a confirmed invoice line or given an attributable no-charge
-          or void/correction reason before checkout.
+          {tr("everyVaccinationLabProcedureAndVisitPrescription")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         {reconciliation.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Checking performed work...
+            {tr("checkingPerformedWork")}
           </div>
         ) : reconciliation.error || !reconciliation.data ? (
           <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-            Reconciliation state is unavailable. Checkout remains blocked until
-            it can be verified.
+            {tr("reconciliationStateIsUnavailableCheckoutRemainsBlocked")}
           </div>
         ) : reconciliation.data.items.length === 0 ? (
           <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
-            No visit-owned vaccinations, labs, procedures, or prescriptions have
-            been recorded.
+            {tr("noVisitOwnedVaccinationsLabsProceduresOr")}
           </p>
         ) : (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between rounded-md bg-muted/30 px-3 py-2 text-sm">
-              <span>Items requiring attention</span>
+              <span>{tr("itemsRequiringAttention")}</span>
               <Badge
                 variant={
                   reconciliation.data.unresolvedCount > 0
@@ -3603,7 +3575,7 @@ function VisitWorkReconciliation({
                 <div
                   key={item.id}
                   role="group"
-                  aria-label={`Performed work ${item.sourceLabel}`}
+                  aria-label={tr("performedWork", { sourceLabel: String(item.sourceLabel) })}
                   className="rounded-md border border-border p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -3619,7 +3591,7 @@ function VisitWorkReconciliation({
                       }
                     >
                       {staleCharge
-                        ? "charge removed"
+                        ? tr("chargeRemoved")
                         : item.status.replace("_", " ")}
                     </Badge>
                   </div>
@@ -3628,15 +3600,15 @@ function VisitWorkReconciliation({
                     <div className="mt-4 flex flex-col gap-3">
                       <p className="text-xs text-muted-foreground">
                         {suggestedCatalog
-                          ? `Suggested catalog match: ${suggestedCatalog}. Add and save it in Charge capture, then link the saved invoice line here.`
-                          : "Add and save the appropriate service or product in Charge capture, then link the saved invoice line here. OpenVPM never bills a suggestion automatically."}
+                          ? tr("suggestedCatalogMatchAddAndSaveIt", { suggestedCatalog: String(suggestedCatalog) })
+                          : tr("addAndSaveTheAppropriateServiceOr")}
                       </p>
                       {unresolved && canManage ? (
                         <>
                           <div className="flex flex-col gap-2 sm:flex-row">
                             <select
                               className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
-                              aria-label={`Invoice charge for ${item.sourceLabel}`}
+                              aria-label={tr("invoiceChargeFor", { sourceLabel: String(item.sourceLabel) })}
                               value={selectedCharge}
                               disabled={resolve.isPending || reopen.isPending}
                               onChange={(event) =>
@@ -3647,12 +3619,12 @@ function VisitWorkReconciliation({
                               }
                             >
                               <option value="">
-                                Choose saved invoice line
+                                {tr("chooseSavedInvoiceLine")}
                               </option>
                               {reconciliation.data.invoiceItemOptions.map(
                                 (charge) => (
                                   <option key={charge.id} value={charge.id}>
-                                    {charge.description} · qty {charge.quantity}{" "}
+                                    {charge.description} {tr("qty")} {charge.quantity}{" "}
                                     · {fmt(charge.total)}
                                   </option>
                                 ),
@@ -3676,7 +3648,7 @@ function VisitWorkReconciliation({
                                 })
                               }
                             >
-                              Link confirmed charge
+                              {tr("linkConfirmedCharge")}
                             </Button>
                           </div>
                           <ReconciliationReasonActions
@@ -3695,25 +3667,21 @@ function VisitWorkReconciliation({
                         </>
                       ) : staleCharge ? (
                         <p className="text-sm text-destructive">
-                          The linked invoice line is no longer active. Reopen
-                          this resolution with a correction reason, fix the
-                          invoice, and link the replacement line before
-                          checkout.
+                          {tr("theLinkedInvoiceLineIsNoLonger")}
                         </p>
                       ) : (
                         <p className="text-sm text-muted-foreground">
-                          A clinic teammate with visit access must reconcile
-                          this item.
+                          {tr("aClinicTeammateWithVisitAccessMust")}
                         </p>
                       )}
                     </div>
                   ) : (
                     <p className="mt-2 text-xs text-muted-foreground">
                       {item.status === "charged"
-                        ? `Linked charge: ${item.invoiceItemDescription}`
+                        ? tr("linkedCharge", { invoiceItemDescription: String(item.invoiceItemDescription) })
                         : item.status === "no_charge"
-                          ? `No-charge reason: ${item.noChargeReason}`
-                          : `Void/correction reason: ${item.voidReason}`}
+                          ? tr("noChargeReason2", { noChargeReason: String(item.noChargeReason) })
+                          : tr("voidCorrectionReason", { voidReason: String(item.voidReason) })}
                       {item.resolvedByName ? ` · ${item.resolvedByName}` : ""}
                     </p>
                   )}
@@ -3723,8 +3691,8 @@ function VisitWorkReconciliation({
                       <Input
                         value={reason}
                         maxLength={500}
-                        placeholder="Why does this reconciliation need correction?"
-                        aria-label={`Correction reason for ${item.sourceLabel}`}
+                        placeholder={tr("whyDoesThisReconciliationNeedCorrection")}
+                        aria-label={tr("correctionReasonFor", { sourceLabel: String(item.sourceLabel) })}
                         disabled={resolve.isPending || reopen.isPending}
                         onChange={(event) =>
                           setReasons((current) => ({
@@ -3748,7 +3716,7 @@ function VisitWorkReconciliation({
                           })
                         }
                       >
-                        Reopen for correction
+                        {tr("reopenForCorrection")}
                       </Button>
                     </div>
                   ) : null}
@@ -3793,6 +3761,7 @@ function ChargeCapture({
     dispenseChargeDescription: string | null;
   }>;
 }) {
+  const tr = useTranslations("encountersAppointmentId");
   const canManage = lock === null;
   const utils = trpc.useUtils();
   const isOnline = useOnlineStatus();
@@ -4022,7 +3991,7 @@ function ChargeCapture({
 
   const createInvoice = trpc.billing.createInvoice.useMutation({
     onSuccess: () => {
-      toast.success("Visit charges saved as a draft invoice");
+      toast.success(tr("visitChargesSavedAsADraftInvoice"));
       setItems([]);
       lastSavedItemsFingerprintRef.current = chargeItemsFingerprint([]);
       setSelectedCatalogId("");
@@ -4038,7 +4007,7 @@ function ChargeCapture({
   });
   const updateInvoiceItems = trpc.billing.updateInvoiceItems.useMutation({
     onSuccess: () => {
-      toast.success("Visit invoice charges updated");
+      toast.success(tr("visitInvoiceChargesUpdated"));
       lastSavedItemsFingerprintRef.current = chargeItemsFingerprint(items);
       utils.billing.listInvoices.invalidate({
         appointmentId,
@@ -4140,11 +4109,11 @@ function ChargeCapture({
   return (
     <Card className="h-fit lg:sticky lg:top-4">
       <CardHeader>
-        <CardTitle>Charge capture</CardTitle>
+        <CardTitle>{tr("chargeCapture")}</CardTitle>
         <CardDescription>
           {activeInvoiceIsDraft
-            ? "Correct or add services and products before this invoice is sent."
-            : "Add the services and products performed or dispensed during this visit."}
+            ? tr("correctOrAddServicesAndProductsBefore")
+            : tr("addTheServicesAndProductsPerformedOr")}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -4155,54 +4124,47 @@ function ChargeCapture({
         ) : invoiceStateLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Confirming visit invoice state...
+            {tr("confirmingVisitInvoiceState")}
           </div>
         ) : !invoiceStateReady ? (
           <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-            Charge capture is locked because invoice state could not be
-            confirmed. Refresh before creating charges.
+            {tr("chargeCaptureIsLockedBecauseInvoiceState")}
           </div>
         ) : activeInvoice && !activeInvoiceIsDraft ? (
           <div className="rounded-md border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-            This visit invoice is already {activeInvoice.status}. Open it from
-            Invoice state to collect payment or review the balance. Only unpaid
-            draft charges can be edited.
+            {tr("invoiceEditNotice", { status: tr("invoiceStatus", { status: activeInvoice.status }) })}
           </div>
         ) : activeInvoiceIsDraft && invoiceDetailQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading existing visit charges...
+            {tr("loadingExistingVisitCharges")}
           </div>
         ) : activeInvoiceIsDraft &&
           (invoiceDetailQuery.error || !invoiceDetailQuery.data) ? (
           <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-            Existing charges could not be loaded. Refresh before editing this
-            draft invoice.
+            {tr("existingChargesCouldNotBeLoadedRefresh")}
           </div>
         ) : configQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading practice tax and currency settings...
+            {tr("loadingPracticeTaxAndCurrencySettings")}
           </div>
         ) : !configReady ? (
           <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-            Charge capture is locked because tax and currency settings could not
-            be confirmed. Refresh before creating charges.
+            {tr("chargeCaptureIsLockedBecauseTaxAnd")}
           </div>
         ) : !clientId || !patientId ? (
           <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-            Add both a client and patient to the appointment before capturing
-            charges.
+            {tr("addBothAClientAndPatientTo")}
           </div>
         ) : servicesQuery.error ? (
           <div className="rounded-md border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-            Unable to load the charge catalog. Refresh before creating an
-            invoice.
+            {tr("unableToLoadTheChargeCatalogRefresh")}
           </div>
         ) : servicesQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading services and products...
+            {tr("loadingServicesAndProducts")}
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -4211,8 +4173,7 @@ function ChargeCapture({
                 className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100"
                 role="status"
               >
-                Offline — charges stay only in this form. Reconnect before
-                creating or updating the visit invoice.
+                {tr("offlineChargesStayOnlyInThisForm")}
               </div>
             ) : null}
             {!previewTotals && (
@@ -4221,22 +4182,19 @@ function ChargeCapture({
                 className="rounded-md border border-destructive p-3 text-sm text-destructive"
               >
                 {isValidSettingsTaxRate(configQuery.data?.taxRatePercent ?? "")
-                  ? "Check charge quantities and prices. Use positive quantities with at most three decimals and valid currency amounts within the supported range."
-                  : "Set the practice tax rate between 0 and 100% in Settings before saving charges."}
+                  ? tr("checkChargeQuantitiesAndPricesUsePositive")
+                  : tr("setThePracticeTaxRateBetween0")}
               </p>
             )}
             {readyVisitPrescriptionCharges.length > 0 ? (
               <div className="rounded-md border border-primary/30 bg-primary/[0.04] p-3">
-                <p className="text-sm font-medium">Ready from this visit</p>
+                <p className="text-sm font-medium">{tr("readyFromThisVisit")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  These prescription charges are linked to medication already
-                  dispensed during this appointment. Quantity and price use the
-                  inventory item&apos;s individual dispensing unit. Confirm both
-                  before saving the invoice.
+                  {tr("thesePrescriptionChargesAreLinkedToMedication")}
                 </p>
                 <div
                   className="mt-3 flex flex-col gap-2"
-                  aria-label="Ready-to-add visit prescription charges"
+                  aria-label={tr("readyToAddVisitPrescriptionCharges")}
                 >
                   {readyVisitPrescriptionCharges.map((entry) => (
                     <Button
@@ -4245,7 +4203,7 @@ function ChargeCapture({
                       size="sm"
                       variant="outline"
                       className="h-auto justify-between gap-3 whitespace-normal py-2 text-left"
-                      aria-label={`Add visit charge ${entry.name}`}
+                      aria-label={tr("addVisitCharge", { name: String(entry.name) })}
                       disabled={
                         isSaving || items.length >= BILLING_INVOICE_MAX_ITEMS
                       }
@@ -4274,19 +4232,16 @@ function ChargeCapture({
                 role="alert"
               >
                 <p className="font-medium">
-                  Review medication unit before charging
+                  {tr("reviewMedicationUnitBeforeCharging")}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  OpenVPM blocked a legacy package-priced dispense snapshot. Do
-                  not copy that package price into an invoice. Record an
-                  attributable exception for the legacy work item, then add the
-                  current inventory product using its verified per-unit price.
+                  {tr("openVPMBlockedALegacyPackagePricedDispense")}
                 </p>
                 <ul className="mt-2 space-y-1 text-xs">
                   {prescriptionChargesNeedingUnitReview.map((prescription) => (
                     <li key={prescription.id}>
-                      {prescription.dispenseChargeDescription} · quantity{" "}
-                      {prescription.quantity ?? "not recorded"}
+                      {prescription.dispenseChargeDescription} {tr("quantity2")}{" "}
+                      {prescription.quantity ?? tr("notRecorded2")}
                     </li>
                   ))}
                 </ul>
@@ -4297,12 +4252,12 @@ function ChargeCapture({
                   variant="outline"
                   className="mt-3"
                 >
-                  <Link href="/inventory">Review inventory units</Link>
+                  <Link href="/inventory">{tr("reviewInventoryUnits")}</Link>
                 </Button>
               </div>
             ) : null}
             <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-              {catalog.length === 0 && !productSearch && !productsQuery.isFetching && !productsQuery.error ? <p className="col-span-2 text-sm text-muted-foreground">Charge catalog is empty. Add services or inventory products to get started.</p> : null}
+              {catalog.length === 0 && !productSearch && !productsQuery.isFetching && !productsQuery.error ? <p className="col-span-2 text-sm text-muted-foreground">{tr("chargeCatalogIsEmptyAddServicesOr")}</p> : null}
               <div className="col-span-2 min-w-0">
                 <ServicePicker
                   services={catalog}
@@ -4327,7 +4282,7 @@ function ChargeCapture({
                 step="0.001"
                 max={selected?.stockQuantity ?? undefined}
                 value={quantity}
-                aria-label="Charge quantity"
+                aria-label={tr("chargeQuantity")}
                 aria-invalid={!selectedHasStock}
                 onChange={(event) => setQuantity(Number(event.target.value))}
               />
@@ -4338,19 +4293,19 @@ function ChargeCapture({
                 onClick={addSelectedItem}
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Add
+                {tr("add")}
               </Button>
             </div>
 
             {!selectedHasStock ? (
               <p className="text-xs font-medium text-destructive">
-                Quantity exceeds available inventory.
+                {tr("quantityExceedsAvailableInventory")}
               </p>
             ) : null}
 
             {items.length === 0 ? (
               <p className="rounded-md border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                No charges added yet.
+                {tr("noChargesAddedYet")}
               </p>
             ) : (
               <div className="flex flex-col gap-2">
@@ -4365,19 +4320,19 @@ function ChargeCapture({
                       </p>
                       <p className="text-xs capitalize text-muted-foreground">
                         {item.itemType} ·{" "}
-                        {item.taxable ? "Taxable" : "Not taxable"}
+                        {item.taxable ? tr("taxable") : tr("notTaxable")}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                        Qty
+                        {tr("qty2")}
                         <Input
                           type="number"
                           min={0.001}
                           step="0.001"
                           max={10000}
                           value={item.quantity}
-                          aria-label={`${item.description} quantity`}
+                          aria-label={tr("quantity3", { description: String(item.description) })}
                           className="w-20 text-foreground"
                           disabled={isSaving}
                           onChange={(event) =>
@@ -4395,13 +4350,13 @@ function ChargeCapture({
                         />
                       </label>
                       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                        Unit price
+                        {tr("unitPrice")}
                         <Input
                           type="number"
                           min={0}
                           step="0.01"
                           value={item.unitPrice}
-                          aria-label={`${item.description} unit price`}
+                          aria-label={tr("unitPrice2", { description: String(item.description) })}
                           className="w-28 text-foreground"
                           disabled={isSaving}
                           onChange={(event) =>
@@ -4419,7 +4374,7 @@ function ChargeCapture({
                         />
                       </label>
                       <span className="flex w-24 flex-col gap-1 text-right text-xs text-muted-foreground">
-                        Line total
+                        {tr("lineTotal")}
                         <span className="text-sm font-medium text-foreground tabular-nums">
                           {fmt(item.quantity * Number(item.unitPrice || 0))}
                         </span>
@@ -4429,7 +4384,7 @@ function ChargeCapture({
                         variant="ghost"
                         size="icon"
                         className="self-end"
-                        aria-label={`Remove ${item.description}`}
+                        aria-label={tr("remove", { description: String(item.description) })}
                         disabled={isSaving}
                         onClick={() =>
                           setItems((current) =>
@@ -4450,17 +4405,17 @@ function ChargeCapture({
             {items.length > 0 ? (
               <div className="flex flex-col gap-1 rounded-md bg-muted/30 p-4 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="text-muted-foreground">{tr("subtotal")}</span>
                   <span>{fmt(subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
-                    Tax ({configQuery.data?.taxRatePercent ?? "0.00"}%)
+                    {tr("tax")}{configQuery.data?.taxRatePercent ?? "0.00"}%)
                   </span>
                   <span>{fmt(tax)}</span>
                 </div>
                 <div className="mt-1 flex justify-between border-t border-border pt-2 font-semibold">
-                  <span>Draft total</span>
+                  <span>{tr("draftTotal")}</span>
                   <span>{fmt(total)}</span>
                 </div>
               </div>
@@ -4473,13 +4428,13 @@ function ChargeCapture({
                 <Receipt className="mr-2 h-4 w-4" />
               )}
               {activeInvoiceIsDraft
-                ? "Update visit invoice"
-                : "Create visit invoice"}
+                ? tr("updateVisitInvoice")
+                : tr("createVisitInvoice")}
             </Button>
             <p className="text-xs text-muted-foreground">
               {activeInvoiceIsDraft
-                ? "Unsourced product stock is restored and re-deducted atomically when draft charges change. Visit-prescription stock was already dispensed and is not moved twice."
-                : "This creates a draft linked to the appointment. Product stock is deducted atomically; visit prescriptions retain their original dispensation."}
+                ? tr("unsourcedProductStockIsRestoredAndRe")
+                : tr("thisCreatesADraftLinkedToThe")}
             </p>
           </div>
         )}

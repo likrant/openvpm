@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   AGENT_INSTRUCTION_MAX_LENGTH,
@@ -10,42 +12,42 @@ import {
 } from "../settings-policy";
 
 describe("onboarding UI states", () => {
-  const onboardingPage = readFileSync(
+  const onboardingPage = readEnglishSource(
     "app/(dashboard)/onboarding/page.tsx",
     "utf8",
   );
-  const practiceBasics = readFileSync(
+  const practiceBasics = readEnglishSource(
     "components/onboarding/steps/practice-basics.tsx",
     "utf8",
   );
-  const branding = readFileSync(
+  const branding = readEnglishSource(
     "components/onboarding/steps/branding.tsx",
     "utf8",
   );
-  const tryAgent = readFileSync(
+  const tryAgent = readEnglishSource(
     "components/onboarding/steps/try-agent.tsx",
     "utf8",
   );
-  const inviteTeam = readFileSync(
+  const inviteTeam = readEnglishSource(
     "components/onboarding/steps/invite-team.tsx",
     "utf8",
   );
-  const choosePath = readFileSync(
+  const choosePath = readEnglishSource(
     "components/onboarding/steps/choose-path.tsx",
     "utf8",
   );
-  const clinicIntentBuilder = readFileSync(
+  const clinicIntentBuilder = readEnglishSource(
     "components/onboarding/clinic-intent-builder.tsx",
     "utf8",
   );
-  const onboardingIntent = readFileSync("lib/onboarding/intent.ts", "utf8");
-  const journeyOverlay = readFileSync(
+  const onboardingIntent = readEnglishSource("lib/onboarding/intent.ts", "utf8");
+  const journeyOverlay = readEnglishSource(
     "components/onboarding/journey-overlay.tsx",
     "utf8",
   );
-  const journeyPlan = readFileSync("lib/onboarding/journey-plan.ts", "utf8");
-  const settingsRouter = readFileSync("server/routers/settings.ts", "utf8");
-  const dataRouter = readFileSync("server/routers/data.ts", "utf8");
+  const journeyPlan = readEnglishSource("lib/onboarding/journey-plan.ts", "utf8");
+  const settingsRouter = readEnglishSource("server/routers/settings.ts", "utf8");
+  const dataRouter = readEnglishSource("server/routers/data.ts", "utf8");
 
   it("retires the standalone onboarding page as a redirect to the dashboard", () => {
     // The static "Your OpenVPM workspace is ready" page was replaced by the
@@ -227,9 +229,11 @@ describe("onboarding UI states", () => {
       "aria-invalid={practiceNameInvalid || undefined}",
     );
     expect(practiceBasics).toContain('id="ob-practice-name-error"');
-    expect(practiceBasics).toContain(
-      "Practice name must be at most {PRACTICE_NAME_MAX_LENGTH} characters.",
-    );
+    expect(practiceBasics).toContain('tr("practiceNameLimit", { limit: PRACTICE_NAME_MAX_LENGTH })');
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("onboardingStepsPracticeBasics.practiceNameLimit", {
+      limit: PRACTICE_NAME_MAX_LENGTH,
+    })).toBe("Practice name must be at most " + PRACTICE_NAME_MAX_LENGTH + " characters.");
   });
 
   it("bounds onboarding AI helper prompts with the shared agent policy", () => {

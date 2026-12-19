@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -65,6 +66,7 @@ function hasConfiguredSender(
 }
 
 export function MessagingTab() {
+  const tr = useTranslations("settingsMessagingTab");
   const searchParams = useSearchParams();
   const { data, isLoading, error, refetch } =
     trpc.messaging.getStatus.useQuery();
@@ -75,8 +77,8 @@ export function MessagingTab() {
         await utils.messaging.getStatus.invalidate();
         toast.success(
           variables.enabled
-            ? "Appointment reminders enabled"
-            : "Appointment reminders turned off",
+            ? tr("appointmentRemindersEnabled")
+            : tr("appointmentRemindersTurnedOff"),
         );
       },
       onError: (mutationError) => toast.error(mutationError.message),
@@ -135,32 +137,25 @@ export function MessagingTab() {
     <div className="max-w-3xl space-y-6">
       <div className="space-y-1">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <MessageSquare className="h-5 w-5" /> Messaging
+          <MessageSquare className="h-5 w-5" /> {tr("messaging")}
         </h2>
         <p className="text-sm text-muted-foreground">
-          Text appointment reminders from each location&apos;s own number.
-          Clients who reply land in your inbox; STOP opt-outs are handled
-          automatically.
+          {tr("textAppointmentRemindersFromEachLocationsOwn")}
         </p>
       </div>
 
       {data.launch.hosted && !data.launch.setupAvailable ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-          <p className="font-medium">Texting is a controlled clinic pilot</p>
+          <p className="font-medium">{tr("textingIsAControlledClinicPilot")}</p>
           <p className="mt-1">
-            Number setup is not enabled for this clinic yet, so OpenVPM will not
-            search for or purchase a number. Email appointment reminders remain
-            available. Contact OpenVPM support when your clinic is ready to join
-            the texting pilot.
+            {tr("numberSetupIsNotEnabledForThis")}
           </p>
         </div>
       ) : data.launch.hosted && !data.launch.pilotEnabled ? (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-          <p className="font-medium">Outbound texting is safely off</p>
+          <p className="font-medium">{tr("outboundTextingIsSafelyOff")}</p>
           <p className="mt-1">
-            Your clinic can continue setup, but no SMS can send until carrier
-            activation is complete and OpenVPM approves the exact clinic
-            location for the controlled pilot.
+            {tr("yourClinicCanContinueSetupButNo")}
           </p>
         </div>
       ) : null}
@@ -168,16 +163,13 @@ export function MessagingTab() {
       <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-medium">Automatic appointment reminders</p>
+            <p className="font-medium">{tr("automaticAppointmentReminders")}</p>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              Send one reminder for each confirmed appointment. Delivery follows
-              the client&apos;s saved reminder preference. Texts require
-              recorded consent and an active clinic number; suppressed email
-              addresses stay blocked.
+              {tr("sendOneReminderForEachConfirmedAppointment")}
             </p>
           </div>
           <Checkbox
-            aria-label="Enable automatic appointment reminders"
+            aria-label={tr("enableAutomaticAppointmentReminders")}
             checked={reminderSettings.enabled}
             disabled={updateReminderSettings.isPending}
             onChange={(event) => {
@@ -200,7 +192,7 @@ export function MessagingTab() {
         </div>
 
         <label className="mt-4 block max-w-xs space-y-1.5 text-sm">
-          <span className="font-medium">Send approximately</span>
+          <span className="font-medium">{tr("sendApproximately")}</span>
           <select
             className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             value={reminderSettings.leadHours}
@@ -222,7 +214,7 @@ export function MessagingTab() {
           >
             {APPOINTMENT_REMINDER_LEAD_OPTIONS.map((hours) => (
               <option key={hours} value={hours}>
-                {hours} hours before the appointment
+                {hours} {tr("hoursBeforeTheAppointment")}
               </option>
             ))}
           </select>
@@ -230,10 +222,9 @@ export function MessagingTab() {
 
         <p className="mt-3 text-xs text-muted-foreground">
           {reminderSettings.enabled
-            ? "Automatic reminders are on. "
-            : "Off by default. No automatic appointment reminders are sent until a clinic administrator enables them here. "}
-          Enabling reminders or increasing this window may send reminders for
-          existing eligible confirmed appointments on the next hourly run.
+            ? tr("automaticRemindersAreOn")
+            : tr("offByDefaultNoAutomaticAppointmentReminders")}
+          {tr("enablingRemindersOrIncreasingThisWindowMay")}
         </p>
       </div>
 
@@ -249,7 +240,7 @@ export function MessagingTab() {
       {/* Usage + consent summary */}
       <div className="grid gap-4 sm:grid-cols-3">
         <SummaryStat
-          label="Text segments this period"
+          label={tr("textSegmentsThisPeriod")}
           value={
             usage
               ? usage.includedSms != null
@@ -260,11 +251,11 @@ export function MessagingTab() {
           hint={usage?.includedSms != null ? "included" : undefined}
         />
         <SummaryStat
-          label="Clients opted in"
+          label={tr("clientsOptedIn")}
           value={String(consent?.optedIn ?? 0)}
         />
         <SummaryStat
-          label="Do-not-text numbers"
+          label={tr("doNotTextNumbers")}
           value={String(consent?.suppressed ?? 0)}
         />
       </div>
@@ -283,7 +274,7 @@ export function MessagingTab() {
         ))}
         {locations.length === 0 && (
           <p className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">
-            Add a location in Practice Info to set up texting.
+            {tr("addALocationInPracticeInfoTo")}
           </p>
         )}
       </div>
@@ -315,12 +306,13 @@ function MessagingLoadError({
   message: string;
   onRetry: () => void;
 }) {
+  const tr = useTranslations("settingsMessagingTab");
   return (
     <div className="rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
       <div className="flex items-start gap-2">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
         <div>
-          <p className="font-medium">Unable to load messaging settings</p>
+          <p className="font-medium">{tr("unableToLoadMessagingSettings")}</p>
           <p className="mt-1">{message}</p>
           <Button
             variant="outline"
@@ -328,7 +320,7 @@ function MessagingLoadError({
             onClick={onRetry}
             className="mt-3"
           >
-            Retry
+            {tr("retry")}
           </Button>
         </div>
       </div>
@@ -373,6 +365,7 @@ function LocationCard({
   testSendAllowed: boolean;
   onStartSetup: () => void;
 }) {
+  const tr = useTranslations("settingsMessagingTab");
   const utils = trpc.useUtils();
   const refresh = () => utils.messaging.getStatus.invalidate();
 
@@ -381,7 +374,7 @@ function LocationCard({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="font-medium">{loc.name}</span>
-          {loc.isPrimary && <Badge variant="secondary">Primary</Badge>}
+          {loc.isPrimary && <Badge variant="secondary">{tr("primary")}</Badge>}
         </div>
         {loc.messaging && (
           <Badge
@@ -427,6 +420,7 @@ function ConfiguredLocation({
   testSendAllowed: boolean;
   onChanged: () => void;
 }) {
+  const tr = useTranslations("settingsMessagingTab");
   const m = loc.messaging!;
   const [testTo, setTestTo] = useState("");
   const senderLabel =
@@ -452,13 +446,13 @@ function ConfiguredLocation({
     onError: (e) => toast.error(e.message),
   });
   const testSend = trpc.messaging.testSend.useMutation({
-    onSuccess: () => toast.success("Test message sent"),
+    onSuccess: () => toast.success(tr("testMessageSent")),
     onError: (e) => toast.error(e.message),
   });
   const reconcileSetup = trpc.messaging.provisionNumber.useMutation({
     onSuccess: () => {
       toast.success(
-        "Provider setup reconciled. No additional number was purchased.",
+        tr("providerSetupReconciledNoAdditionalNumberWas"),
       );
       onChanged();
     },
@@ -473,10 +467,10 @@ function ConfiguredLocation({
         {m.numberSource && (
           <Badge variant="outline">
             {m.numberSource === "hosted"
-              ? "Your existing number"
+              ? tr("yourExistingNumber")
               : m.numberSource === "purchased"
-                ? "New local number"
-                : "Toll-free"}
+                ? tr("newLocalNumber")
+                : tr("tollFree")}
           </Badge>
         )}
       </div>
@@ -489,12 +483,9 @@ function ConfiguredLocation({
 
       {waitingForProviderVerification ? (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
-          <p className="font-medium">Provider safety check required</p>
+          <p className="font-medium">{tr("providerSafetyCheckRequired")}</p>
           <p className="mt-1">
-            OpenVPM must verify the exact texting profile immediately before
-            sending can be enabled. Your clinic does not need to repeat carrier
-            registration; this operational check keeps the webhook, US-only
-            destinations, and spend cap in the approved state.
+            {tr("openVPMMustVerifyTheExactTextingProfile")}
           </p>
         </div>
       ) : null}
@@ -514,13 +505,13 @@ function ConfiguredLocation({
           {reconcileSetup.isPending ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : null}
-          Reconcile provider setup
+          {tr("reconcileProviderSetup")}
         </Button>
       ) : m.registrationStatus === "failed" && !m.enabled ? (
         <p className="text-xs text-muted-foreground">
           {hosted
-            ? "OpenVPM support must review this failed pilot setup before another provider reconciliation attempt."
-            : "Your OpenVPM administrator must enable provisioning before another provider reconciliation attempt."}
+            ? tr("openVPMSupportMustReviewThisFailedPilot")
+            : tr("yourOpenVPMAdministratorMustEnableProvisioningBefore")}
         </p>
       ) : null}
 
@@ -535,14 +526,14 @@ function ConfiguredLocation({
             })
           }
         />
-        Sending enabled
+        {tr("sendingEnabled")}
       </label>
 
       {testSendAllowed ? (
         <div className="flex flex-wrap items-end gap-2 border-t border-border pt-4">
           <label className="space-y-1.5">
             <span className="text-xs font-medium text-muted-foreground">
-              Send a test message to
+              {tr("sendATestMessageTo")}
             </span>
             <Input
               value={testTo}
@@ -568,13 +559,12 @@ function ConfiguredLocation({
             ) : (
               <Send className="mr-2 h-4 w-4" />
             )}
-            Send test
+            {tr("sendTest")}
           </Button>
         </div>
       ) : (
         <p className="border-t border-border pt-4 text-xs text-muted-foreground">
-          Arbitrary test destinations are disabled for hosted clinics during the
-          controlled pilot. Use a consented client workflow after activation.
+          {tr("arbitraryTestDestinationsAreDisabledForHosted")}
         </p>
       )}
     </div>
@@ -592,27 +582,28 @@ function UnconfiguredLocation({
   setupAvailable: boolean;
   onStartSetup: () => void;
 }) {
+  const tr = useTranslations("settingsMessagingTab");
   return (
     <div className="mt-4 rounded-xl border border-dashed border-border bg-muted/20 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <p className="text-sm font-medium">Texting is not set up yet</p>
+          <p className="text-sm font-medium">{tr("textingIsNotSetUpYet")}</p>
           <p className="text-sm text-muted-foreground">
             {setupAvailable
-              ? "Start a guided setup and choose a new local texting number. Your existing clinic phone line will not be ported or changed."
+              ? tr("startAGuidedSetupAndChooseA")
               : hosted
-                ? "OpenVPM will enable number setup after your clinic joins the controlled texting pilot. Email reminders can be used now."
-                : "Number setup is disabled by your OpenVPM administrator. Email reminders can be used now."}
+                ? tr("openVPMWillEnableNumberSetupAfterYour")
+                : tr("numberSetupIsDisabledByYourOpenVPM")}
           </p>
           {loc.existingPhone ? (
             <p className="text-xs text-muted-foreground">
-              Existing phone on file: {loc.existingPhone}
+              {tr("existingPhoneOnFile")} {loc.existingPhone}
             </p>
           ) : null}
         </div>
         {setupAvailable ? (
           <Button onClick={onStartSetup} className="shrink-0">
-            Set up texting
+            {tr("setUpTexting")}
           </Button>
         ) : null}
       </div>

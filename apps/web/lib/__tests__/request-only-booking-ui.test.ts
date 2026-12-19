@@ -1,22 +1,22 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("request-only booking UI", () => {
-  const publicPage = readFileSync("app/book/[slug]/page.tsx", "utf8");
-  const settingsTab = readFileSync(
+  const publicPage = readEnglishSource("app/book/[slug]/page.tsx", "utf8");
+  const settingsTab = readEnglishSource(
     "components/settings/booking-tab.tsx",
     "utf8",
   );
-  const portalPage = readFileSync("app/portal/[token]/book/page.tsx", "utf8");
-  const activationChecklist = readFileSync(
+  const portalPage = readEnglishSource("app/portal/[token]/book/page.tsx", "utf8");
+  const activationChecklist = readEnglishSource(
     "components/dashboard/activation-checklist.tsx",
     "utf8",
   );
-  const allSetStep = readFileSync(
+  const allSetStep = readEnglishSource(
     "components/onboarding/steps/all-set.tsx",
     "utf8",
   );
-  const firstDayRecommendations = readFileSync(
+  const firstDayRecommendations = readEnglishSource(
     "components/onboarding/first-day-recommendations.tsx",
     "utf8",
   );

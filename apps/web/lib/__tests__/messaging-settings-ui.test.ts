@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   isMessagingAreaCodeInputValid,
@@ -10,20 +10,20 @@ import {
 } from "../messaging/policy";
 
 describe("messaging settings UI", () => {
-  const tabSource = readFileSync(
+  const tabSource = readEnglishSource(
     "components/settings/messaging-tab.tsx",
     "utf8",
   );
-  const wizardSource = readFileSync(
+  const wizardSource = readEnglishSource(
     "components/settings/messaging-wizard.tsx",
     "utf8",
   );
-  const registrationSource = readFileSync(
+  const registrationSource = readEnglishSource(
     "components/settings/messaging-registration-form.tsx",
     "utf8",
   );
-  const routerSource = readFileSync("server/routers/messaging.ts", "utf8");
-  const onboardingSource = readFileSync(
+  const routerSource = readEnglishSource("server/routers/messaging.ts", "utf8");
+  const onboardingSource = readEnglishSource(
     "components/onboarding/steps/set-up-texting.tsx",
     "utf8",
   );
@@ -81,10 +81,10 @@ describe("messaging settings UI", () => {
     expect(tabSource).toContain("data.launch.setupAvailable");
     expect(tabSource).toContain("Texting is a controlled clinic pilot");
     expect(tabSource).toContain(
-      "OpenVPM will not\n            search for or purchase a number",
+      "OpenVPM will not search for or purchase a number",
     );
     expect(tabSource).toContain(
-      "Email appointment reminders remain\n            available",
+      "Email appointment reminders remain available",
     );
     expect(tabSource).toContain(
       "{data.launch.setupAvailable ? (\n        <MessagingWizard",

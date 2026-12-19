@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   CLIENT_ADDRESS_MAX_LENGTH,
@@ -26,10 +26,10 @@ import {
 
 describe("client and patient form UI states", () => {
   it("keeps viewer access read-only on client and patient lists", () => {
-    const clientsPage = readFileSync("app/(dashboard)/clients/page.tsx", "utf8");
-    const patientsPage = readFileSync("app/(dashboard)/patients/page.tsx", "utf8");
-    const clientsRouter = readFileSync("server/routers/clients.ts", "utf8");
-    const patientsRouter = readFileSync("server/routers/patients.ts", "utf8");
+    const clientsPage = readEnglishSource("app/(dashboard)/clients/page.tsx", "utf8");
+    const patientsPage = readEnglishSource("app/(dashboard)/patients/page.tsx", "utf8");
+    const clientsRouter = readEnglishSource("server/routers/clients.ts", "utf8");
+    const patientsRouter = readEnglishSource("server/routers/patients.ts", "utf8");
 
     expect(clientsPage).toContain('import { useSession } from "next-auth/react"');
     expect(clientsPage).toContain(
@@ -81,19 +81,19 @@ describe("client and patient form UI states", () => {
   });
 
   it("guards direct client and patient create/edit routes to write roles", () => {
-    const newClient = readFileSync(
+    const newClient = readEnglishSource(
       "app/(dashboard)/clients/new/page.tsx",
       "utf8"
     );
-    const editClient = readFileSync(
+    const editClient = readEnglishSource(
       "app/(dashboard)/clients/[id]/edit/page.tsx",
       "utf8"
     );
-    const newPatient = readFileSync(
+    const newPatient = readEnglishSource(
       "app/(dashboard)/patients/new/page.tsx",
       "utf8"
     );
-    const editPatient = readFileSync(
+    const editPatient = readEnglishSource(
       "app/(dashboard)/patients/[id]/edit/page.tsx",
       "utf8"
     );
@@ -135,11 +135,11 @@ describe("client and patient form UI states", () => {
   });
 
   it("keeps first-clinic-day momentum through owner, pet, and booking", () => {
-    const newClient = readFileSync(
+    const newClient = readEnglishSource(
       "app/(dashboard)/clients/new/page.tsx",
       "utf8"
     );
-    const newPatient = readFileSync(
+    const newPatient = readEnglishSource(
       "app/(dashboard)/patients/new/page.tsx",
       "utf8"
     );
@@ -155,7 +155,7 @@ describe("client and patient form UI states", () => {
   });
 
   it("surfaces New Patient owner-search loading and error states", () => {
-    const source = readFileSync("app/(dashboard)/patients/new/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/patients/new/page.tsx", "utf8");
 
     expect(source).toContain("isLoading: isSearchingClients");
     expect(source).toContain("error: clientSearchError");
@@ -173,11 +173,11 @@ describe("client and patient form UI states", () => {
   });
 
   it("uses shared edit form load states before rendering empty forms", () => {
-    const patientEdit = readFileSync(
+    const patientEdit = readEnglishSource(
       "app/(dashboard)/patients/[id]/edit/page.tsx",
       "utf8"
     );
-    const clientEdit = readFileSync(
+    const clientEdit = readEnglishSource(
       "app/(dashboard)/clients/[id]/edit/page.tsx",
       "utf8"
     );
@@ -214,7 +214,7 @@ describe("client and patient form UI states", () => {
   });
 
   it("keeps client form policy aligned with server-side client bounds", () => {
-    const routerSource = readFileSync("server/routers/clients.ts", "utf8");
+    const routerSource = readEnglishSource("server/routers/clients.ts", "utf8");
 
     expect(CLIENT_NAME_MAX_LENGTH).toBe(128);
     expect(CLIENT_EMAIL_MAX_LENGTH).toBe(255);
@@ -267,11 +267,11 @@ describe("client and patient form UI states", () => {
   });
 
   it("matches client create/edit form controls to server input limits", () => {
-    const newClient = readFileSync(
+    const newClient = readEnglishSource(
       "app/(dashboard)/clients/new/page.tsx",
       "utf8"
     );
-    const editClient = readFileSync(
+    const editClient = readEnglishSource(
       "app/(dashboard)/clients/[id]/edit/page.tsx",
       "utf8"
     );
@@ -315,8 +315,8 @@ describe("client and patient form UI states", () => {
   });
 
   it("keeps patient form policy aligned with server-side patient bounds", () => {
-    const routerSource = readFileSync("server/routers/patients.ts", "utf8");
-    const uploadRouteSource = readFileSync("app/api/upload/route.ts", "utf8");
+    const routerSource = readEnglishSource("server/routers/patients.ts", "utf8");
+    const uploadRouteSource = readEnglishSource("app/api/upload/route.ts", "utf8");
 
     expect(PATIENT_NAME_MAX_LENGTH).toBe(128);
     expect(PATIENT_BREED_MAX_LENGTH).toBe(128);
@@ -383,11 +383,11 @@ describe("client and patient form UI states", () => {
   });
 
   it("matches patient create/edit form controls to server input limits", () => {
-    const newPatient = readFileSync(
+    const newPatient = readEnglishSource(
       "app/(dashboard)/patients/new/page.tsx",
       "utf8"
     );
-    const editPatient = readFileSync(
+    const editPatient = readEnglishSource(
       "app/(dashboard)/patients/[id]/edit/page.tsx",
       "utf8"
     );

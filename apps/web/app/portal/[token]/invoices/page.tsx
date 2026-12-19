@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -40,6 +41,7 @@ function formatCurrency(
 }
 
 function PayButton({ invoiceId }: { invoiceId: string }) {
+  const tr = useTranslations("appPortalTokenInvoices");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,7 +60,7 @@ function PayButton({ invoiceId }: { invoiceId: string }) {
       }
       window.location.href = data.url;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to start payment");
+      setError(err instanceof Error ? err.message : tr("unableToStartPayment"));
       setLoading(false);
     }
   };
@@ -71,9 +73,9 @@ function PayButton({ invoiceId }: { invoiceId: string }) {
         className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 sm:w-auto"
       >
         <CreditCard className="h-4 w-4" aria-hidden="true" />
-        {loading ? "Opening secure checkout..." : "Pay securely online"}
+        {loading ? tr("openingSecureCheckout") : tr("paySecurelyOnline")}
       </button>
-      <span className="text-xs text-gray-500">Powered by Stripe</span>
+      <span className="text-xs text-gray-500">{tr("poweredByStripe")}</span>
       {error && (
         <span role="alert" className="text-xs text-red-600">
           {error}
@@ -84,15 +86,16 @@ function PayButton({ invoiceId }: { invoiceId: string }) {
 }
 
 function PaymentUnavailable() {
+  const tr = useTranslations("appPortalTokenInvoices");
   return (
     <p className="text-sm text-gray-600">
-      Online payment is temporarily unavailable. Please contact the clinic to
-      pay.
+      {tr("onlinePaymentIsTemporarilyUnavailablePleaseContact")}
     </p>
   );
 }
 
 export default function InvoicesPage() {
+  const tr = useTranslations("appPortalTokenInvoices");
   const searchParams = useSearchParams();
   const returnedInvoiceId = searchParams.get("invoice");
   const paymentBanner = portalPaymentBanner(
@@ -116,8 +119,8 @@ export default function InvoicesPage() {
         <EmptyState
           className="py-12"
           icon={AlertCircle}
-          title="Unable to load invoices"
-          description="Please refresh this page or contact your clinic if the portal link has expired."
+          title={tr("unableToLoadInvoices")}
+          description={tr("pleaseRefreshThisPageOrContactYour")}
         />
       </div>
     );
@@ -142,10 +145,10 @@ export default function InvoicesPage() {
             d="M15.75 19.5L8.25 12l7.5-7.5"
           />
         </svg>
-        Back to portal
+        {tr("backToPortal")}
       </Link>
 
-      <h1 className="text-2xl font-bold text-gray-900 mb-8">Invoices</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-8">{tr("invoices")}</h1>
 
       {paymentBanner && (
         <div
@@ -163,8 +166,8 @@ export default function InvoicesPage() {
         <EmptyState
           className="py-12"
           icon={Receipt}
-          title="No invoices yet"
-          description="Invoices and estimates from your clinic will appear here."
+          title={tr("noInvoicesYet")}
+          description={tr("invoicesAndEstimatesFromYourClinicWill")}
         />
       ) : (
         <>
@@ -208,12 +211,12 @@ export default function InvoicesPage() {
                   </div>
                   {inv.patientName && (
                     <p className="text-sm text-gray-500">
-                      Patient: {inv.patientName}
+                      {tr("patient")} {inv.patientName}
                     </p>
                   )}
                   <div className="flex justify-between mt-2 text-sm">
                     <span className="text-gray-400">
-                      Paid:{" "}
+                      {tr("paid")}{" "}
                       {formatCurrency(
                         inv.paidAmount,
                         inv.currency,
@@ -222,7 +225,7 @@ export default function InvoicesPage() {
                     </span>
                     {adjusted > 0 && (
                       <span className="text-gray-400">
-                        Adjusted:{" "}
+                        {tr("adjusted")}{" "}
                         {formatCurrency(
                           inv.adjustedAmount,
                           inv.currency,
@@ -232,14 +235,14 @@ export default function InvoicesPage() {
                     )}
                     {balance > 0 && (
                       <span className="font-medium text-red-600">
-                        Balance:{" "}
+                        {tr("balance")}{" "}
                         {formatCurrency(balance, inv.currency, inv.country)}
                       </span>
                     )}
                   </div>
                   {inv.dueDate && (
                     <p className="text-xs text-gray-400 mt-1">
-                      Due: {formatDate(inv.dueDate, inv.country, inv.timezone)}
+                      {tr("due")} {formatDate(inv.dueDate, inv.country, inv.timezone)}
                     </p>
                   )}
                   {canPay && (
@@ -262,13 +265,13 @@ export default function InvoicesPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200 text-left text-gray-500">
-                  <th className="pb-2 pr-4 font-medium">Date</th>
-                  <th className="pb-2 pr-4 font-medium">Patient</th>
-                  <th className="pb-2 pr-4 font-medium text-right">Total</th>
-                  <th className="pb-2 pr-4 font-medium text-right">Paid</th>
-                  <th className="pb-2 font-medium text-right">Balance</th>
-                  <th className="pb-2 pl-6 pr-4 font-medium">Status</th>
-                  <th className="pb-2 pr-4 font-medium">Due Date</th>
+                  <th className="pb-2 pr-4 font-medium">{tr("date")}</th>
+                  <th className="pb-2 pr-4 font-medium">{tr("patient2")}</th>
+                  <th className="pb-2 pr-4 font-medium text-right">{tr("total")}</th>
+                  <th className="pb-2 pr-4 font-medium text-right">{tr("paid2")}</th>
+                  <th className="pb-2 font-medium text-right">{tr("balance2")}</th>
+                  <th className="pb-2 pl-6 pr-4 font-medium">{tr("status")}</th>
+                  <th className="pb-2 pr-4 font-medium">{tr("dueDate")}</th>
                   <th className="pb-2 font-medium" />
                 </tr>
               </thead>
@@ -307,7 +310,7 @@ export default function InvoicesPage() {
                         )}
                         {adjusted > 0 && (
                           <span className="block text-xs text-gray-400">
-                            Adj{" "}
+                            {tr("adj")}{" "}
                             {formatCurrency(
                               inv.adjustedAmount,
                               inv.currency,

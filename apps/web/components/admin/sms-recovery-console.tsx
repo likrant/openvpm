@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -250,6 +251,7 @@ function deliveryReasons(
 }
 
 export function SmsRecoveryConsole() {
+  const tr = useTranslations("adminSmsRecoveryConsole");
   const utils = trpc.useUtils();
   const attemptQueue = trpc.admin.smsSendAttemptQueue.useQuery(
     { staleMinutes: 15, limit: QUEUE_LIMIT },
@@ -351,14 +353,14 @@ export function SmsRecoveryConsole() {
         result.outcome === variables.outcome;
       if (!expectedRecorded) {
         setActionError(
-          "The backend did not confirm the reviewed outcome. No resend is enabled.",
+          tr("theBackendDidNotConfirmTheReviewed"),
         );
       } else {
         setActionError(null);
         setActionMessage(
           variables.outcome === "definite_failure"
-            ? "Definite failure recorded. Refreshing the immutable attempt history before resend is enabled."
-            : "Provider acceptance recorded and projected from the reviewed evidence.",
+            ? tr("definiteFailureRecordedRefreshingTheImmutableAttempt")
+            : tr("providerAcceptanceRecordedAndProjectedFromThe"),
         );
         setAttemptReviewed(false);
         setAttemptReconciliationId(operationId());
@@ -383,14 +385,14 @@ export function SmsRecoveryConsole() {
         newAttemptRecorded
           ? null
           : "error" in result
-            ? (result.error ?? "Resend was blocked.")
-            : "Resend was blocked.",
+            ? (result.error ?? tr("resendWasBlocked"))
+            : tr("resendWasBlocked"),
       );
       setActionMessage(
         newAttemptRecorded
           ? result.success
-            ? `Explicit resend accepted as new attempt ${result.attemptId}.`
-            : `Explicit resend created attempt ${result.attemptId}; provider outcome: ${label(result.outcome)}.`
+            ? tr("explicitResendAcceptedAsNewAttempt", { attemptId: String(result.attemptId) })
+            : tr("explicitResendCreatedAttemptProviderOutcome", { attemptId: String(result.attemptId), value: String(label(result.outcome)) })
           : null,
       );
       refreshQueues();
@@ -404,7 +406,7 @@ export function SmsRecoveryConsole() {
     onSuccess: (result) => {
       setActionError(null);
       setActionMessage(
-        `Delivery evidence reconciled as ${label(result.classification)} (${label(result.result)}).`,
+        tr("deliveryEvidenceReconciledAs", { value: String(label(result.classification)), value2: String(label(result.result)) }),
       );
       setDeliveryReviewed(false);
       setDeliveryReconciliationId(operationId());
@@ -425,7 +427,7 @@ export function SmsRecoveryConsole() {
     onSuccess: (result) => {
       setActionError(null);
       setActionMessage(
-        `${result.duplicate ? "Existing" : "New"} audited ${label(result.resolution)} evidence is recorded for the exact provider incident.`,
+        tr("auditedEvidenceIsRecordedForTheExact", { value: String(result.duplicate ? "Existing" : "New"), value2: String(label(result.resolution)) }),
       );
       setProviderEventReviewed(false);
       setProviderAttestationConfirmed(false);
@@ -442,7 +444,7 @@ export function SmsRecoveryConsole() {
       onSuccess: (result) => {
         setActionError(null);
         setActionMessage(
-          `Current carrier state was read back and ${result.resolutionId ? "audited resolution evidence was recorded" : "reconciliation evidence was recorded"}.`,
+          tr("currentCarrierStateWasReadBackAnd", { value: String(result.resolutionId ? "audited resolution evidence was recorded" : "reconciliation evidence was recorded") }),
         );
         setProviderEventReviewed(false);
         setProviderEventOperationId(operationId());
@@ -581,13 +583,10 @@ export function SmsRecoveryConsole() {
         <div>
           <div className="flex items-center gap-2 text-muted-foreground">
             <ShieldCheck className="h-4 w-4" />
-            <span className="text-sm">SMS evidence recovery</span>
+            <span className="text-sm">{tr("sMSEvidenceRecovery")}</span>
           </div>
           <p className="mt-2 max-w-3xl text-xs text-muted-foreground">
-            Bounded, oldest-first operational evidence only. Phone numbers,
-            message bodies, free-text provider payloads, and clinic PHI are
-            never rendered here. Every write requires exact history review and a
-            fresh UUID operation key.
+            {tr("boundedOldestFirstOperationalEvidenceOnlyPhone")}
           </p>
         </div>
         <Button
@@ -602,41 +601,40 @@ export function SmsRecoveryConsole() {
           onClick={refreshQueues}
         >
           <RefreshCw className="mr-2 h-4 w-4" />
-          Refresh evidence
+          {tr("refreshEvidence")}
         </Button>
       </div>
 
       <ActionNotice message={actionMessage} error={actionError} />
 
       <div className="mt-5">
-        <h3 className="text-sm font-semibold">Provider-event projection</h3>
+        <h3 className="text-sm font-semibold">{tr("providerEventProjection")}</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Redacted lifecycle state only. Message bodies, phone numbers, and raw
-          provider detail never leave the server boundary.
+          {tr("redactedLifecycleStateOnlyMessageBodiesPhone")}
         </p>
         {providerEventQueue.error ? (
           <QueueError>
-            Could not load the provider-event projection queue.
+            {tr("couldNotLoadTheProviderEventProjection")}
           </QueueError>
         ) : providerEventQueue.data ? (
           <>
             <p className="mt-2 text-xs text-muted-foreground">
-              Pending {providerEventQueue.data.counts.pending} · retry{" "}
-              {providerEventQueue.data.counts.retry} · recovery-blocked{" "}
-              {providerEventQueue.data.counts.blockedRecovery} · quarantined{" "}
-              {providerEventQueue.data.counts.quarantined} · identity conflicts{" "}
-              {providerEventQueue.data.counts.conflicts} · stale{" "}
+              {tr("pending")} {providerEventQueue.data.counts.pending} {tr("retry")}{" "}
+              {providerEventQueue.data.counts.retry} {tr("recoveryBlocked")}{" "}
+              {providerEventQueue.data.counts.blockedRecovery} {tr("quarantined")}{" "}
+              {providerEventQueue.data.counts.quarantined} {tr("identityConflicts")}{" "}
+              {providerEventQueue.data.counts.conflicts} {tr("stale")}{" "}
               {providerEventQueue.data.counts.stale}
             </p>
             <div className="mt-3 overflow-x-auto rounded-md border border-border">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">Received</th>
-                    <th className="px-3 py-2 font-medium">Clinic / location</th>
-                    <th className="px-3 py-2 font-medium">Kind / state</th>
-                    <th className="px-3 py-2 font-medium">Redacted evidence</th>
-                    <th className="px-3 py-2 font-medium">Action</th>
+                    <th className="px-3 py-2 font-medium">{tr("received")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("clinicLocation")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("kindState")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("redactedEvidence")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("action")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -648,33 +646,33 @@ export function SmsRecoveryConsole() {
                         <p>{formatTimestamp(item.receivedAt)}</p>
                         {item.stale ? (
                           <p className="text-xs font-medium text-amber-700">
-                            Stale
+                            {tr("stale2")}
                           </p>
                         ) : null}
                       </td>
                       <td className="px-3 py-2 align-top">
                         <p>{item.practiceName}</p>
                         <p className="text-xs text-muted-foreground">
-                          {item.locationName ?? "Practice-wide / unresolved"}
+                          {item.locationName ?? tr("practiceWideUnresolved")}
                         </p>
                       </td>
                       <td className="px-3 py-2 align-top capitalize">
                         {label(item.kind)} · {label(item.state)}
                         <p className="text-xs text-muted-foreground">
-                          {item.provider} · attempt {item.attemptCount}
+                          {item.provider} {tr("attempt")} {item.attemptCount}
                         </p>
                       </td>
                       <td className="px-3 py-2 align-top">
                         <p className="break-all font-mono text-xs">
-                          event {item.eventId}
+                          {tr("event")} {item.eventId}
                         </p>
                         {item.conflictId ? (
                           <p className="mt-1 break-all font-mono text-xs">
-                            conflict {item.conflictId}
+                            {tr("conflict")} {item.conflictId}
                           </p>
                         ) : null}
                         <p className="mt-1 text-xs text-muted-foreground">
-                          reason {item.lastErrorCode ?? "—"}
+                          {tr("reason")} {item.lastErrorCode ?? "—"}
                         </p>
                       </td>
                       <td className="px-3 py-2 align-top">
@@ -705,12 +703,12 @@ export function SmsRecoveryConsole() {
                               })
                             }
                           >
-                            Review incident
+                            {tr("reviewIncident")}
                             <ChevronRight className="ml-1 h-4 w-4" />
                           </Button>
                         ) : (
                           <span className="text-xs font-medium text-amber-700">
-                            Projection or attribution required
+                            {tr("projectionOrAttributionRequired")}
                           </span>
                         )}
                       </td>
@@ -722,7 +720,7 @@ export function SmsRecoveryConsole() {
                         colSpan={5}
                         className="px-3 py-6 text-center text-muted-foreground"
                       >
-                        No provider events need projection or operator review.
+                        {tr("noProviderEventsNeedProjectionOrOperator")}
                       </td>
                     </tr>
                   ) : null}
@@ -731,13 +729,13 @@ export function SmsRecoveryConsole() {
             </div>
             {providerEventQueue.data.truncated ? (
               <p className="mt-2 text-xs font-medium text-amber-700">
-                Queue is bounded. Resolve the oldest items, then refresh.
+                {tr("queueIsBoundedResolveTheOldestItems")}
               </p>
             ) : null}
           </>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
-            Loading provider-event evidence…
+            {tr("loadingProviderEventEvidence")}
           </p>
         )}
       </div>
@@ -747,14 +745,14 @@ export function SmsRecoveryConsole() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="font-semibold text-amber-950">
-                Exact provider-event incident
+                {tr("exactProviderEventIncident")}
               </h3>
               <p className="mt-1 break-all font-mono text-xs text-amber-900">
-                event {providerEventSelection.eventId}
+                {tr("event")} {providerEventSelection.eventId}
               </p>
               {providerEventSelection.conflictId ? (
                 <p className="mt-1 break-all font-mono text-xs text-amber-900">
-                  conflict {providerEventSelection.conflictId}
+                  {tr("conflict")} {providerEventSelection.conflictId}
                 </p>
               ) : null}
             </div>
@@ -764,19 +762,17 @@ export function SmsRecoveryConsole() {
               variant="ghost"
               onClick={() => setProviderEventSelection(null)}
             >
-              Close
+              {tr("close")}
             </Button>
           </div>
           <p className="mt-3 text-xs text-amber-950">
             {label(providerEventSelection.kind)} ·{" "}
             {providerEventSelection.provider} ·{" "}
-            {label(providerEventSelection.state)} · reason{" "}
-            {providerEventSelection.lastErrorCode ?? "—"}. Only modes permitted
-            for this exact incident are shown. The backend re-locks and
-            revalidates attribution and evidence before recording a resolution.
+            {label(providerEventSelection.state)} {tr("reason2")}{" "}
+            {providerEventSelection.lastErrorCode ?? "—"}{tr("onlyModesPermittedForThisExactIncident")}
           </p>
           <label className="mt-4 block text-xs font-medium text-amber-950">
-            Audited resolution
+            {tr("auditedResolution")}
             <select
               className={`${selectClassName} mt-1 bg-background`}
               value={providerEventResolution}
@@ -788,7 +784,7 @@ export function SmsRecoveryConsole() {
                 setProviderAttestationConfirmed(false);
               }}
             >
-              <option value="">Choose an allowed resolution</option>
+              <option value="">{tr("chooseAnAllowedResolution")}</option>
               {providerEventResolutionOptionsForSelection.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.text}
@@ -799,24 +795,21 @@ export function SmsRecoveryConsole() {
 
           {providerEventResolution === "carrier_state_reconciled" ? (
             <p className="mt-3 rounded-md border border-amber-300 bg-background px-3 py-2 text-xs text-amber-950">
-              This performs a current carrier readback while the exact clinic is
-              recovery-locked, appends registration evidence under this
-              operation UUID, and keeps the sender disabled until ordinary
-              readiness checks pass.
+              {tr("thisPerformsACurrentCarrierReadbackWhile")}
             </p>
           ) : null}
 
           {providerEventResolution === "provider_attested_no_projection" ? (
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <label className="text-xs font-medium text-amber-950">
-                Provider support ticket/reference
+                {tr("providerSupportTicketReference")}
                 <Input
                   className="mt-1 bg-background font-mono"
                   value={providerSupportReference}
                   maxLength={255}
                   autoComplete="off"
                   aria-invalid={providerSupportReferenceInvalid}
-                  placeholder="TICKET-12345"
+                  placeholder={tr("tICKET12345")}
                   onChange={(event) => {
                     setProviderSupportReference(event.target.value);
                     setProviderAttestationConfirmed(false);
@@ -824,7 +817,7 @@ export function SmsRecoveryConsole() {
                 />
               </label>
               <label className="text-xs font-medium text-amber-950">
-                Provider-supported finding
+                {tr("providerSupportedFinding")}
                 <select
                   className={`${selectClassName} mt-1 bg-background`}
                   value={providerSupportReason}
@@ -835,18 +828,18 @@ export function SmsRecoveryConsole() {
                     setProviderAttestationConfirmed(false);
                   }}
                 >
-                  <option value="">Choose provider finding</option>
+                  <option value="">{tr("chooseProviderFinding")}</option>
                   <option value="provider_support_invalid_callback">
-                    Invalid callback; no tenant projection
+                    {tr("invalidCallbackNoTenantProjection")}
                   </option>
                   <option value="provider_support_duplicate_callback">
-                    Duplicate callback; no new tenant projection
+                    {tr("duplicateCallbackNoNewTenantProjection")}
                   </option>
                 </select>
               </label>
               {providerSupportReferenceInvalid ? (
                 <p className="text-xs font-medium text-destructive md:col-span-2">
-                  Phone-like values cannot be used as provider support evidence.
+                  {tr("phoneLikeValuesCannotBeUsedAs")}
                 </p>
               ) : null}
               <label className="flex items-start gap-2 text-xs text-amber-950 md:col-span-2">
@@ -857,10 +850,7 @@ export function SmsRecoveryConsole() {
                   }
                 />
                 <span>
-                  I explicitly attest that provider support verified this exact
-                  delivery callback requires no tenant projection, and the
-                  reference contains no phone number, message, client name, or
-                  PHI.
+                  {tr("iExplicitlyAttestThatProviderSupportVerified")}
                 </span>
               </label>
             </div>
@@ -874,15 +864,12 @@ export function SmsRecoveryConsole() {
               }
             />
             <span>
-              I selected this exact event
-              {providerEventSelection.conflictId ? " and conflict" : ""},
-              reviewed the redacted incident state, and understand this appends
-              immutable resolution evidence. Conflict review alone does not
-              clear the incident.
+              {tr("iSelectedThisExactEvent")}
+              {providerEventSelection.conflictId ? tr("andConflict") : ""}{tr("reviewedTheRedactedIncidentStateAndUnderstand")}
             </span>
           </label>
           <p className="mt-3 break-all font-mono text-[11px] text-amber-900">
-            Resolution UUID: {providerEventOperationId}
+            {tr("resolutionUUID")} {providerEventOperationId}
           </p>
           <Button
             type="button"
@@ -898,7 +885,7 @@ export function SmsRecoveryConsole() {
               }
               if (
                 !window.confirm(
-                  `Apply ${label(providerEventResolution)} to exact provider event ${providerEventSelection.eventId}${providerEventSelection.conflictId ? ` and conflict ${providerEventSelection.conflictId}` : ""}? This appends immutable audited evidence.`,
+                  tr("applyToExactProviderEventThisAppends", { value: String(label(providerEventResolution)), eventId: String(providerEventSelection.eventId), value3: String(providerEventSelection.conflictId ? ` and conflict ${providerEventSelection.conflictId}` : "") }),
                 )
               ) {
                 return;
@@ -941,23 +928,21 @@ export function SmsRecoveryConsole() {
             }}
           >
             <ShieldCheck className="mr-2 h-4 w-4" />
-            Apply audited resolution
+            {tr("applyAuditedResolution")}
           </Button>
         </div>
       ) : null}
 
       <div className="mt-5">
         <h3 className="text-sm font-semibold">
-          Provider-event resolution history
+          {tr("providerEventResolutionHistory")}
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Newest {QUEUE_LIMIT} immutable resolution records. This view contains
-          operational UUIDs and resolution classifications only; message,
-          sender, provider detail, and PHI fields are excluded server-side.
+          {tr("newest")} {QUEUE_LIMIT} {tr("immutableResolutionRecordsThisViewContainsOperational")}
         </p>
         {providerEventResolutionHistory.error ? (
           <QueueError>
-            Could not load provider-event resolution history.
+            {tr("couldNotLoadProviderEventResolutionHistory")}
           </QueueError>
         ) : providerEventResolutionHistory.data ? (
           <>
@@ -965,12 +950,12 @@ export function SmsRecoveryConsole() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">Resolved</th>
-                    <th className="px-3 py-2 font-medium">Incident</th>
+                    <th className="px-3 py-2 font-medium">{tr("resolved")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("incident")}</th>
                     <th className="px-3 py-2 font-medium">
-                      Resolution / evidence
+                      {tr("resolutionEvidence")}
                     </th>
-                    <th className="px-3 py-2 font-medium">Operator</th>
+                    <th className="px-3 py-2 font-medium">{tr("operator")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -981,10 +966,10 @@ export function SmsRecoveryConsole() {
                       </td>
                       <td className="px-3 py-2 align-top">
                         <p className="break-all font-mono">
-                          event {item.eventId}
+                          {tr("event")} {item.eventId}
                         </p>
                         <p className="mt-1 break-all font-mono text-muted-foreground">
-                          conflict {item.conflictId ?? "—"}
+                          {tr("conflict")} {item.conflictId ?? "—"}
                         </p>
                       </td>
                       <td className="px-3 py-2 align-top capitalize">
@@ -994,7 +979,7 @@ export function SmsRecoveryConsole() {
                         </p>
                         {item.externalEvidenceReference ? (
                           <p className="mt-1 break-all font-mono text-muted-foreground">
-                            reference{" "}
+                            {tr("reference")}{" "}
                             {safeProviderEvidenceId(
                               item.externalEvidenceReference,
                             )}
@@ -1012,7 +997,7 @@ export function SmsRecoveryConsole() {
                         colSpan={4}
                         className="px-3 py-5 text-center text-muted-foreground"
                       >
-                        No provider-event resolutions are recorded.
+                        {tr("noProviderEventResolutionsAreRecorded")}
                       </td>
                     </tr>
                   ) : null}
@@ -1021,36 +1006,35 @@ export function SmsRecoveryConsole() {
             </div>
             {providerEventResolutionHistory.data.truncated ? (
               <p className="mt-2 text-xs font-medium text-amber-700">
-                Resolution history is bounded to the newest {QUEUE_LIMIT} rows.
+                {tr("resolutionHistoryIsBoundedToTheNewest")} {QUEUE_LIMIT} {tr("rows")}
               </p>
             ) : null}
           </>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
-            Loading provider-event resolution history…
+            {tr("loadingProviderEventResolutionHistory")}
           </p>
         )}
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
         <div>
-          <h3 className="text-sm font-semibold">Send-attempt exceptions</h3>
+          <h3 className="text-sm font-semibold">{tr("sendAttemptExceptions")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            At most {QUEUE_LIMIT} rows. Orphan communication claims are visible
-            for investigation but have no unsafe repair shortcut.
+            {tr("atMost")} {QUEUE_LIMIT} {tr("rowsOrphanCommunicationClaimsAreVisibleFor")}
           </p>
           {attemptQueue.error ? (
             <QueueError>
-              Could not load the send-attempt recovery queue.
+              {tr("couldNotLoadTheSendAttemptRecovery")}
             </QueueError>
           ) : attemptQueue.data ? (
             <div className="mt-3 overflow-x-auto rounded-md border border-border">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">Age / provider</th>
-                    <th className="px-3 py-2 font-medium">Evidence</th>
-                    <th className="px-3 py-2 font-medium">Action</th>
+                    <th className="px-3 py-2 font-medium">{tr("ageProvider")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("evidence")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("action")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1061,18 +1045,18 @@ export function SmsRecoveryConsole() {
                       <td className="px-3 py-2 align-top">
                         <p>{formatTimestamp(item.createdAt)}</p>
                         <p className="text-xs capitalize text-muted-foreground">
-                          {item.provider ?? "No attempt"} ·{" "}
+                          {item.provider ?? tr("noAttempt")} ·{" "}
                           {label(item.classification)}
                         </p>
                       </td>
                       <td className="px-3 py-2 align-top">
                         <p className="break-all font-mono text-xs">
-                          practice {item.practiceId}
+                          {tr("practice")} {item.practiceId}
                         </p>
                         <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                           {item.attemptId
-                            ? `attempt ${item.attemptId}`
-                            : `communication ${item.communicationId ?? "unavailable"}`}
+                            ? tr("attempt2", { attemptId: String(item.attemptId) })
+                            : tr("communication", { value: String(item.communicationId ?? "unavailable") })}
                         </p>
                       </td>
                       <td className="px-3 py-2 align-top">
@@ -1090,12 +1074,12 @@ export function SmsRecoveryConsole() {
                               })
                             }
                           >
-                            Inspect history
+                            {tr("inspectHistory")}
                             <ChevronRight className="ml-1 h-4 w-4" />
                           </Button>
                         ) : (
                           <span className="text-xs font-medium text-amber-700">
-                            Manual investigation only
+                            {tr("manualInvestigationOnly")}
                           </span>
                         )}
                       </td>
@@ -1107,7 +1091,7 @@ export function SmsRecoveryConsole() {
                         colSpan={3}
                         className="px-3 py-6 text-center text-muted-foreground"
                       >
-                        No stale send attempts need recovery.
+                        {tr("noStaleSendAttemptsNeedRecovery")}
                       </td>
                     </tr>
                   ) : null}
@@ -1116,20 +1100,19 @@ export function SmsRecoveryConsole() {
             </div>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Loading send evidence…
+              {tr("loadingSendEvidence")}
             </p>
           )}
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold">Delivery-event exceptions</h3>
+          <h3 className="text-sm font-semibold">{tr("deliveryEventExceptions")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            At most {QUEUE_LIMIT} actionable events. Stale accepted sends
-            without a final callback remain monitor-only.
+            {tr("atMost")} {QUEUE_LIMIT} {tr("actionableEventsStaleAcceptedSendsWithoutA")}
           </p>
           {deliveryQueue.error ? (
             <QueueError>
-              Could not load the delivery-event recovery queue.
+              {tr("couldNotLoadTheDeliveryEventRecovery")}
             </QueueError>
           ) : deliveryQueue.data ? (
             <div className="mt-3 overflow-x-auto rounded-md border border-border">
@@ -1137,10 +1120,10 @@ export function SmsRecoveryConsole() {
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
                     <th className="px-3 py-2 font-medium">
-                      Received / provider
+                      {tr("receivedProvider")}
                     </th>
-                    <th className="px-3 py-2 font-medium">Evidence</th>
-                    <th className="px-3 py-2 font-medium">Action</th>
+                    <th className="px-3 py-2 font-medium">{tr("evidence")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("action")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -1154,11 +1137,11 @@ export function SmsRecoveryConsole() {
                       </td>
                       <td className="px-3 py-2 align-top">
                         <p className="break-all font-mono text-xs">
-                          event {item.eventId}
+                          {tr("event")} {item.eventId}
                         </p>
                         <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
-                          incident{" "}
-                          {item.pendingHistoryId ?? "derived status/projection"}
+                          {tr("incident2")}{" "}
+                          {item.pendingHistoryId ?? tr("derivedStatusProjection")}
                         </p>
                       </td>
                       <td className="px-3 py-2 align-top">
@@ -1175,7 +1158,7 @@ export function SmsRecoveryConsole() {
                             })
                           }
                         >
-                          Inspect history
+                          {tr("inspectHistory")}
                           <ChevronRight className="ml-1 h-4 w-4" />
                         </Button>
                       </td>
@@ -1187,7 +1170,7 @@ export function SmsRecoveryConsole() {
                         colSpan={3}
                         className="px-3 py-6 text-center text-muted-foreground"
                       >
-                        No delivery events need reconciliation.
+                        {tr("noDeliveryEventsNeedReconciliation")}
                       </td>
                     </tr>
                   ) : null}
@@ -1196,15 +1179,13 @@ export function SmsRecoveryConsole() {
             </div>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Loading delivery evidence…
+              {tr("loadingDeliveryEvidence")}
             </p>
           )}
           {deliveryQueue.data?.staleAcceptedWithoutFinalDelivery.length ? (
             <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               {deliveryQueue.data.staleAcceptedWithoutFinalDelivery.length}{" "}
-              accepted send(s) have no final callback. Monitor provider delivery
-              evidence; this console intentionally offers no resend or status
-              override.
+              {tr("acceptedSendSHaveNoFinalCallback")}
             </div>
           ) : null}
         </div>
@@ -1214,7 +1195,7 @@ export function SmsRecoveryConsole() {
         <div className="mt-6 rounded-md border border-border p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="font-semibold">Exact send-attempt history</h3>
+              <h3 className="font-semibold">{tr("exactSendAttemptHistory")}</h3>
               <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                 {attemptSelection.practiceId}:{attemptSelection.attemptId}
               </p>
@@ -1225,46 +1206,46 @@ export function SmsRecoveryConsole() {
               variant="ghost"
               onClick={() => setAttemptSelection(null)}
             >
-              Close
+              {tr("close")}
             </Button>
           </div>
           {attemptDetail.error ? (
             <QueueError>
-              Could not load this exact send-attempt history.
+              {tr("couldNotLoadThisExactSendAttempt")}
             </QueueError>
           ) : attemptDetail.data ? (
             <>
               <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <EvidenceId
-                  label="Attempt"
+                  label={tr("attempt3")}
                   value={attemptDetail.data.attempt.id}
                 />
                 <EvidenceId
-                  label="Practice"
+                  label={tr("practice2")}
                   value={attemptDetail.data.attempt.practiceId}
                 />
                 <EvidenceId
-                  label="Location"
+                  label={tr("location")}
                   value={attemptDetail.data.attempt.locationId}
                 />
                 <EvidenceId
-                  label="Communication"
+                  label={tr("communication2")}
                   value={attemptDetail.data.attempt.communicationId}
                 />
               </dl>
               <p className="mt-3 text-xs text-muted-foreground">
-                Created {formatTimestamp(attemptDetail.data.attempt.createdAt)}{" "}
-                · provider {attemptDetail.data.attempt.provider} · source{" "}
+                {tr("created")} {formatTimestamp(attemptDetail.data.attempt.createdAt)}{" "}
+                {tr("provider")} {attemptDetail.data.attempt.provider} {tr("source")}{" "}
                 {label(attemptDetail.data.attempt.source)}
               </p>
               <div className="mt-4 overflow-x-auto rounded-md border border-border">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                      <th className="px-3 py-2 font-medium">Recorded</th>
-                      <th className="px-3 py-2 font-medium">Kind / outcome</th>
+                      <th className="px-3 py-2 font-medium">{tr("recorded")}</th>
+                      <th className="px-3 py-2 font-medium">{tr("kindOutcome")}</th>
                       <th className="px-3 py-2 font-medium">
-                        Immutable evidence IDs
+                        {tr("immutableEvidenceIDs")}
                       </th>
                     </tr>
                   </thead>
@@ -1279,14 +1260,14 @@ export function SmsRecoveryConsole() {
                         </td>
                         <td className="px-3 py-2 align-top">
                           <p className="break-all font-mono">
-                            event {event.id}
+                            {tr("event")} {event.id}
                           </p>
                           <p className="mt-1 break-all font-mono text-muted-foreground">
-                            provider message{" "}
+                            {tr("providerMessage")}{" "}
                             {safeProviderEvidenceId(event.providerMessageId)}
                           </p>
                           <p className="mt-1 break-all font-mono text-muted-foreground">
-                            key {event.eventKey}
+                            {tr("key")} {event.eventKey}
                           </p>
                         </td>
                       </tr>
@@ -1297,7 +1278,7 @@ export function SmsRecoveryConsole() {
                           colSpan={3}
                           className="px-3 py-5 text-center text-muted-foreground"
                         >
-                          No provider-result evidence has been recorded.
+                          {tr("noProviderResultEvidenceHasBeenRecorded")}
                         </td>
                       </tr>
                     ) : null}
@@ -1305,8 +1286,7 @@ export function SmsRecoveryConsole() {
                 </table>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Free-text event detail and operator identity are omitted at the
-                server boundary because they can contain sensitive data.
+                {tr("freeTextEventDetailAndOperatorIdentity")}
               </p>
 
               {!effectiveAttemptEvent ||
@@ -1314,11 +1294,11 @@ export function SmsRecoveryConsole() {
               terminalProjectionOutcome ? (
                 <div className="mt-5 rounded-md border border-amber-300 bg-amber-50 p-4">
                   <h4 className="text-sm font-semibold text-amber-950">
-                    Reconcile reviewed provider outcome
+                    {tr("reconcileReviewedProviderOutcome")}
                   </h4>
                   <div className="mt-3 grid gap-3 md:grid-cols-2">
                     <label className="text-xs font-medium">
-                      Reviewed outcome
+                      {tr("reviewedOutcome")}
                       {terminalProjectionOutcome ? (
                         <Input
                           className="mt-1 capitalize"
@@ -1338,16 +1318,16 @@ export function SmsRecoveryConsole() {
                             setAttemptReviewed(false);
                           }}
                         >
-                          <option value="">Choose reviewed outcome</option>
-                          <option value="accepted">Accepted by provider</option>
+                          <option value="">{tr("chooseReviewedOutcome")}</option>
+                          <option value="accepted">{tr("acceptedByProvider")}</option>
                           <option value="definite_failure">
-                            Definite failure
+                            {tr("definiteFailure")}
                           </option>
                         </select>
                       )}
                     </label>
                     <label className="text-xs font-medium">
-                      Evidence source
+                      {tr("evidenceSource")}
                       <select
                         className={`${selectClassName} mt-1`}
                         value={attemptEvidence}
@@ -1356,15 +1336,15 @@ export function SmsRecoveryConsole() {
                           setAttemptReviewed(false);
                         }}
                       >
-                        <option value="">Choose evidence reviewed</option>
+                        <option value="">{tr("chooseEvidenceReviewed")}</option>
                         <option value="provider_portal_status">
-                          Provider portal status
+                          {tr("providerPortalStatus")}
                         </option>
                         <option value="provider_support_confirmation">
-                          Provider support confirmation
+                          {tr("providerSupportConfirmation")}
                         </option>
                         <option value="durable_provider_audit">
-                          Durable provider audit record
+                          {tr("durableProviderAuditRecord")}
                         </option>
                       </select>
                     </label>
@@ -1372,14 +1352,14 @@ export function SmsRecoveryConsole() {
                   {reviewedAttemptOutcome === "accepted" &&
                   !terminalProjectionOutcome ? (
                     <label className="mt-3 block text-xs font-medium">
-                      Exact provider message ID
+                      {tr("exactProviderMessageID")}
                       <Input
                         className="mt-1 font-mono"
                         value={providerMessageId}
                         maxLength={255}
                         autoComplete="off"
                         aria-invalid={providerIdLooksSensitive}
-                        placeholder="Provider evidence ID only"
+                        placeholder={tr("providerEvidenceIDOnly")}
                         onChange={(event) => {
                           setProviderMessageId(event.target.value);
                           setAttemptReviewed(false);
@@ -1389,8 +1369,7 @@ export function SmsRecoveryConsole() {
                   ) : null}
                   {providerIdLooksSensitive ? (
                     <p className="mt-2 text-xs font-medium text-destructive">
-                      This value is phone-like or was withheld by the server. It
-                      cannot be used as recovery evidence.
+                      {tr("thisValueIsPhoneLikeOrWas")}
                     </p>
                   ) : null}
                   <label className="mt-3 flex items-start gap-2 text-xs text-amber-950">
@@ -1401,14 +1380,11 @@ export function SmsRecoveryConsole() {
                       }
                     />
                     <span>
-                      I reviewed this exact attempt and its immutable event
-                      history, confirmed the selected outcome against the
-                      evidence source, and did not copy a phone number, message
-                      body, client name, or PHI.
+                      {tr("iReviewedThisExactAttemptAndIts")}
                     </span>
                   </label>
                   <p className="mt-3 break-all font-mono text-[11px] text-amber-900">
-                    Reconciliation UUID: {attemptReconciliationId}
+                    {tr("reconciliationUUID")} {attemptReconciliationId}
                   </p>
                   <Button
                     type="button"
@@ -1429,7 +1405,7 @@ export function SmsRecoveryConsole() {
                           : undefined;
                       if (
                         !window.confirm(
-                          `Record ${label(reviewedAttemptOutcome)} for exact attempt ${attemptSelection.attemptId}? This writes immutable reconciliation evidence.`,
+                          tr("recordForExactAttemptThisWritesImmutable", { value: String(label(reviewedAttemptOutcome)), attemptId: String(attemptSelection.attemptId) }),
                         )
                       ) {
                         return;
@@ -1447,12 +1423,12 @@ export function SmsRecoveryConsole() {
                     }}
                   >
                     <CheckCircle2 className="mr-2 h-4 w-4" />
-                    Record reviewed outcome
+                    {tr("recordReviewedOutcome")}
                   </Button>
                 </div>
               ) : (
                 <div className="mt-5 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-900">
-                  Backend-confirmed terminal outcome:{" "}
+                  {tr("backendConfirmedTerminalOutcome")}{" "}
                   {label(effectiveAttemptEvent.outcome)}.
                 </div>
               )}
@@ -1460,12 +1436,10 @@ export function SmsRecoveryConsole() {
               {backendConfirmedFailure ? (
                 <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 p-4">
                   <h4 className="text-sm font-semibold">
-                    Explicit resend after definite failure
+                    {tr("explicitResendAfterDefiniteFailure")}
                   </h4>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    The backend ledger confirms a definite failure. The backend
-                    will still re-check the failed communication, provider
-                    window, clinic identity, and prior resend before sending.
+                    {tr("theBackendLedgerConfirmsADefiniteFailure")}
                   </p>
                   <label className="mt-3 flex items-start gap-2 text-xs">
                     <Checkbox
@@ -1476,13 +1450,11 @@ export function SmsRecoveryConsole() {
                       }
                     />
                     <span>
-                      I confirm this is the exact failed attempt and authorize
-                      one new provider send. I understand duplicate outreach is
-                      possible if external evidence was reviewed incorrectly.
+                      {tr("iConfirmThisIsTheExactFailed")}
                     </span>
                   </label>
                   <p className="mt-3 break-all font-mono text-[11px] text-muted-foreground">
-                    Resend UUID: {resendId}
+                    {tr("resendUUID")} {resendId}
                   </p>
                   <Button
                     type="button"
@@ -1498,7 +1470,7 @@ export function SmsRecoveryConsole() {
                       if (!resendId) return;
                       if (
                         !window.confirm(
-                          `Send one new SMS for definitively failed attempt ${attemptSelection.attemptId}? This is an external side effect.`,
+                          tr("sendOneNewSMSForDefinitivelyFailed", { attemptId: String(attemptSelection.attemptId) }),
                         )
                       ) {
                         return;
@@ -1514,15 +1486,15 @@ export function SmsRecoveryConsole() {
                   >
                     <RotateCcw className="mr-2 h-4 w-4" />
                     {resendCompleted
-                      ? "Resend already requested"
-                      : "Confirm one resend"}
+                      ? tr("resendAlreadyRequested")
+                      : tr("confirmOneResend")}
                   </Button>
                 </div>
               ) : null}
             </>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Loading exact attempt history…
+              {tr("loadingExactAttemptHistory")}
             </p>
           )}
         </div>
@@ -1532,7 +1504,7 @@ export function SmsRecoveryConsole() {
         <div className="mt-6 rounded-md border border-border p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="font-semibold">Exact delivery-event history</h3>
+              <h3 className="font-semibold">{tr("exactDeliveryEventHistory")}</h3>
               <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
                 {deliverySelection.eventId}
               </p>
@@ -1543,51 +1515,51 @@ export function SmsRecoveryConsole() {
               variant="ghost"
               onClick={() => setDeliverySelection(null)}
             >
-              Close
+              {tr("close")}
             </Button>
           </div>
           {deliveryDetail.error ? (
             <QueueError>
-              Could not load this exact delivery-event history.
+              {tr("couldNotLoadThisExactDeliveryEvent")}
             </QueueError>
           ) : deliveryDetail.data ? (
             <>
               <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <EvidenceId
-                  label="Event"
+                  label={tr("event2")}
                   value={deliveryDetail.data.event.id}
                 />
                 <EvidenceId
-                  label="Provider event"
+                  label={tr("providerEvent")}
                   value={deliveryDetail.data.event.providerEventId}
                 />
                 <EvidenceId
-                  label="Provider message"
+                  label={tr("providerMessage2")}
                   value={safeProviderEvidenceId(
                     deliveryDetail.data.event.providerMessageId,
                   )}
                 />
                 <EvidenceId
-                  label="Payload fingerprint"
+                  label={tr("payloadFingerprint")}
                   value={deliveryDetail.data.event.payloadFingerprintSha256}
                 />
               </dl>
               <p className="mt-3 text-xs text-muted-foreground">
-                Received {formatTimestamp(deliveryDetail.data.event.receivedAt)}{" "}
-                · provider {deliveryDetail.data.event.provider} · event{" "}
-                {label(deliveryDetail.data.event.providerEventType)} · observed{" "}
-                {label(deliveryDetail.data.event.providerStatus)} · classified{" "}
-                {label(deliveryDetail.data.event.classification)} · error code{" "}
+                {tr("received")} {formatTimestamp(deliveryDetail.data.event.receivedAt)}{" "}
+                {tr("provider")} {deliveryDetail.data.event.provider} {tr("event3")}{" "}
+                {label(deliveryDetail.data.event.providerEventType)} {tr("observed")}{" "}
+                {label(deliveryDetail.data.event.providerStatus)} {tr("classified")}{" "}
+                {label(deliveryDetail.data.event.classification)} {tr("errorCode")}{" "}
                 {deliveryDetail.data.event.providerErrorCode ?? "—"}
               </p>
               <div className="mt-4 overflow-x-auto rounded-md border border-border">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                      <th className="px-3 py-2 font-medium">Recorded</th>
-                      <th className="px-3 py-2 font-medium">Kind / result</th>
+                      <th className="px-3 py-2 font-medium">{tr("recorded")}</th>
+                      <th className="px-3 py-2 font-medium">{tr("kindResult")}</th>
                       <th className="px-3 py-2 font-medium">
-                        Exact evidence links
+                        {tr("exactEvidenceLinks")}
                       </th>
                     </tr>
                   </thead>
@@ -1603,17 +1575,17 @@ export function SmsRecoveryConsole() {
                         </td>
                         <td className="px-3 py-2 align-top">
                           <p className="break-all font-mono">
-                            history {history.id}
+                            {tr("history")} {history.id}
                           </p>
                           <p className="mt-1 break-all font-mono text-muted-foreground">
-                            reviewed {history.reviewedHistoryId ?? "—"}
+                            {tr("reviewed")} {history.reviewedHistoryId ?? "—"}
                           </p>
                           <p className="mt-1 break-all font-mono text-muted-foreground">
-                            practice {history.practiceId ?? "—"} · attempt{" "}
+                            {tr("practice")} {history.practiceId ?? "—"} {tr("attempt")}{" "}
                             {history.attemptId ?? "—"}
                           </p>
                           <p className="mt-1 break-all font-mono text-muted-foreground">
-                            key {history.eventKey}
+                            {tr("key")} {history.eventKey}
                           </p>
                         </td>
                       </tr>
@@ -1622,20 +1594,17 @@ export function SmsRecoveryConsole() {
                 </table>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Free-text history detail and operator identity are omitted at
-                the server boundary. Candidate attribution is shown only as
-                tenant and attempt UUID pairs.
+                {tr("freeTextHistoryDetailAndOperatorIdentity")}
               </p>
               {deliveryDetail.data.truncated ? (
                 <p className="mt-2 text-xs font-medium text-destructive">
-                  This event has more history than the bounded view can show. Do
-                  not reconcile it from this console.
+                  {tr("thisEventHasMoreHistoryThanThe")}
                 </p>
               ) : null}
               {deliveryDetail.data.candidateAttempts.length ? (
                 <div className="mt-3 rounded-md border border-border p-3">
                   <p className="text-xs font-semibold">
-                    Exact attribution candidates
+                    {tr("exactAttributionCandidates")}
                   </p>
                   <ul className="mt-2 space-y-1 font-mono text-xs">
                     {deliveryDetail.data.candidateAttempts.map((candidate) => (
@@ -1649,8 +1618,7 @@ export function SmsRecoveryConsole() {
                   </ul>
                   {deliveryDetail.data.candidateAttemptsTruncated ? (
                     <p className="mt-2 text-xs font-medium text-amber-700">
-                      Candidate evidence is truncated; do not reconcile from
-                      this view.
+                      {tr("candidateEvidenceIsTruncatedDoNotReconcile")}
                     </p>
                   ) : null}
                 </div>
@@ -1658,11 +1626,11 @@ export function SmsRecoveryConsole() {
 
               <div className="mt-5 rounded-md border border-amber-300 bg-amber-50 p-4">
                 <h4 className="text-sm font-semibold text-amber-950">
-                  Reconcile reviewed delivery evidence
+                  {tr("reconcileReviewedDeliveryEvidence")}
                 </h4>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   <label className="text-xs font-medium">
-                    Reason
+                    {tr("reason3")}
                     <select
                       className={`${selectClassName} mt-1`}
                       value={deliveryReason}
@@ -1675,7 +1643,7 @@ export function SmsRecoveryConsole() {
                         setDeliveryReviewed(false);
                       }}
                     >
-                      <option value="">Choose exact recovery reason</option>
+                      <option value="">{tr("chooseExactRecoveryReason")}</option>
                       {deliveryReasonOptions.map((reason) => (
                         <option key={reason.value} value={reason.value}>
                           {reason.text}
@@ -1684,7 +1652,7 @@ export function SmsRecoveryConsole() {
                     </select>
                   </label>
                   <label className="text-xs font-medium">
-                    Reviewed classification
+                    {tr("reviewedClassification")}
                     <select
                       className={`${selectClassName} mt-1`}
                       value={deliveryClassification}
@@ -1700,25 +1668,24 @@ export function SmsRecoveryConsole() {
                     >
                       <option value="">
                         {deliveryReason === "provider_portal_status_review"
-                          ? "Choose provider-confirmed status"
-                          : "Derived from durable evidence"}
+                          ? tr("chooseProviderConfirmedStatus")
+                          : tr("derivedFromDurableEvidence")}
                       </option>
-                      <option value="sent">Sent</option>
-                      <option value="failed">Failed</option>
-                      <option value="delivered">Delivered</option>
+                      <option value="sent">{tr("sent")}</option>
+                      <option value="failed">{tr("failed")}</option>
+                      <option value="delivered">{tr("delivered")}</option>
                     </select>
                   </label>
                 </div>
                 {quarantineReason ? (
                   <p className="mt-3 break-all font-mono text-[11px] text-amber-900">
-                    Exact reviewed incident:{" "}
-                    {deliverySelection.pendingHistoryId ?? "missing"}
+                    {tr("exactReviewedIncident")}{" "}
+                    {deliverySelection.pendingHistoryId ?? tr("missing")}
                   </p>
                 ) : null}
                 {!exactQuarantineEvidence ? (
                   <p className="mt-2 text-xs font-medium text-destructive">
-                    The exact unresolved history row is absent or no longer
-                    matches this incident. Refresh before acting.
+                    {tr("theExactUnresolvedHistoryRowIsAbsent")}
                   </p>
                 ) : null}
                 <label className="mt-3 flex items-start gap-2 text-xs text-amber-950">
@@ -1729,13 +1696,11 @@ export function SmsRecoveryConsole() {
                     }
                   />
                   <span>
-                    I reviewed this exact event, the complete visible immutable
-                    history, and the selected recovery evidence. I did not copy
-                    a phone number, message body, client name, or PHI.
+                    {tr("iReviewedThisExactEventTheComplete")}
                   </span>
                 </label>
                 <p className="mt-3 break-all font-mono text-[11px] text-amber-900">
-                  Reconciliation UUID: {deliveryReconciliationId}
+                  {tr("reconciliationUUID")} {deliveryReconciliationId}
                 </p>
                 <Button
                   type="button"
@@ -1754,7 +1719,7 @@ export function SmsRecoveryConsole() {
                     }
                     if (
                       !window.confirm(
-                        `Apply ${label(deliveryReason)} to exact delivery event ${deliverySelection.eventId}? This appends immutable operator evidence.`,
+                        tr("applyToExactDeliveryEventThisAppends", { value: String(label(deliveryReason)), eventId: String(deliverySelection.eventId) }),
                       )
                     ) {
                       return;
@@ -1776,13 +1741,13 @@ export function SmsRecoveryConsole() {
                   }}
                 >
                   <CheckCircle2 className="mr-2 h-4 w-4" />
-                  Record reviewed delivery action
+                  {tr("recordReviewedDeliveryAction")}
                 </Button>
               </div>
             </>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Loading exact delivery history…
+              {tr("loadingExactDeliveryHistory")}
             </p>
           )}
         </div>
@@ -1791,9 +1756,7 @@ export function SmsRecoveryConsole() {
       {attemptQueue.data?.items.length === QUEUE_LIMIT ||
       deliveryQueue.data?.items.length === QUEUE_LIMIT ? (
         <div className="mt-4 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />A queue reached
-          its display bound. Resolve or narrow the oldest evidence, then refresh
-          before concluding the queue is clear.
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{tr("aQueueReachedItsDisplayBoundResolve")}
         </div>
       ) : null}
     </section>

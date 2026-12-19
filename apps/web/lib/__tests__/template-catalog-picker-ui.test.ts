@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("template catalog picker UI", () => {
-  const source = readFileSync(
+  const source = readEnglishSource(
     "components/templates/catalog-picker.tsx",
     "utf8",
   );

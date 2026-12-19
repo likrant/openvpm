@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 function read(path: string): string {
-  return readFileSync(path, "utf8");
+  return readEnglishSource(path, "utf8");
 }
 
 describe("care reminder safety contract", () => {
@@ -69,7 +69,7 @@ describe("care reminder safety contract", () => {
       'href: "/care-reminders"',
     );
     expect(read("components/layout/top-bar.tsx")).toContain(
-      '"/care-reminders": "Care Reminders"',
+      '"/care-reminders": "labelCareReminders"',
     );
   });
 });

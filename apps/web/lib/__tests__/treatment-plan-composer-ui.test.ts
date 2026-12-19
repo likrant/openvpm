@@ -1,15 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const composer = readFileSync(
+const composer = readEnglishSource(
   "components/encounters/treatment-plan-composer.tsx",
   "utf8",
 );
-const encounter = readFileSync(
+const encounter = readEnglishSource(
   "app/(dashboard)/encounters/[appointmentId]/page.tsx",
   "utf8",
 );
-const providers = readFileSync("lib/providers.tsx", "utf8");
+const providers = readEnglishSource("lib/providers.tsx", "utf8");
 
 describe("treatment-plan composer UI", () => {
   it("stays inside the existing encounter and clinical-role boundary", () => {

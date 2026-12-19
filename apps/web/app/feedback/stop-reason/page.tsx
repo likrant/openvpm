@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandBadge } from "@/components/brand/paw-mark";
@@ -39,6 +40,7 @@ export default async function StopReasonPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const tr = await getTranslations("appFeedbackStopReason");
   const params = await searchParams;
   const token = param(params.token);
   const preselected = param(params.reason);
@@ -65,10 +67,10 @@ export default async function StopReasonPage({
         {!valid ? (
           <div className="mt-8 space-y-3">
             <h1 className="font-heading text-2xl font-semibold">
-              This link has expired
+              {tr("thisLinkHasExpired")}
             </h1>
             <p className="text-sm leading-6 text-muted-foreground">
-              You can still tell us what got in the way by writing to{" "}
+              {tr("youCanStillTellUsWhatGot")}{" "}
               <a className="underline" href={`mailto:${supportEmail}`}>
                 {supportEmail}
               </a>
@@ -78,7 +80,7 @@ export default async function StopReasonPage({
         ) : isStopReason(saved) ? (
           <div className="mt-8 space-y-3">
             <h1 className="font-heading text-2xl font-semibold">
-              Thank you, that helps
+              {tr("thankYouThatHelps")}
             </h1>
             <p className="text-sm leading-6 text-muted-foreground">
               {FOLLOW_UP[saved]}
@@ -88,7 +90,7 @@ export default async function StopReasonPage({
                 className="inline-block text-sm font-medium underline"
                 href="https://github.com/evangauer/openvpm"
               >
-                OpenVPM on GitHub
+                {tr("openVPMOnGitHub")}
               </a>
             ) : null}
           </div>
@@ -100,16 +102,15 @@ export default async function StopReasonPage({
           >
             <div className="space-y-2">
               <h1 className="font-heading text-2xl font-semibold">
-                What got in the way?
+                {tr("whatGotInTheWay")}
               </h1>
               <p className="text-sm leading-6 text-muted-foreground">
-                Your answer goes straight to the OpenVPM team, and a person
-                will follow up.
+                {tr("yourAnswerGoesStraightToTheOpenVPM")}
               </p>
             </div>
             <input type="hidden" name="token" value={token} />
             <fieldset className="space-y-2">
-              <legend className="sr-only">Reason</legend>
+              <legend className="sr-only">{tr("reason")}</legend>
               {STOP_REASONS.map((reason) => (
                 <label
                   key={reason}
@@ -128,7 +129,7 @@ export default async function StopReasonPage({
             </fieldset>
             <label className="block space-y-1.5 text-sm">
               <span className="text-muted-foreground">
-                Anything else we should know? (optional)
+                {tr("anythingElseWeShouldKnowOptional")}
               </span>
               <textarea
                 name="note"
@@ -141,7 +142,7 @@ export default async function StopReasonPage({
               type="submit"
               className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
-              Send
+              {tr("send")}
             </button>
           </form>
         )}

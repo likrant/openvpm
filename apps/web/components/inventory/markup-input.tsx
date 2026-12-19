@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -11,12 +12,13 @@ export function MarkupInput({
   cost: string;
   onApply: (price: string) => void;
 }) {
+  const tr = useTranslations("inventoryMarkupInput");
   const [markup, setMarkup] = useState("");
   const price = priceWithMarkup(cost, markup);
   return (
     <div className="mt-2 space-y-1">
       <label className="block text-xs text-muted-foreground">
-        Markup on cost (%)
+        {tr("markupOnCost")}
         <Input
           type="number"
           min="0"
@@ -35,12 +37,12 @@ export function MarkupInput({
           if (price !== null) onApply(price);
         }}
       >
-        Apply markup
+        {tr("applyMarkup")}
       </Button>
       <p className="text-xs text-muted-foreground">
         {price === null
-          ? "Enter cost per unit and a markup percentage."
-          : `Selling price per unit: ${price}. Save the product to keep this price.`}
+          ? tr("enterCostPerUnitAndAMarkup")
+          : tr("sellingPricePerUnitSaveTheProduct", { price: String(price) })}
       </p>
     </div>
   );

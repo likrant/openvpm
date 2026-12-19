@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -15,6 +16,7 @@ import { ActionConfirmationDialog } from "@/components/common/action-confirmatio
 import { FormBuilder } from "@/components/forms/form-builder";
 
 function CopyButton({ text, label }: { text: string; label: string }) {
+  const tr = useTranslations("formsId");
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -27,17 +29,18 @@ function CopyButton({ text, label }: { text: string; label: string }) {
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         } catch {
-          toast.error("Copy didn't work. Select the text and copy it instead.");
+          toast.error(tr("copyDidntWorkSelectTheTextAnd"));
         }
       }}
     >
       {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}
-      {copied ? "Copied" : label}
+      {copied ? tr("copied") : label}
     </Button>
   );
 }
 
 function PreviewSharePanel({ id }: { id: string }) {
+  const tr = useTranslations("formsId");
   const [email, setEmail] = useState("");
   const [link, setLink] = useState("");
   const request = useRef("");
@@ -46,7 +49,7 @@ function PreviewSharePanel({ id }: { id: string }) {
     onError: error => toast.error(error.message),
     onSuccess: (result, input) => {
       setLink(formUrl(window.location.origin, result.linkId));
-      if (input.email) toast.success("Form link emailed");
+      if (input.email) toast.success(tr("formLinkEmailed"));
       request.current = "";
       void utils.subscription.get.invalidate();
     },
@@ -56,20 +59,21 @@ function PreviewSharePanel({ id }: { id: string }) {
     issue.mutate({ id, requestId: request.current, email: to });
   }
   return <section className="space-y-3 rounded-xl border bg-card p-4">
-    <h2 className="font-semibold">Share with one owner</h2>
-    <p className="text-sm">Each link accepts one submission. Email delivery requires a verified registering administrator and a client address on file.</p>
+    <h2 className="font-semibold">{tr("shareWithOneOwner")}</h2>
+    <p className="text-sm">{tr("eachLinkAcceptsOneSubmissionEmailDelivery")}</p>
     <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); issueLink(email.trim()); }}>
-      <label className="grid gap-1 text-sm">Client email on file
+      <label className="grid gap-1 text-sm">{tr("clientEmailOnFile")}
         <input type="email" required value={email} onChange={e => { setEmail(e.target.value); request.current = ""; }} className="rounded-md border px-3 py-2" />
       </label>
-      <Button disabled={issue.isPending} type="submit">Email form link</Button>
-      <Button disabled={issue.isPending} type="button" variant="outline" onClick={() => issueLink()}>Create link to copy</Button>
+      <Button disabled={issue.isPending} type="submit">{tr("emailFormLink")}</Button>
+      <Button disabled={issue.isPending} type="button" variant="outline" onClick={() => issueLink()}>{tr("createLinkToCopy")}</Button>
     </form>
-    {link && <div className="space-y-1"><p className="break-all text-sm">{link}</p><CopyButton text={link} label="Copy owner link" /></div>}
+    {link && <div className="space-y-1"><p className="break-all text-sm">{link}</p><CopyButton text={link} label={tr("copyOwnerLink")} /></div>}
   </section>;
 }
 
 function SharePanel({ linkId, title }: { linkId: string; title: string }) {
+  const tr = useTranslations("formsId");
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   if (!origin) return null;
@@ -78,38 +82,38 @@ function SharePanel({ linkId, title }: { linkId: string; title: string }) {
   return (
     <section aria-labelledby="share-heading" className="space-y-4 rounded-xl border bg-card p-4">
       <h2 id="share-heading" className="font-semibold">
-        Share
+        {tr("share")}
       </h2>
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="rounded-lg border bg-white p-3">
-          <QRCodeSVG value={url} size={128} aria-label="QR code for the form" />
+          <QRCodeSVG value={url} size={128} aria-label={tr("qRCodeForTheForm")} />
         </div>
         <div className="min-w-0 flex-1 space-y-3">
           <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Link</p>
+            <p className="text-xs font-medium text-muted-foreground">{tr("link")}</p>
             <p className="break-all rounded-md bg-muted px-3 py-2 font-mono text-sm" data-testid="form-link">
               {url}
             </p>
             <div className="flex flex-wrap gap-2">
-              <CopyButton text={url} label="Copy link" />
+              <CopyButton text={url} label={tr("copyLink")} />
               <Button asChild variant="outline" size="sm">
                 <a href={url} target="_blank" rel="noreferrer">
                   <ExternalLink className="mr-1 h-4 w-4" />
-                  Open
+                  {tr("open")}
                 </a>
               </Button>
             </div>
           </div>
           <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">Embed on your website</p>
+            <p className="text-xs font-medium text-muted-foreground">{tr("embedOnYourWebsite")}</p>
             <textarea
               readOnly
               rows={4}
               value={snippet}
-              aria-label="Embed code"
+              aria-label={tr("embedCode")}
               className="block w-full rounded-md border bg-muted px-3 py-2 font-mono text-xs"
             />
-            <CopyButton text={snippet} label="Copy embed code" />
+            <CopyButton text={snippet} label={tr("copyEmbedCode")} />
           </div>
         </div>
       </div>
@@ -118,6 +122,7 @@ function SharePanel({ linkId, title }: { linkId: string; title: string }) {
 }
 
 export default function FormBuilderPage() {
+  const tr = useTranslations("formsId");
   const params = useParams();
   const id = params.id as string;
   const router = useRouter();
@@ -147,8 +152,8 @@ export default function FormBuilderPage() {
     },
   });
 
-  if (form.isLoading || !draft) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (form.error || !form.data) return <p className="text-sm text-destructive">This form couldn&apos;t be opened.</p>;
+  if (form.isLoading || !draft) return <p className="text-sm text-muted-foreground">{tr("loading")}</p>;
+  if (form.error || !form.data) return <p className="text-sm text-destructive">{tr("thisFormCouldntBeOpened")}</p>;
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(form.data.definition) || revision !== form.data.revision;
   const valid = FormSchema.safeParse(draft).success;
@@ -172,12 +177,12 @@ export default function FormBuilderPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <Link href="/forms" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> Forms
+            <ArrowLeft className="h-4 w-4" /> {tr("forms")}
           </Link>
           <h1 className="flex items-center gap-2 font-heading text-2xl font-semibold">
-            {draft.name || "Untitled form"}
+            {draft.name || tr("untitledForm")}
             <Badge variant={status === "published" ? "default" : "secondary"}>
-              {status === "published" ? "Live" : status === "paused" ? "Paused" : "Draft"}
+              {status === "published" ? tr("live") : status === "paused" ? tr("paused") : tr("draft")}
             </Badge>
           </h1>
         </div>
@@ -187,9 +192,9 @@ export default function FormBuilderPage() {
               type="button"
               variant="outline"
               disabled={!dirty || !valid || busy}
-              onClick={() => void saveDraft().then((ok) => ok && toast.success("Saved"))}
+              onClick={() => void saveDraft().then((ok) => ok && toast.success(tr("saved")))}
             >
-              {save.isPending ? "Saving…" : dirty ? "Save" : "Saved"}
+              {save.isPending ? tr("saving") : dirty ? tr("save") : tr("saved")}
             </Button>
           ) : null}
           {status === "published" ? (
@@ -202,7 +207,7 @@ export default function FormBuilderPage() {
                 await form.refetch();
               }}
             >
-              Pause
+              {tr("pause")}
             </Button>
           ) : null}
           {status !== "published" || dirty ? (
@@ -213,7 +218,7 @@ export default function FormBuilderPage() {
                 if (!(await saveDraft())) return;
                 try {
                   await publish.mutateAsync({ id });
-                  toast.success(status === "published" ? "Changes are live" : "Form published");
+                  toast.success(status === "published" ? tr("changesAreLive") : tr("formPublished"));
                   await form.refetch();
                   void utils.forms.list.invalidate();
                 } catch {
@@ -221,19 +226,19 @@ export default function FormBuilderPage() {
                 }
               }}
             >
-              {status === "published" ? "Save and update live form" : status === "paused" ? "Reopen" : "Publish"}
+              {status === "published" ? tr("saveAndUpdateLiveForm") : status === "paused" ? tr("reopen") : tr("publish")}
             </Button>
           ) : null}
           {form.data.definition.use === "link" ? (
             <Button asChild variant="outline">
               <Link href={`/print/forms/${id}`} target="_blank">
                 <Printer className="mr-1 h-4 w-4" aria-hidden="true" />
-                Print
+                {tr("print")}
               </Link>
             </Button>
           ) : null}
           <Button type="button" variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>
-            Delete
+            {tr("delete")}
           </Button>
         </div>
       </div>
@@ -243,9 +248,9 @@ export default function FormBuilderPage() {
       ) : null}
       {form.data.definition.use === "booking" && status === "published" ? (
         <p className="rounded-lg border bg-muted/40 p-3 text-sm">
-          Published. Choose it as your booking page&apos;s intake in{" "}
+          {tr("publishedChooseItAsYourBookingPages")}{" "}
           <Link href="/settings?tab=booking" className="font-medium text-primary hover:underline">
-            Settings → Booking
+            {tr("settingsBooking")}
           </Link>
           .
         </p>
@@ -260,9 +265,9 @@ export default function FormBuilderPage() {
 
       <ActionConfirmationDialog
         open={confirmDelete}
-        title="Delete this form?"
-        description="Its link stops working. Submissions you already have stay in your inbox."
-        confirmLabel="Delete form"
+        title={tr("deleteThisForm")}
+        description={tr("itsLinkStopsWorkingSubmissionsYouAlready")}
+        confirmLabel={tr("deleteForm")}
         confirmVariant="destructive"
         isPending={remove.isPending}
         onCancel={() => setConfirmDelete(false)}

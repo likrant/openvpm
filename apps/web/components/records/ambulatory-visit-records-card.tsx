@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import {
@@ -100,6 +101,7 @@ export function AmbulatoryVisitRecordsCard({
   visitOpen: boolean;
   timeZone?: string | null;
 }) {
+  const tr = useTranslations("recordsAmbulatoryVisitRecordsCard");
   const { data: session } = useSession();
   const utils = trpc.useUtils();
   const isOnline = useOnlineStatus();
@@ -157,7 +159,7 @@ export function AmbulatoryVisitRecordsCard({
       setProblemDescription("");
       setOpenForm(null);
       await refreshVisitRecords();
-      toast.success("Problem added");
+      toast.success(tr("problemAdded"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -166,7 +168,7 @@ export function AmbulatoryVisitRecordsCard({
       setVaccination(initialVaccinationForm());
       setOpenForm(null);
       await refreshVisitRecords();
-      toast.success("Vaccination recorded");
+      toast.success(tr("vaccinationRecorded"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -176,7 +178,7 @@ export function AmbulatoryVisitRecordsCard({
       prescriptionOperationId.current = null;
       setOpenForm(null);
       await refreshVisitRecords();
-      toast.success("Prescription created");
+      toast.success(tr("prescriptionCreated"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -238,17 +240,15 @@ export function AmbulatoryVisitRecordsCard({
   return (
     <Card id="ambulatory-visit-records" className="scroll-mt-4">
       <CardHeader>
-        <CardTitle>Problems, vaccines, and prescriptions</CardTitle>
+        <CardTitle>{tr("problemsVaccinesAndPrescriptions")}</CardTitle>
         <CardDescription>
-          Add common visit records in place. Problems remain on the permanent
-          chart; vaccines and prescriptions also reconcile to this visit.
+          {tr("addCommonVisitRecordsInPlaceProblems")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {!isOnline ? (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-            Offline — keep this page open. New records require server
-            confirmation before they become part of the chart.
+            {tr("offlineKeepThisPageOpenNewRecords")}
           </div>
         ) : null}
 
@@ -256,7 +256,7 @@ export function AmbulatoryVisitRecordsCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ClipboardList className="h-4 w-4 text-primary" />
-              <h3 className="text-sm font-semibold">Active problems</h3>
+              <h3 className="text-sm font-semibold">{tr("activeProblems")}</h3>
               <Badge variant="secondary">{activeProblems.length}</Badge>
             </div>
             {canRecord && visitOpen ? (
@@ -269,12 +269,12 @@ export function AmbulatoryVisitRecordsCard({
                 }
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Add problem
+                {tr("addProblem")}
               </Button>
             ) : null}
           </div>
           {problems.error ? (
-            <p className="text-sm text-destructive">Problems unavailable.</p>
+            <p className="text-sm text-destructive">{tr("problemsUnavailable")}</p>
           ) : activeProblems.length ? (
             <div className="flex flex-wrap gap-2">
               {activeProblems.map((problem) => (
@@ -285,7 +285,7 @@ export function AmbulatoryVisitRecordsCard({
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              No active problems recorded.
+              {tr("noActiveProblemsRecorded")}
             </p>
           )}
           {openForm === "problem" ? (
@@ -313,7 +313,7 @@ export function AmbulatoryVisitRecordsCard({
               <Input
                 value={problemDescription}
                 maxLength={PROBLEM_DESCRIPTION_MAX_LENGTH}
-                placeholder="Problem or diagnosis"
+                placeholder={tr("problemOrDiagnosis")}
                 onChange={(event) => setProblemDescription(event.target.value)}
               />
               <Button
@@ -331,7 +331,7 @@ export function AmbulatoryVisitRecordsCard({
                 {createProblem.isPending ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : null}
-                Save
+                {tr("save")}
               </Button>
             </form>
           ) : null}
@@ -341,7 +341,7 @@ export function AmbulatoryVisitRecordsCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Syringe className="h-4 w-4 text-primary" />
-              <h3 className="text-sm font-semibold">Vaccinations</h3>
+              <h3 className="text-sm font-semibold">{tr("vaccinations")}</h3>
             </div>
             {canRecord && visitOpen ? (
               <Button
@@ -353,7 +353,7 @@ export function AmbulatoryVisitRecordsCard({
                 }
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Record vaccine
+                {tr("recordVaccine")}
               </Button>
             ) : null}
           </div>
@@ -364,15 +364,15 @@ export function AmbulatoryVisitRecordsCard({
                   <p className="font-medium">{record.vaccineName}</p>
                   <p className="text-xs text-muted-foreground">
                     {record.nextDueDate
-                      ? `Due ${record.nextDueDate}`
-                      : "No due date"}
+                      ? tr("due", { nextDueDate: String(record.nextDueDate) })
+                      : tr("noDueDate")}
                   </p>
                 </div>
               ))}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              No vaccination history recorded.
+              {tr("noVaccinationHistoryRecorded")}
             </p>
           )}
           {openForm === "vaccination" ? (
@@ -428,7 +428,7 @@ export function AmbulatoryVisitRecordsCard({
                   {createVaccination.isPending ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : null}
-                  Save vaccination
+                  {tr("saveVaccination")}
                 </Button>
               </div>
             </form>
@@ -439,7 +439,7 @@ export function AmbulatoryVisitRecordsCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Pill className="h-4 w-4 text-primary" />
-              <h3 className="text-sm font-semibold">Active prescriptions</h3>
+              <h3 className="text-sm font-semibold">{tr("activePrescriptions")}</h3>
             </div>
             {canPrescribe && visitOpen ? (
               <Button
@@ -453,7 +453,7 @@ export function AmbulatoryVisitRecordsCard({
                 }
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Prescribe
+                {tr("prescribe")}
               </Button>
             ) : null}
           </div>
@@ -472,7 +472,7 @@ export function AmbulatoryVisitRecordsCard({
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              No active prescriptions recorded.
+              {tr("noActivePrescriptionsRecorded")}
             </p>
           )}
           {openForm === "prescription" ? (
@@ -503,7 +503,7 @@ export function AmbulatoryVisitRecordsCard({
             >
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <FieldInput
-                  label="Medication *"
+                  label={tr("medication")}
                   value={prescription.medicationName}
                   maxLength={PRESCRIPTION_MEDICATION_NAME_MAX_LENGTH}
                   onChange={(value) => {
@@ -512,19 +512,19 @@ export function AmbulatoryVisitRecordsCard({
                   }}
                 />
                 <FieldInput
-                  label="Dosage *"
+                  label={tr("dosage")}
                   value={prescription.dosage}
                   maxLength={PRESCRIPTION_DOSAGE_MAX_LENGTH}
                   onChange={(value) => updatePrescription("dosage", value)}
                 />
                 <FieldInput
-                  label="Frequency *"
+                  label={tr("frequency")}
                   value={prescription.frequency}
                   maxLength={PRESCRIPTION_FREQUENCY_MAX_LENGTH}
                   onChange={(value) => updatePrescription("frequency", value)}
                 />
                 <FieldInput
-                  label="Quantity"
+                  label={tr("quantity")}
                   value={prescription.quantity}
                   type="number"
                   step="0.001"
@@ -533,7 +533,7 @@ export function AmbulatoryVisitRecordsCard({
                   onChange={(value) => updatePrescription("quantity", value)}
                 />
                 <FieldInput
-                  label="Refills"
+                  label={tr("refills")}
                   value={prescription.refillsRemaining}
                   type="number"
                   min={PRESCRIPTION_REFILLS_MIN}
@@ -543,13 +543,13 @@ export function AmbulatoryVisitRecordsCard({
                   }
                 />
                 <FieldInput
-                  label="Start date *"
+                  label={tr("startDate")}
                   value={prescription.startDate}
                   type="date"
                   onChange={(value) => updatePrescription("startDate", value)}
                 />
                 <FieldInput
-                  label="End date"
+                  label={tr("endDate")}
                   value={prescription.endDate}
                   type="date"
                   min={prescription.startDate}
@@ -557,7 +557,7 @@ export function AmbulatoryVisitRecordsCard({
                 />
                 <label className="space-y-1 sm:col-span-2">
                   <span className="text-xs font-medium text-muted-foreground">
-                    Instructions
+                    {tr("instructions")}
                   </span>
                   <Textarea
                     rows={2}
@@ -574,17 +574,17 @@ export function AmbulatoryVisitRecordsCard({
                 safety.isFetching ? (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Checking prescription safety...
+                    {tr("checkingPrescriptionSafety")}
                   </div>
                 ) : safety.error || !safety.data ? (
                   <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive">
-                    Prescription safety could not be verified. Saving is locked.
+                    {tr("prescriptionSafetyCouldNotBeVerifiedSaving")}
                   </div>
                 ) : safety.data.warnings.length ? (
                   <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
                     <div className="flex items-center gap-2 font-medium">
                       <AlertTriangle className="h-4 w-4" />
-                      Prescription safety warnings
+                      {tr("prescriptionSafetyWarnings")}
                     </div>
                     {safety.data.warnings.map((warning, index) => (
                       <p key={`${warning.type}-${index}`}>{warning.message}</p>
@@ -601,7 +601,7 @@ export function AmbulatoryVisitRecordsCard({
                           }
                         />
                         <span>
-                          Clinician reviewed and accepts these warnings.
+                          {tr("clinicianReviewedAndAcceptsTheseWarnings")}
                         </span>
                       </label>
                     ) : null}
@@ -609,14 +609,13 @@ export function AmbulatoryVisitRecordsCard({
                 ) : (
                   <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
                     <CheckCircle2 className="h-4 w-4" />
-                    No allergy or active-medication warnings found.
+                    {tr("noAllergyOrActiveMedicationWarningsFound")}
                   </div>
                 )
               ) : null}
 
               <p className="text-xs text-muted-foreground">
-                Controlled-substance recordkeeping is not automated. Complete
-                the clinic’s required controlled drug log when applicable.
+                {tr("controlledSubstanceRecordkeepingIsNotAutomatedComplete")}
               </p>
               <div className="flex justify-end">
                 <Button
@@ -627,7 +626,7 @@ export function AmbulatoryVisitRecordsCard({
                   {createPrescription.isPending ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : null}
-                  Save prescription
+                  {tr("savePrescription")}
                 </Button>
               </div>
             </form>

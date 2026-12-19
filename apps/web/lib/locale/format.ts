@@ -4,6 +4,11 @@
  * `country` is ISO 3166-1 alpha-2 (e.g. "US", "GB"); `currency` ISO 4217.
  */
 
+// Display and accounting currencies. Card processing has a separate allowlist.
+export const CLINIC_CURRENCIES = [
+  "usd", "gbp", "eur", "cad", "aud", "jpy", "mxn", "uah", "ron", "mdl",
+] as const;
+
 const COUNTRY_LOCALE: Record<string, string> = {
   US: "en-US",
   GB: "en-GB",

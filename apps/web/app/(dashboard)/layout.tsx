@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState, useCallback } from "react";
 import { X } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -23,6 +24,7 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const tr = useTranslations("layout");
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -54,12 +56,12 @@ export default function DashboardLayout({
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="Main navigation"
+              aria-label={tr("mainNavigation")}
               className="fixed inset-0 z-50 lg:hidden"
             >
               <button
                 type="button"
-                aria-label="Close navigation"
+                aria-label={tr("closeNavigation")}
                 className="absolute inset-0 bg-black/40"
                 onClick={() => setMobileNavOpen(false)}
               />
@@ -72,7 +74,7 @@ export default function DashboardLayout({
                 />
                 <button
                   type="button"
-                  aria-label="Close navigation"
+                  aria-label={tr("closeNavigation")}
                   className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                   onClick={() => setMobileNavOpen(false)}
                 >

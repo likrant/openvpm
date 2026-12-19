@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -176,6 +177,7 @@ export function StoryChapters({
   playback: StoryPlayback;
   still: boolean;
 }) {
+  const tr = useTranslations("buildStory");
   const current = useRef<HTMLLIElement>(null);
   // Side by side, the text column scrolls on its own; keep the playing
   // chapter in it. Stacked, the page scrolls and the picture stays put.
@@ -190,7 +192,7 @@ export function StoryChapters({
   return (
     <div>
       <h1 className="text-sm font-semibold uppercase tracking-[0.08em] text-slate-500">
-        A day at {brandName(draft)}
+        {tr("aDayAt")} {brandName(draft)}
       </h1>
       <ol className="mt-3 space-y-1.5 lg:mt-4 [@media(max-height:720px)]:lg:mt-2 [@media(max-height:720px)]:lg:space-y-1">
         {BUILD_STORY_CHAPTERS.map((id, i) => {
@@ -325,7 +327,7 @@ export function StoryChapters({
                             className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-800"
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
-                            {playback.finished ? "Play the day again" : "Replay"}
+                            {playback.finished ? tr("playTheDayAgain") : tr("replay")}
                           </button>
                         </div>
                       ) : null}

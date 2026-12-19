@@ -34,7 +34,7 @@ describe("auth password UI policy", () => {
     expect(AUTH_PASSWORD_MAX_LENGTH).toBe(128);
 
     for (const source of [registerSource, resetSource, inviteSource]) {
-      expect(source).toContain(
+      expect(source.replace(/\r\n/g, "\n")).toContain(
         'AUTH_PASSWORD_MAX_LENGTH,\n  AUTH_PASSWORD_MIN_LENGTH,'
       );
       expect(source).toContain("minLength={AUTH_PASSWORD_MIN_LENGTH}");

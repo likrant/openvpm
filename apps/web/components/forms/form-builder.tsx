@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ImageIcon, Loader2, Plus, Trash2 } from "lucide-react";
 import {
@@ -114,6 +115,7 @@ function QuestionEditor({
   onMove: (to: number) => void;
   onRemove: () => void;
 }) {
+  const tr = useTranslations("formsFormBuilder");
   const id = `field-${sectionIndex}-${index}`;
   const fixed = section.record !== null && FIXED_IDS.has(field.id);
   const required = section.record !== null && REQUIRED_IDS.has(field.id);
@@ -144,10 +146,10 @@ function QuestionEditor({
         >
           <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{index + 1}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{field.label || "Untitled question"}</span>
+            <span className="block truncate text-sm font-medium">{field.label || tr("untitledQuestion")}</span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
               <span>{TYPE_LABELS[field.type]}</span>
-              {field.required ? <span>· Required</span> : null}
+              {field.required ? <span>{tr("required")}</span> : null}
               {conditionText ? <span className="truncate">· {conditionText}</span> : null}
             </span>
           </span>
@@ -161,7 +163,7 @@ function QuestionEditor({
           size="icon"
           variant="ghost"
           className="h-8 w-8"
-          aria-label={`Move ${field.label} up`}
+          aria-label={tr("moveUp", { label: String(field.label) })}
           disabled={index === 0}
           onClick={() => onMove(index - 1)}
         >
@@ -172,7 +174,7 @@ function QuestionEditor({
           size="icon"
           variant="ghost"
           className="h-8 w-8"
-          aria-label={`Move ${field.label} down`}
+          aria-label={tr("moveDown", { label: String(field.label) })}
           disabled={index === count - 1}
           onClick={() => onMove(index + 1)}
         >
@@ -183,9 +185,9 @@ function QuestionEditor({
           size="icon"
           variant="ghost"
           className="h-8 w-8 text-muted-foreground hover:text-destructive"
-          aria-label={`Remove question ${field.label}`}
+          aria-label={tr("removeQuestion", { label: String(field.label) })}
           disabled={required}
-          title={required ? "Every form of this kind asks this" : undefined}
+          title={required ? tr("everyFormOfThisKindAsksThis") : undefined}
           onClick={onRemove}
         >
           <Trash2 className="h-4 w-4" />
@@ -197,7 +199,7 @@ function QuestionEditor({
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
             <div className="space-y-1">
               <label htmlFor={`${id}-label`} className={fieldLabel}>
-                Question
+                {tr("question")}
               </label>
               <input
                 id={`${id}-label`}
@@ -208,7 +210,7 @@ function QuestionEditor({
             </div>
             <div className="space-y-1">
               <label htmlFor={`${id}-type`} className={fieldLabel}>
-                Answer
+                {tr("answer")}
               </label>
               <select
                 id={`${id}-type`}
@@ -237,7 +239,7 @@ function QuestionEditor({
           </div>
           <div className="space-y-1">
             <label htmlFor={`${id}-help`} className={fieldLabel}>
-              Help text (optional)
+              {tr("helpTextOptional")}
             </label>
             <input
               id={`${id}-help`}
@@ -249,7 +251,7 @@ function QuestionEditor({
           {field.type === "select" || field.type === "multiselect" ? (
             <div className="space-y-1">
               <label htmlFor={`${id}-options`} className={fieldLabel}>
-                Choices, one per line
+                {tr("choicesOnePerLine")}
               </label>
               <textarea
                 id={`${id}-options`}
@@ -272,24 +274,24 @@ function QuestionEditor({
                 onChange={(event) => onChange({ ...field, required: event.target.checked })}
                 className="h-4 w-4 accent-primary"
               />
-              Required
+              {tr("required2")}
             </label>
             {field.type === "weight" ? (
               <label className="flex items-center gap-2">
-                Unit
+                {tr("unit")}
                 <select
                   className={`${input} w-auto py-1.5`}
                   value={field.unit}
                   onChange={(event) => onChange({ ...field, unit: event.target.value as "lb" | "kg" })}
                 >
-                  <option value="lb">Pounds</option>
-                  <option value="kg">Kilograms</option>
+                  <option value="lb">{tr("pounds")}</option>
+                  <option value="kg">{tr("kilograms")}</option>
                 </select>
               </label>
             ) : null}
             {controllers.length && !required ? (
               <span className="flex flex-wrap items-center gap-2">
-                <label htmlFor={`${id}-when`}>Ask</label>
+                <label htmlFor={`${id}-when`}>{tr("ask")}</label>
                 <select
                   id={`${id}-when`}
                   className={`${input} w-auto py-1.5`}
@@ -307,16 +309,16 @@ function QuestionEditor({
                     });
                   }}
                 >
-                  <option value="">always</option>
+                  <option value="">{tr("always")}</option>
                   {controllers.map((earlier) => (
                     <option key={earlier.id} value={earlier.id}>
-                      only when “{earlier.label}” is
+                      {tr("onlyWhen")}{earlier.label}{tr("is")}
                     </option>
                   ))}
                 </select>
                 {controller ? (
                   <select
-                    aria-label="Answer that shows this question"
+                    aria-label={tr("answerThatShowsThisQuestion")}
                     className={`${input} w-auto py-1.5`}
                     value={String(field.showIf?.equals)}
                     onChange={(event) =>
@@ -332,10 +334,10 @@ function QuestionEditor({
                     {controller.type === "yesno"
                       ? [
                           <option key="true" value="true">
-                            Yes
+                            {tr("yes")}
                           </option>,
                           <option key="false" value="false">
-                            No
+                            {tr("no")}
                           </option>,
                         ]
                       : formFieldChoices(controller).map((choice) => (
@@ -351,8 +353,8 @@ function QuestionEditor({
           {fixed ? (
             <p className="text-xs text-muted-foreground">
               {section.record === "client"
-                ? "This answer fills in the client record when you file a submission."
-                : "This answer fills in the patient record when you file a submission."}
+                ? tr("thisAnswerFillsInTheClientRecord")
+                : tr("thisAnswerFillsInThePatientRecord")}
             </p>
           ) : null}
         </div>
@@ -386,6 +388,7 @@ function LogoPicker({
   clinicLogoUrl: string | null;
   onChange: (logo: Form["branding"]["logo"]) => void;
 }) {
+  const tr = useTranslations("formsFormBuilder");
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -394,7 +397,7 @@ function LogoPicker({
 
   return (
     <fieldset className="space-y-2">
-      <legend className={fieldLabel}>Logo</legend>
+      <legend className={fieldLabel}>{tr("logo")}</legend>
       <div className="flex flex-wrap items-center gap-4">
         <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-lg border bg-white">
           {shown ? (
@@ -413,7 +416,7 @@ function LogoPicker({
               checked={value === "clinic"}
               onChange={() => onChange("clinic")}
             />
-            Clinic logo {clinicLogoUrl ? null : <span className="text-muted-foreground">(add one in Settings)</span>}
+            {tr("clinicLogo")} {clinicLogoUrl ? null : <span className="text-muted-foreground">{tr("addOneInSettings")}</span>}
           </label>
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-2">
@@ -424,14 +427,14 @@ function LogoPicker({
                 checked={custom}
                 onChange={() => fileRef.current?.click()}
               />
-              A logo for this form
+              {tr("aLogoForThisForm")}
             </label>
             <input
               ref={fileRef}
               type="file"
               accept="image/png,image/jpeg,image/webp"
               className="sr-only"
-              aria-label="Upload a logo for this form"
+              aria-label={tr("uploadALogoForThisForm")}
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
@@ -447,10 +450,10 @@ function LogoPicker({
                 }
               }}
             />
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Uploading" /> : null}
+            {uploading ? <Loader2 className="h-4 w-4 animate-spin" aria-label={tr("uploading")} /> : null}
             {custom && !uploading ? (
               <button type="button" className="text-primary hover:underline" onClick={() => fileRef.current?.click()}>
-                Replace
+                {tr("replace")}
               </button>
             ) : null}
           </div>
@@ -462,7 +465,7 @@ function LogoPicker({
               checked={value === "none"}
               onChange={() => onChange("none")}
             />
-            No logo
+            {tr("noLogo")}
           </label>
         </div>
       </div>
@@ -486,6 +489,7 @@ export function FormBuilder({
   clinicName: string;
   clinicLogoUrl?: string | null;
 }) {
+  const tr = useTranslations("formsFormBuilder");
   const [previewKey, setPreviewKey] = useState(0);
   const [openField, setOpenField] = useState<string | null>(null);
   const [view, setView] = useState<"edit" | "preview">("edit");
@@ -505,7 +509,7 @@ export function FormBuilder({
 
   return (
     <div className="space-y-4">
-      <div className="inline-flex rounded-lg border bg-muted/50 p-1 xl:hidden" role="tablist" aria-label="Builder view">
+      <div className="inline-flex rounded-lg border bg-muted/50 p-1 xl:hidden" role="tablist" aria-label={tr("builderView")}>
         {(["edit", "preview"] as const).map((item) => (
           <button
             key={item}
@@ -518,7 +522,7 @@ export function FormBuilder({
               view === item ? "bg-background shadow-sm" : "text-muted-foreground",
             )}
           >
-            {item === "edit" ? "Edit" : "Preview"}
+            {item === "edit" ? tr("edit") : tr("preview")}
           </button>
         ))}
       </div>
@@ -527,7 +531,7 @@ export function FormBuilder({
         <div className={cn("space-y-6", view === "preview" && "hidden xl:block")}>
           {issues.length ? (
             <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              <p className="font-medium">Fix these before saving:</p>
+              <p className="font-medium">{tr("fixTheseBeforeSaving")}</p>
               <ul className="mt-1 list-disc pl-5">
                 {issues.slice(0, 5).map((issue) => (
                   <li key={issue}>{issue}</li>
@@ -539,27 +543,27 @@ export function FormBuilder({
           <section className="space-y-3 rounded-xl border bg-card p-4" aria-labelledby="builder-form-heading">
             <div className="flex items-center justify-between gap-2">
               <h2 id="builder-form-heading" className="font-semibold">
-                Form
+                {tr("form")}
               </h2>
-              <Badge variant="secondary">{definition.use === "booking" ? "Booking page intake" : "Shared by link"}</Badge>
+              <Badge variant="secondary">{definition.use === "booking" ? tr("bookingPageIntake") : tr("sharedByLink")}</Badge>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <label htmlFor="builder-name" className={fieldLabel}>
-                  Name (only your team sees this)
+                  {tr("nameOnlyYourTeamSeesThis")}
                 </label>
                 <input id="builder-name" className={input} value={definition.name} onChange={(event) => set({ name: event.target.value })} />
               </div>
               <div className="space-y-1">
                 <label htmlFor="builder-title" className={fieldLabel}>
-                  Title owners see
+                  {tr("titleOwnersSee")}
                 </label>
                 <input id="builder-title" className={input} value={definition.title} onChange={(event) => set({ title: event.target.value })} />
               </div>
             </div>
             <div className="space-y-1">
               <label htmlFor="builder-intro" className={fieldLabel}>
-                Welcome message
+                {tr("welcomeMessage")}
               </label>
               <textarea id="builder-intro" rows={2} className={input} value={definition.intro} onChange={(event) => set({ intro: event.target.value })} />
             </div>
@@ -569,11 +573,11 @@ export function FormBuilder({
             <section
               key={`${section.id}-${sectionIndex}`}
               className="space-y-3 rounded-xl border bg-card p-4"
-              aria-label={`Section ${section.title}`}
+              aria-label={tr("section", { title: String(section.title) })}
             >
               <div className="flex items-center gap-2">
                 <label htmlFor={`section-${sectionIndex}-title`} className="sr-only">
-                  Section title
+                  {tr("sectionTitle")}
                 </label>
                 <input
                   id={`section-${sectionIndex}-title`}
@@ -583,7 +587,7 @@ export function FormBuilder({
                 />
                 {section.record ? (
                   <Badge variant="secondary" className="shrink-0 font-normal">
-                    {section.record === "client" ? "Client record" : section.repeat ? "Patient records" : "Patient record"}
+                    {section.record === "client" ? tr("clientRecord") : section.repeat ? tr("patientRecords") : tr("patientRecord")}
                   </Badge>
                 ) : (
                   <div className="flex shrink-0 gap-1">
@@ -592,7 +596,7 @@ export function FormBuilder({
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8"
-                      aria-label="Move section up"
+                      aria-label={tr("moveSectionUp")}
                       disabled={sectionIndex === 0 || definition.sections[sectionIndex - 1]?.record === "client"}
                       onClick={() => set({ sections: move(definition.sections, sectionIndex, sectionIndex - 1) })}
                     >
@@ -603,7 +607,7 @@ export function FormBuilder({
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8"
-                      aria-label="Move section down"
+                      aria-label={tr("moveSectionDown")}
                       disabled={sectionIndex === definition.sections.length - 1}
                       onClick={() => set({ sections: move(definition.sections, sectionIndex, sectionIndex + 1) })}
                     >
@@ -614,7 +618,7 @@ export function FormBuilder({
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      aria-label={`Remove section ${section.title}`}
+                      aria-label={tr("removeSection", { title: String(section.title) })}
                       disabled={definition.sections.length === 1}
                       onClick={() => set({ sections: definition.sections.filter((_item, position) => position !== sectionIndex) })}
                     >
@@ -667,14 +671,14 @@ export function FormBuilder({
                     ...section,
                     fields: [
                       ...section.fields,
-                      { id, label: "New question", help: "", type: "text", required: false, options: [], unit: "lb", showIf: null },
+                      { id, label: tr("newQuestion"), help: "", type: "text", required: false, options: [], unit: "lb", showIf: null },
                     ],
                   });
                   setOpenField(`${section.id}.${id}`);
                 }}
               >
                 <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-                Add question
+                {tr("addQuestion")}
               </Button>
             </section>
           ))}
@@ -688,12 +692,12 @@ export function FormBuilder({
                   ...definition.sections,
                   {
                     id,
-                    title: "More questions",
+                    title: tr("moreQuestions"),
                     description: "",
                     repeat: null,
                     record: null,
                     fields: [
-                      { id: "q_1", label: "New question", help: "", type: "text", required: false, options: [], unit: "lb", showIf: null },
+                      { id: "q_1", label: tr("newQuestion"), help: "", type: "text", required: false, options: [], unit: "lb", showIf: null },
                     ],
                   },
                 ],
@@ -702,12 +706,12 @@ export function FormBuilder({
             }}
           >
             <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-            Add section
+            {tr("addSection")}
           </Button>
 
           <section className="space-y-4 rounded-xl border bg-card p-4" aria-labelledby="builder-look-heading">
             <h2 id="builder-look-heading" className="font-semibold">
-              Look and finish
+              {tr("lookAndFinish")}
             </h2>
             <LogoPicker
               value={definition.branding.logo}
@@ -717,7 +721,7 @@ export function FormBuilder({
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <div className="space-y-1">
                 <label htmlFor="builder-clinic" className={fieldLabel}>
-                  Clinic name shown
+                  {tr("clinicNameShown")}
                 </label>
                 <input
                   id="builder-clinic"
@@ -729,7 +733,7 @@ export function FormBuilder({
               </div>
               <div className="space-y-1">
                 <label htmlFor="builder-accent" className={fieldLabel}>
-                  Color
+                  {tr("color")}
                 </label>
                 <input
                   id="builder-accent"
@@ -741,7 +745,7 @@ export function FormBuilder({
               </div>
               <div className="space-y-1">
                 <label htmlFor="builder-phone" className={fieldLabel}>
-                  Phone shown (optional)
+                  {tr("phoneShownOptional")}
                 </label>
                 <input
                   id="builder-phone"
@@ -752,7 +756,7 @@ export function FormBuilder({
               </div>
               <div className="space-y-1 sm:col-span-2">
                 <label htmlFor="builder-email" className={fieldLabel}>
-                  Email shown (optional)
+                  {tr("emailShownOptional")}
                 </label>
                 <input
                   id="builder-email"
@@ -766,7 +770,7 @@ export function FormBuilder({
               <>
                 <div className="space-y-1">
                   <label htmlFor="builder-consent" className={fieldLabel}>
-                    Note above the Send button (optional)
+                    {tr("noteAboveTheSendButtonOptional")}
                   </label>
                   <textarea
                     id="builder-consent"
@@ -779,7 +783,7 @@ export function FormBuilder({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <label htmlFor="builder-thanks-title" className={fieldLabel}>
-                      Thank-you heading
+                      {tr("thankYouHeading")}
                     </label>
                     <input
                       id="builder-thanks-title"
@@ -790,7 +794,7 @@ export function FormBuilder({
                   </div>
                   <div className="space-y-1">
                     <label htmlFor="builder-thanks-body" className={fieldLabel}>
-                      Thank-you message
+                      {tr("thankYouMessage")}
                     </label>
                     <input
                       id="builder-thanks-body"
@@ -810,12 +814,12 @@ export function FormBuilder({
             "xl:sticky xl:top-4 xl:block xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto",
             view === "edit" && "hidden",
           )}
-          aria-label="Preview"
+          aria-label={tr("preview")}
         >
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-muted-foreground">What owners see</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground">{tr("whatOwnersSee")}</h2>
             <Button type="button" variant="ghost" size="sm" onClick={() => setPreviewKey((key) => key + 1)}>
-              Clear answers
+              {tr("clearAnswers")}
             </Button>
           </div>
           <div className="rounded-xl border bg-gray-50 p-4">
@@ -842,7 +846,7 @@ export function FormBuilder({
                 onSubmit={async () => ({ ok: true })}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">The preview returns once the form has no problems.</p>
+              <p className="text-sm text-muted-foreground">{tr("thePreviewReturnsOnceTheFormHas")}</p>
             )}
           </div>
         </aside>

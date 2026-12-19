@@ -1,3 +1,8 @@
+import { IntlProvider } from "../components/i18n/intl-provider";
+import { messagesFor } from "../i18n/catalog";
+import { resolveLanguage } from "../i18n/resolve";
+import { LOCALE_COOKIE } from "../i18n/config";
+import { useTranslations } from "next-intl";
 import { FieldApp } from "./field-app";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -78,6 +83,7 @@ function selectedTarget() {
 }
 
 function OfflineApp() {
+  const tr = useTranslations("offlineIndex");
   const online = useOnlineStatus();
   const [target, setTarget] = useState(selectedTarget);
   const [exists, setExists] = useState<boolean | null>(null);
@@ -139,7 +145,7 @@ function OfflineApp() {
         await lock(true);
         if (active)
           setMessage(
-            "Reconnect and sign in to renew offline access. Your encrypted notes are still on this device.",
+            tr("reconnectAndSignInToRenewOffline"),
           );
         return;
       }
@@ -153,14 +159,14 @@ function OfflineApp() {
         ) {
           await lock(true);
           setMessage(
-            "The signed-in account changed. Sign in as the workspace owner to continue.",
+            tr("theSignedInAccountChangedSignIn"),
           );
         }
       } catch (error) {
         if (active && authFailure(error)) {
           await lock(true);
           setMessage(
-            "Sign in again before opening this workspace. Your encrypted copy is still saved.",
+            tr("signInAgainBeforeOpeningThisWorkspace"),
           );
         }
       }
@@ -301,7 +307,7 @@ function OfflineApp() {
     setExists(true);
     setSelected(value.charts[0]?.key ?? null);
     setNotice(
-      "Workspace unlocked. Visit notes are saved to OpenVPM only when you choose Save draft online.",
+      tr("workspaceUnlockedVisitNotesAreSavedTo"),
     );
   }
   async function prepare(patientId: string, appointmentId?: string) {
@@ -322,7 +328,7 @@ function OfflineApp() {
     await commit(next);
     setSelected(next.charts.at(-1)!.key);
     setNotice(
-      "Chart saved for offline use. Bookmark this workspace before you disconnect.",
+      tr("chartSavedForOfflineUseBookmarkThis"),
     );
   }
   function edit(field: (typeof SOAP_FIELDS)[number], html: string) {
@@ -384,8 +390,8 @@ function OfflineApp() {
     });
     setNotice(
       result.outcome === "saved"
-        ? "Draft saved to OpenVPM. Review and sign it in the online visit editor."
-        : "The server visit changed. Your local text has been kept for comparison; nothing was overwritten.",
+        ? tr("draftSavedToOpenVPMReviewAndSign")
+        : tr("theServerVisitChangedYourLocalText"),
     );
   }
   async function removeChart(item: OfflineChart) {
@@ -395,7 +401,7 @@ function OfflineApp() {
       );
     if (
       !window.confirm(
-        "Remove this chart from this device? Its online record will stay unchanged.",
+        tr("removeThisChartFromThisDeviceIts"),
       )
     )
       return;
@@ -413,7 +419,7 @@ function OfflineApp() {
       ).join("\n\n"),
     );
     setNotice(
-      "Local SOAP text copied. Review it in the online visit editor before resolving the device copy.",
+      tr("localSOAPTextCopiedReviewItIn"),
     );
   }
   async function resolveConflict(item: OfflineChart) {
@@ -421,7 +427,7 @@ function OfflineApp() {
     await verifiedIdentity();
     if (
       !window.confirm(
-        "Only continue after copying and reviewing your local text in the online visit editor. Remove this resolved device copy?",
+        tr("onlyContinueAfterCopyingAndReviewingYour"),
       )
     )
       return;
@@ -441,14 +447,14 @@ function OfflineApp() {
             <a href="/" className="font-heading text-lg font-semibold">
               OpenVPM
             </a>
-            <p className="text-sm text-muted-foreground">Offline workspace</p>
+            <p className="text-sm text-muted-foreground">{tr("offlineWorkspace")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <span role="status" className="text-sm">
-              {online ? "Network connected" : "Offline"}
+              {online ? tr("networkConnected") : tr("offline")}
             </span>
             <a className="text-sm underline" href="/login">
-              Sign in online
+              {tr("signInOnline")}
             </a>
             {workspace ? (
               <Button
@@ -456,7 +462,7 @@ function OfflineApp() {
                 disabled={busy}
                 onClick={() => void action(() => lock())}
               >
-                Lock workspace
+                {tr("lockWorkspace")}
               </Button>
             ) : null}
           </div>
@@ -491,13 +497,11 @@ function OfflineApp() {
           <section className="mx-auto max-w-xl rounded-xl border bg-background p-6">
             <h1 className="font-heading text-2xl font-semibold">
               {exists
-                ? "Unlock your saved charts"
-                : "Take your charts with you"}
+                ? tr("unlockYourSavedCharts")
+                : tr("takeYourChartsWithYou")}
             </h1>
             <p className="mt-3 text-sm text-muted-foreground">
-              Choose charts while connected, then reopen this workspace and keep
-              writing when your connection drops. Charts and visit notes stay
-              encrypted on this device.
+              {tr("chooseChartsWhileConnectedThenReopenThis")}
             </p>
             <form
               className="mt-6 space-y-4"
@@ -507,7 +511,7 @@ function OfflineApp() {
               }}
             >
               <label className="block text-sm font-medium">
-                Workspace passphrase
+                {tr("workspacePassphrase")}
                 <input
                   className={inputClass}
                   type="password"
@@ -520,7 +524,7 @@ function OfflineApp() {
               </label>
               {!exists ? (
                 <label className="block text-sm font-medium">
-                  Confirm passphrase
+                  {tr("confirmPassphrase")}
                   <input
                     className={inputClass}
                     type="password"
@@ -533,10 +537,7 @@ function OfflineApp() {
                 </label>
               ) : null}
               <p className="text-sm text-muted-foreground">
-                Use at least 12 characters, separate from your OpenVPM password.
-                Use a trusted device and keep this passphrase safe; it cannot be
-                reset. Clearing browser data removes unsaved device notes.
-                Offline access must be renewed by signing in every 24 hours.
+                {tr("useAtLeast12CharactersSeparateFrom")}
               </p>
               <Button
                 type="submit"
@@ -548,10 +549,10 @@ function OfflineApp() {
                 }
               >
                 {busy
-                  ? "Opening workspace..."
+                  ? tr("openingWorkspace")
                   : exists
-                    ? "Unlock workspace"
-                    : "Create encrypted workspace"}
+                    ? tr("unlockWorkspace")
+                    : tr("createEncryptedWorkspace")}
               </Button>
             </form>
           </section>
@@ -563,29 +564,28 @@ function OfflineApp() {
                   {workspace.identity.practiceName}
                 </h1>
                 <p className="text-sm text-muted-foreground">
-                  Prepared by {workspace.identity.userName} · Offline access
-                  until{" "}
+                  {tr("preparedBy")} {workspace.identity.userName} {tr("offlineAccessUntil")}{" "}
                   {new Date(workspace.identity.expiresAt).toLocaleString()}
                 </p>
               </div>
               <p role="status" className="text-sm">
                 {disk === "saving"
-                  ? "Saving encrypted device copy..."
+                  ? tr("savingEncryptedDeviceCopy")
                   : disk === "saved"
-                    ? "Encrypted device copy saved"
+                    ? tr("encryptedDeviceCopySaved")
                     : disk === "error"
-                      ? "Device copy needs attention"
-                      : "Workspace open"}
+                      ? tr("deviceCopyNeedsAttention")
+                      : tr("workspaceOpen")}
               </p>
             </div>
             {target ? (
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background p-4">
                 <div>
                   <h2 className="font-semibold">
-                    Selected {target.appointmentId ? "visit" : "chart"}
+                    {tr("selected")} {target.appointmentId ? tr("visit") : tr("chart")}
                   </h2>
                   <p className="text-sm text-muted-foreground">
-                    Save a fresh chart snapshot before disconnecting.
+                    {tr("saveAFreshChartSnapshotBeforeDisconnecting")}
                   </p>
                 </div>
                 <Button
@@ -596,20 +596,19 @@ function OfflineApp() {
                     )
                   }
                 >
-                  {busy ? "Working..." : "Prepare selected chart"}
+                  {busy ? tr("working") : tr("prepareSelectedChart")}
                 </Button>
               </section>
             ) : null}
             {!shellReady && workspace.charts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Open a patient or active visit online and choose “Make available
-                offline” to add a chart here.
+                {tr("openAPatientOrActiveVisitOnline")}
               </p>
             ) : null}
             <div className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
-              <nav aria-label="Saved charts" className="space-y-2">
+              <nav aria-label={tr("savedCharts")} className="space-y-2">
                 <h2 className="mb-3 font-semibold">
-                  Saved charts ({workspace.charts.length})
+                  {tr("savedCharts2")}{workspace.charts.length})
                 </h2>
                 {workspace.charts.map((item) => (
                   <button
@@ -627,9 +626,9 @@ function OfflineApp() {
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       {item.snapshot.visit
-                        ? `Visit · ${new Date(item.snapshot.visit.startTime).toLocaleDateString()}`
-                        : "Chart summary"}
-                      {chartHasChanges(item) ? " · Local note" : ""}
+                        ? tr("visit2", { value: String(new Date(item.snapshot.visit.startTime).toLocaleDateString()) })
+                        : tr("chartSummary")}
+                      {chartHasChanges(item) ? tr("localNote") : ""}
                     </span>
                   </button>
                 ))}
@@ -653,7 +652,7 @@ function OfflineApp() {
                         </p>
                         {chart.snapshot.patient.dob ? (
                           <p className="text-sm">
-                            Born {chart.snapshot.patient.dob}
+                            {tr("born")} {chart.snapshot.patient.dob}
                           </p>
                         ) : null}
                       </div>
@@ -661,16 +660,14 @@ function OfflineApp() {
                         className="text-sm underline"
                         href={`/patients/${chart.snapshot.patient.id}`}
                       >
-                        Open live chart
+                        {tr("openLiveChart")}
                       </a>
                     </div>
                     <p className="mt-3 text-xs text-muted-foreground">
-                      Snapshot from{" "}
-                      {new Date(chart.snapshot.capturedAt).toLocaleString()}.
-                      Recent notes and active allergies only; online changes are
-                      not reflected until refreshed.
+                      {tr("snapshotFrom")}{" "}
+                      {new Date(chart.snapshot.capturedAt).toLocaleString()}{tr("recentNotesAndActiveAllergiesOnlyOnline")}
                     </p>
-                    <h3 className="mt-4 font-semibold">Allergies</h3>
+                    <h3 className="mt-4 font-semibold">{tr("allergies")}</h3>
                     {chart.snapshot.allergies.length ? (
                       <ul className="mt-2 space-y-2">
                         {chart.snapshot.allergies.map((allergy, i) => (
@@ -688,26 +685,24 @@ function OfflineApp() {
                       </ul>
                     ) : (
                       <p className="text-sm text-muted-foreground">
-                        No allergies recorded in this snapshot.
+                        {tr("noAllergiesRecordedInThisSnapshot")}
                       </p>
                     )}
                   </section>
                   {chart.snapshot.visit ? (
                     <section className="space-y-4 rounded-xl border bg-background p-5">
                       <h2 className="font-heading text-lg font-semibold">
-                        Visit note
+                        {tr("visitNote")}
                       </h2>
                       <p className="text-sm text-muted-foreground">
-                        Keep writing offline. Save the draft when connected,
-                        then review and sign it in the online visit editor.
+                        {tr("keepWritingOfflineSaveTheDraftWhen")}
                       </p>
                       {chart.pending && !chart.conflict ? (
                         <p
                           role="status"
                           className="rounded-md border p-3 text-sm"
                         >
-                          Save not yet confirmed. Retry the same request before
-                          editing; it may already have reached OpenVPM.
+                          {tr("saveNotYetConfirmedRetryTheSame")}
                         </p>
                       ) : null}
                       {SOAP_FIELDS.map((field) => (
@@ -733,17 +728,15 @@ function OfflineApp() {
                         >
                           <h3 className="font-semibold">
                             {chart.conflict.kind === "already_finalized"
-                              ? "This visit was signed online"
-                              : "A newer draft is on the server"}
+                              ? tr("thisVisitWasSignedOnline")
+                              : tr("aNewerDraftIsOnTheServer")}
                           </h3>
                           <p className="text-sm">
-                            Your local text is unchanged. Compare it below, copy
-                            anything needed, and resolve the difference in the
-                            online visit editor.
+                            {tr("yourLocalTextIsUnchangedCompareIt")}
                           </p>
                           <details>
                             <summary className="cursor-pointer font-medium">
-                              Show server note
+                              {tr("showServerNote")}
                             </summary>
                             {SOAP_FIELDS.map((field) => (
                               <div key={field} className="mt-3">
@@ -764,7 +757,7 @@ function OfflineApp() {
                                 void action(() => copyLocal(chart))
                               }
                             >
-                              Copy local SOAP text
+                              {tr("copyLocalSOAPText")}
                             </Button>
                             <Button
                               variant="outline"
@@ -773,7 +766,7 @@ function OfflineApp() {
                                 void action(() => resolveConflict(chart))
                               }
                             >
-                              Remove resolved device copy
+                              {tr("removeResolvedDeviceCopy")}
                             </Button>
                           </div>
                         </div>
@@ -790,30 +783,29 @@ function OfflineApp() {
                           onClick={() => void action(sync)}
                         >
                           {busy
-                            ? "Saving..."
+                            ? tr("saving")
                             : chart.conflict
-                              ? "Review conflict online"
+                              ? tr("reviewConflictOnline")
                               : chart.pending
-                                ? "Retry draft save"
-                                : "Save draft online"}
+                                ? tr("retryDraftSave")
+                                : tr("saveDraftOnline")}
                         </Button>
                         <a
                           className="text-sm underline"
                           href={`/records/new-soap/${chart.snapshot.patient.id}?appointmentId=${chart.snapshot.visit.appointmentId}`}
                         >
-                          Review online visit
+                          {tr("reviewOnlineVisit")}
                         </a>
                       </div>
                     </section>
                   ) : (
                     <p className="rounded-lg border bg-background p-4 text-sm">
-                      To write an offline visit note, start the visit online and
-                      choose “Save chart for offline notes” in its SOAP editor.
+                      {tr("toWriteAnOfflineVisitNoteStart")}
                     </p>
                   )}
                   <section className="rounded-xl border bg-background p-5">
                     <h2 className="mb-3 font-heading text-lg font-semibold">
-                      Recent chart notes
+                      {tr("recentChartNotes")}
                     </h2>
                     {chart.snapshot.notes.length ? (
                       chart.snapshot.notes.map((note, i) => (
@@ -832,13 +824,13 @@ function OfflineApp() {
                       ))
                     ) : (
                       <p className="text-sm text-muted-foreground">
-                        No recent chart notes in this snapshot.
+                        {tr("noRecentChartNotesInThisSnapshot")}
                       </p>
                     )}
                   </section>
                   <section className="rounded-xl border bg-background p-5">
                     <h2 className="mb-3 font-heading text-lg font-semibold">
-                      Recent signed visit notes
+                      {tr("recentSignedVisitNotes")}
                     </h2>
                     {chart.snapshot.soapHistory.map((note, i) => (
                       <details key={i} className="mb-3">
@@ -857,7 +849,7 @@ function OfflineApp() {
                     ))}
                     {!chart.snapshot.soapHistory.length ? (
                       <p className="text-sm text-muted-foreground">
-                        No signed visit notes in this snapshot.
+                        {tr("noSignedVisitNotesInThisSnapshot")}
                       </p>
                     ) : null}
                   </section>
@@ -879,25 +871,24 @@ function OfflineApp() {
                         )
                       }
                     >
-                      Refresh chart snapshot
+                      {tr("refreshChartSnapshot")}
                     </Button>
                     <Button
                       variant="outline"
                       disabled={busy || chartHasChanges(chart)}
                       onClick={() => void action(() => removeChart(chart))}
                     >
-                      Remove saved chart
+                      {tr("removeSavedChart")}
                     </Button>
                   </div>
                 </article>
               ) : (
                 <section className="rounded-xl border bg-background p-6">
                   <h2 className="font-semibold">
-                    Your saved charts will appear here
+                    {tr("yourSavedChartsWillAppearHere")}
                   </h2>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    Prepare the charts you need while connected. This workspace
-                    does not download the entire practice.
+                    {tr("prepareTheChartsYouNeedWhileConnected")}
                   </p>
                 </section>
               )}
@@ -909,4 +900,13 @@ function OfflineApp() {
   );
 }
 
-createRoot(document.getElementById("offline-root")!).render(location.pathname === "/offline/field.html" ? <FieldApp /> : <OfflineApp />);
+const language = resolveLanguage({
+  cookie: document.cookie.split("; ").find((item) => item.startsWith(LOCALE_COOKIE + "="))?.split("=")[1],
+  acceptLanguage: navigator.languages.join(","),
+});
+document.documentElement.lang = language;
+createRoot(document.getElementById("offline-root")!).render(
+  <IntlProvider locale={language} messages={messagesFor(language)}>
+    {location.pathname === "/offline/field.html" ? <FieldApp /> : <OfflineApp />}
+  </IntlProvider>,
+);

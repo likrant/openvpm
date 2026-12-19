@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Activity, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -221,6 +222,7 @@ export function EncounterVitalsCard({
   measurementSystem?: MeasurementSystem;
   bodyConditionScale?: BodyConditionScale;
 }) {
+  const tr = useTranslations("recordsEncounterVitalsCard");
   const utils = trpc.useUtils();
   const isOnline = useOnlineStatus();
   const [form, setForm] = useState<VitalsFormState>(() => ({
@@ -232,7 +234,7 @@ export function EncounterVitalsCard({
   const recordVitals = trpc.vitals.record.useMutation({
     onSuccess: async () => {
       setForm({ ...EMPTY_VITALS_FORM });
-      toast.success("Visit vitals recorded");
+      toast.success(tr("visitVitalsRecorded"));
       await Promise.all([
         utils.patients.getById.invalidate(),
         utils.vitals.listByAppointment.invalidate({ appointmentId }),
@@ -243,7 +245,7 @@ export function EncounterVitalsCard({
   });
   const correctVital = trpc.vitals.markEnteredInError.useMutation({
     onSuccess: async () => {
-      toast.success("Vital signs retained and marked entered in error");
+      toast.success(tr("vitalSignsRetainedAndMarkedEnteredIn"));
       await Promise.all([
         utils.patients.getById.invalidate(),
         utils.vitals.listByAppointment.invalidate({ appointmentId }),
@@ -330,9 +332,9 @@ export function EncounterVitalsCard({
         <div className="flex items-start gap-3">
           <Activity className="mt-0.5 h-5 w-5 text-primary" />
           <div>
-            <CardTitle>Visit vitals</CardTitle>
+            <CardTitle>{tr("visitVitals")}</CardTitle>
             <CardDescription>
-              Measurements recorded here stay attached to this appointment.
+              {tr("measurementsRecordedHereStayAttachedToThis")}
             </CardDescription>
           </div>
         </div>
@@ -345,13 +347,12 @@ export function EncounterVitalsCard({
                 className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100"
                 role="status"
               >
-                Offline — keep this page open. Vitals stay only in this form
-                until you reconnect and record them.
+                {tr("offlineKeepThisPageOpenVitalsStay")}
               </div>
             ) : null}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <VitalNumberInput
-                label={`Temp (${measurementSystem === "us_customary" ? "F" : "C"})`}
+                label={tr("temp", { value: String(measurementSystem === "us_customary" ? "F" : "C") })}
                 name="temperatureC"
                 min={
                   measurementSystem === "us_customary"
@@ -375,7 +376,7 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
               <VitalNumberInput
-                label="HR (bpm)"
+                label={tr("hRBpm")}
                 name="heartRateBpm"
                 min={VITALS_HEART_RATE_MIN_BPM}
                 max={VITALS_HEART_RATE_MAX_BPM}
@@ -385,7 +386,7 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
               <VitalNumberInput
-                label="RR (bpm)"
+                label={tr("rRBpm")}
                 name="respiratoryRateBpm"
                 min={VITALS_RESPIRATORY_RATE_MIN_BPM}
                 max={VITALS_RESPIRATORY_RATE_MAX_BPM}
@@ -397,7 +398,7 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
               <VitalNumberInput
-                label={`Weight (${measurementSystem === "us_customary" ? "lb" : "kg"})`}
+                label={tr("weight", { value: String(measurementSystem === "us_customary" ? "lb" : "kg") })}
                 name="weightKg"
                 min={weightInputMinimum(measurementSystem)}
                 max={
@@ -411,7 +412,7 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
               <VitalNumberInput
-                label={`BCS (1-${bodyConditionScale})`}
+                label={tr("bCS1", { bodyConditionScale: String(bodyConditionScale) })}
                 name="bodyConditionScore"
                 min={VITALS_BODY_CONDITION_MIN}
                 max={bodyConditionScale}
@@ -424,7 +425,7 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
               <VitalNumberInput
-                label="Pain (0-10)"
+                label={tr("pain010")}
                 name="painScore"
                 min={VITALS_PAIN_SCORE_MIN}
                 max={VITALS_PAIN_SCORE_MAX}
@@ -434,7 +435,7 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
               <VitalNumberInput
-                label="CRT (sec)"
+                label={tr("cRTSec")}
                 name="capillaryRefillSec"
                 min={VITALS_CAPILLARY_REFILL_MIN_SEC}
                 max={VITALS_CAPILLARY_REFILL_MAX_SEC}
@@ -446,24 +447,24 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
               <label className="col-span-2 space-y-1 text-xs font-medium text-muted-foreground">
-                Mucous membrane
+                {tr("mucousMembrane")}
                 <Input
                   name="mucousMembrane"
                   value={form.mucousMembrane}
                   maxLength={VITALS_MUCOUS_MEMBRANE_MAX_LENGTH}
-                  placeholder="e.g. Pink and moist"
+                  placeholder={tr("eGPinkAndMoist")}
                   onChange={updateField}
                 />
               </label>
             </div>
             <label className="block space-y-1 text-xs font-medium text-muted-foreground">
-              Notes
+              {tr("notes")}
               <Textarea
                 name="notes"
                 value={form.notes}
                 maxLength={VITALS_NOTES_MAX_LENGTH}
                 rows={2}
-                placeholder="Optional visit-vitals context"
+                placeholder={tr("optionalVisitVitalsContext")}
                 onChange={updateField}
               />
             </label>
@@ -473,34 +474,34 @@ export function EncounterVitalsCard({
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : null}
                 {recordVitals.isPending
-                  ? "Recording..."
-                  : "Record visit vitals"}
+                  ? tr("recording")
+                  : tr("recordVisitVitals")}
               </Button>
             </div>
           </form>
         ) : (
           <div className="rounded-md border border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
             {!visitStateReady
-              ? "Checking whether this visit accepts new vitals..."
+              ? tr("checkingWhetherThisVisitAcceptsNewVitals")
               : visitOpen
-                ? "Only an administrator, veterinarian, or technician can record visit vitals."
-                : "This visit is closed to new vitals. Recorded values remain read-only."}
+                ? tr("onlyAnAdministratorVeterinarianOrTechnicianCan")
+                : tr("thisVisitIsClosedToNewVitals")}
           </div>
         )}
 
         <div className="border-t border-border pt-4">
           {vitalsQuery.error || vitalsMissing ? (
             <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive">
-              Unable to load visit vitals. Refresh before relying on this chart.
+              {tr("unableToLoadVisitVitalsRefreshBefore")}
             </div>
           ) : vitalsQuery.isLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading visit vitals...
+              {tr("loadingVisitVitals")}
             </div>
           ) : vitals.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No vitals recorded for this visit.
+              {tr("noVitalsRecordedForThisVisit")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -518,7 +519,7 @@ export function EncounterVitalsCard({
                   </p>
                   <dl className="grid grid-cols-3 gap-x-3 gap-y-2 text-sm sm:grid-cols-6">
                     <div>
-                      <dt className="text-xs text-muted-foreground">Temp</dt>
+                      <dt className="text-xs text-muted-foreground">{tr("temp2")}</dt>
                       <dd>
                         {displayClinicalTemperature(
                           vital.temperatureC,
@@ -537,7 +538,7 @@ export function EncounterVitalsCard({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Weight</dt>
+                      <dt className="text-xs text-muted-foreground">{tr("weight2")}</dt>
                       <dd>
                         {displayClinicalWeight(
                           vital.weightKg,
@@ -555,13 +556,13 @@ export function EncounterVitalsCard({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Pain</dt>
+                      <dt className="text-xs text-muted-foreground">{tr("pain")}</dt>
                       <dd>{displayMeasurement(vital.painScore)}</dd>
                     </div>
                   </dl>
                   {vital.mucousMembrane || vital.capillaryRefillSec ? (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      MM {vital.mucousMembrane ?? "—"} · CRT{" "}
+                      MM {vital.mucousMembrane ?? "—"} {tr("cRT")}{" "}
                       {displayMeasurement(vital.capillaryRefillSec, " sec")}
                     </p>
                   ) : null}

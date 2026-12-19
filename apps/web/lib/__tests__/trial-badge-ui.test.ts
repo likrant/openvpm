@@ -1,13 +1,13 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("trial badge UI", () => {
-  const source = readFileSync("components/layout/trial-badge.tsx", "utf8");
-  const settingsSource = readFileSync(
+  const source = readEnglishSource("components/layout/trial-badge.tsx", "utf8");
+  const settingsSource = readEnglishSource(
     "app/(dashboard)/settings/page.tsx",
     "utf8",
   );
-  const addCardSource = readFileSync(
+  const addCardSource = readEnglishSource(
     "components/onboarding/steps/add-a-card.tsx",
     "utf8",
   );
