@@ -28,3 +28,5 @@ Record date, tested commit/image, language, role, browser/device, result and a n
 Add one dated entry for each actual run, including failed or partially completed cases. An automated pass does not replace a real browser, microphone, camera, Gemini and synthetic document end-to-end check.
 
 - 2026-12-19, integration-based feature branch before first commit: 124 focused Vitest tests passed (assistant, Scribe and Agent), including mocked server-role, forged-action and invalid-file checks. Localization key check passed for all four translated catalogs. Live Gemini, camera, microphone and database registration were not covered by this automated run.
+
+- 2026-12-19, image built from a9aae3d4: browser with a 390 px viewport and Ukrainian locale signed in as the synthetic admin; a synthetic PNG was submitted without stating the pet name in the text, Gemini returned that name, and a text correction updated the proposal. A simulated browser microphone started and stopped. No real microphone, clinical data or registration write was tested. The subsequent action-selection change needs its own live retest.
