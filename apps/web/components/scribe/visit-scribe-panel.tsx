@@ -117,6 +117,7 @@ export function VisitScribePanel({
   startOpen?: boolean;
 }) {
   const tr = useTranslations("scribeVisitScribePanel");
+  const trRecorder = useTranslations("scribeRecorderParts");
   const utils = trpc.useUtils();
   const plan = useScribePlanBlock();
   const [mode, setMode] = useState<Mode>(startOpen ? "consent" : "idle");
@@ -396,7 +397,7 @@ export function VisitScribePanel({
         />
       ) : mode === "phone-consent" ? (
         <ConsentNotice
-          agreeLabel="Everyone agrees, show the phone code"
+          agreeLabel={trRecorder("everyoneAgreesShowPhoneCode")}
           pending={startPhone.isPending}
           onAgree={() => startPhone.mutate({ appointmentId })}
           onCancel={() => setMode("idle")}

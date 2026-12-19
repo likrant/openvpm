@@ -129,7 +129,7 @@ export function ScribePlanNotice({
 export function ConsentNotice({
   onAgree,
   onCancel,
-  agreeLabel = "Everyone agrees, start recording",
+  agreeLabel,
   pending = false,
 }: {
   onAgree: () => void;
@@ -152,7 +152,7 @@ export function ConsentNotice({
           ) : (
             <Mic className="mr-2 h-4 w-4" />
           )}
-          {agreeLabel}
+          {agreeLabel ?? tr("everyoneAgreesStartRecording")}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={pending}>
           {tr("cancel")}

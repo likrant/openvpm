@@ -1675,6 +1675,8 @@
     "copy2": "Copia"
   },
   "scribeRecorderParts": {
+    "everyoneAgreesStartRecording": "Tutti acconsentono — avvia la registrazione",
+    "everyoneAgreesShowPhoneCode": "Tutti acconsentono — mostra il codice per il telefono",
     "recordingInterrupted": "Registrazione interrotta",
     "paused": "In pausa",
     "recording": "Registrazione",

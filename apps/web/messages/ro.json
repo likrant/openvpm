@@ -1675,6 +1675,8 @@
     "copy2": "Copiază"
   },
   "scribeRecorderParts": {
+    "everyoneAgreesStartRecording": "Toată lumea este de acord — începe înregistrarea",
+    "everyoneAgreesShowPhoneCode": "Toată lumea este de acord — afișează codul pentru telefon",
     "recordingInterrupted": "Înregistrare întreruptă",
     "paused": "Întrerupe",
     "recording": "Înregistrarea",
