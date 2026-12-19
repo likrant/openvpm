@@ -639,7 +639,7 @@ export const protectedProcedure = t.procedure.use(
     if (
       type === "mutation" &&
       result.ok &&
-      !["patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote"].includes(path) &&
+      !["assistant.prepare", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote"].includes(path) &&
       !path.startsWith("labReports.")
     ) {
       const rawInput = await getRawInput().catch(() => undefined);

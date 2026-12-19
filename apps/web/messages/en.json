@@ -6386,5 +6386,42 @@
     "invoice": {
       "paid": "Invoice marked paid"
     }
+  },
+  "floatingAssistant": {
+    "title": "AI assistant",
+    "close": "Close",
+    "intro": "Describe the task, dictate, or add a photo or PDF. Review every proposed detail.",
+    "thinking": "Preparing a proposal…",
+    "previewOnly": "Preview only: this assistant does not save or change records.",
+    "openForms": "Open forms",
+    "remove": "Remove",
+    "requestError": "Could not process this request. Please try again.",
+    "audioFailed": "The audio could not be transcribed.",
+    "retry": "Retry",
+    "recording": "Recording…",
+    "transcribing": "Transcribing…",
+    "placeholder": "Type a message",
+    "attach": "Add files",
+    "camera": "Take a photo",
+    "stop": "Stop recording",
+    "start": "Start recording",
+    "consent": "Tell everyone present that audio is sent to the clinic AI provider and obtain their agreement. Start recording?",
+    "send": "Send",
+    "open": "Open AI assistant",
+    "ownerName": "Client",
+    "phone": "Phone",
+    "patientName": "Patient",
+    "species": "Species",
+    "breed": "Breed",
+    "sex": "Sex",
+    "age": "Age",
+    "missing": "Missing",
+    "uncertain": "Uncertain",
+    "documentSent": "Document attached",
+    "fileError": "Choose up to 3 JPEG, PNG or PDF files, no larger than 3 MB each.",
+    "proposedAction": "Proposed action",
+    "actionClient": "Create client",
+    "actionPatient": "Create patient and link to client",
+    "actionNote": "Prepare visit note"
   }
 }

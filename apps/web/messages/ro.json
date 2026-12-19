@@ -6386,5 +6386,42 @@
     "invoice": {
       "paid": "Factură marcată ca plătită"
     }
+  },
+  "floatingAssistant": {
+    "title": "Asistent AI",
+    "close": "Închide",
+    "intro": "Descrieți sarcina, dictați sau adăugați o fotografie ori un PDF. Verificați fiecare detaliu.",
+    "thinking": "Se pregătește propunerea…",
+    "previewOnly": "Doar previzualizare: asistentul nu salvează și nu modifică înregistrări.",
+    "openForms": "Deschide formularele",
+    "remove": "Elimină",
+    "requestError": "Cererea nu a putut fi procesată. Încercați din nou.",
+    "audioFailed": "Audio-ul nu a putut fi transcris.",
+    "retry": "Reîncearcă",
+    "recording": "Se înregistrează…",
+    "transcribing": "Se transcrie…",
+    "placeholder": "Scrieți un mesaj",
+    "attach": "Adaugă fișiere",
+    "camera": "Faceți o fotografie",
+    "stop": "Oprește înregistrarea",
+    "start": "Începe înregistrarea",
+    "consent": "Informați persoanele prezente că audio-ul este trimis furnizorului AI al clinicii și obțineți acordul lor. Începeți?",
+    "send": "Trimite",
+    "open": "Deschide asistentul AI",
+    "ownerName": "Client",
+    "phone": "Telefon",
+    "patientName": "Pacient",
+    "species": "Specie",
+    "breed": "Rasă",
+    "sex": "Sex",
+    "age": "Vârstă",
+    "missing": "Lipsește",
+    "uncertain": "Incert",
+    "documentSent": "Document atașat",
+    "fileError": "Alegeți cel mult 3 fișiere JPEG, PNG sau PDF de maximum 3 MB fiecare.",
+    "proposedAction": "Acțiune propusă",
+    "actionClient": "Creează client",
+    "actionPatient": "Creează pacient și leagă-l de client",
+    "actionNote": "Pregătește nota consultației"
   }
 }
