@@ -209,6 +209,7 @@ function ScribeTool({
   canManage: boolean;
 }) {
   const tr = useTranslations("scribe");
+  const nav = useTranslations("sidebar.labels");
   const [patientName, setPatientName] = useState("");
   const [species, setSpecies] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -372,7 +373,7 @@ function ScribeTool({
   return (
     <>
       <div>
-        <h1 className="font-heading text-xl font-semibold">Scribe</h1>
+        <h1 className="font-heading text-xl font-semibold">{nav("scribe")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {tr("recordTheVisitOrPasteOrType")}
         </p>
