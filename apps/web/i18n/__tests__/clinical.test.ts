@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider, createTranslator } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SoapNoteDisplay } from "@/components/SoapNoteDisplay";
+import { ConsentNotice } from "@/components/scribe/recorder-parts";
 import {
   initialVaccinationForm,
   VaccinationFormFields,
@@ -19,6 +20,13 @@ function render(locale: "uk" | "en", children: ReactNode) {
 describe("Ukrainian clinical screens", () => {
   beforeEach(() => { vi.stubGlobal("React", React); });
   afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("shows clear Ukrainian recording consent and a translated action", () => {
+    const html = render("uk", createElement(ConsentNotice, { onAgree: vi.fn(), onCancel: vi.fn() }));
+    expect(html).toContain("всі присутні знають про запис");
+    expect(html).toContain("Усі згодні — почати запис");
+    expect(html).not.toContain("Everyone agrees");
+  });
 
   it("only changes headings in a stored SOAP note", () => {
     const text = "Synthetic note: keep the original spelling, {name}, and 1.50.";
