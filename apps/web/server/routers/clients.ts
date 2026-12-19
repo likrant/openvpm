@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lockRegistration } from "@/lib/assistant/registration-lock";
 import { TRPCError } from "@trpc/server";
 import {
   eq,
@@ -194,6 +195,120 @@ function redactClientPortalAccessToken<
   return { ...client, accessToken: null };
 }
 
+export const clientCreateInput = z.object({
+        firstName: clientNameInput,
+        lastName: clientNameInput,
+        email: clientEmailInput,
+        phone: optionalClientString(CLIENT_PHONE_MAX_LENGTH),
+        address: clientAddressInput,
+        city: optionalClientString(CLIENT_CITY_MAX_LENGTH),
+        state: optionalClientString(CLIENT_STATE_MAX_LENGTH),
+        zip: optionalClientString(CLIENT_ZIP_MAX_LENGTH),
+        notes: clientNotesInput,
+        preferredContactMethod: clientPreferredContactInput.optional(),
+        smsConsent: z.boolean().optional(),
+      });
+export async function createClientRecord(ctx: { db: Database; practiceId: string; user: { id: string; name: string }; postCommitEffect: (effect: (rootDb: Database) => Promise<void>) => void }, input: z.infer<typeof clientCreateInput>) {
+      const { smsConsent, preferredContactMethod, ...rest } = input;
+      const normalizedPhone = normalizeE164(rest.phone);
+      if (smsConsent && !normalizedPhone) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "A valid mobile phone number is required for SMS consent",
+        });
+      }
+      if (
+        preferredContactMethod === "sms" &&
+        (!smsConsent || !normalizedPhone)
+      ) {
+        throw smsPreferredContactError();
+      }
+
+      await assertActivePractice(ctx);
+      await lockRegistration(ctx.db, ctx.practiceId);
+      const consent = smsConsent
+        ? {
+            smsConsent: true,
+            smsConsentAt: new Date(),
+            smsConsentSource: SMS_CONSENT_DISCLOSURE.source,
+            smsConsentDisclosure: SMS_CONSENT_DISCLOSURE.snapshot,
+          }
+        : {};
+      const client = await ctx.db.transaction(async (tx) => {
+        if (smsConsent && normalizedPhone) {
+          await acquireSmsRecipientLockInTransaction(
+            tx,
+            ctx.practiceId,
+            normalizedPhone,
+          );
+          const [suppression] = await tx
+            .select({ reason: smsSuppressions.reason })
+            .from(smsSuppressions)
+            .where(
+              and(
+                eq(smsSuppressions.practiceId, ctx.practiceId),
+                eq(smsSuppressions.phone, normalizedPhone),
+              ),
+            )
+            .limit(1);
+          if (suppression) {
+            throw smsSuppressionConsentError(suppression.reason);
+          }
+        }
+
+        const [created] = await tx
+          .insert(clients)
+          .values({
+            ...rest,
+            ...(preferredContactMethod ? { preferredContactMethod } : {}),
+            ...consent,
+            practiceId: ctx.practiceId,
+            accessToken: null,
+          })
+          .returning();
+        if (!created) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Client could not be created",
+          });
+        }
+
+        if (smsConsent && normalizedPhone) {
+          await appendRequiredSmsConsentEventInTransaction(tx, {
+            practiceId: ctx.practiceId,
+            clientId: created.id,
+            destinationE164: normalizedPhone,
+            action: "granted",
+            source: SMS_CONSENT_DISCLOSURE.source,
+            disclosureVersion: SMS_CONSENT_DISCLOSURE.version,
+            disclosure: SMS_CONSENT_DISCLOSURE.snapshot,
+            detail:
+              "Staff recorded affirmative consent while creating the client.",
+            actorType: "staff",
+            actorUserId: ctx.user.id,
+            actorName: ctx.user.name,
+            eventKey: staffSmsConsentEventKey(),
+          });
+        }
+
+        return created;
+      });
+      await recordActivationAfterClientCreated(
+        ctx.db,
+        ctx.practiceId,
+        "clients.create",
+      );
+      ctx.postCommitEffect(async () => dispatchWebhookEvent(ctx.practiceId, "client.created", {
+        id: client.id,
+        firstName: client.firstName,
+        lastName: client.lastName,
+        email: client.email,
+        phone: client.phone,
+        source: "dashboard",
+      }));
+      return client;
+}
+
 export const clientsRouter = createRouter({
   list: protectedProcedure
     .input(
@@ -371,121 +486,7 @@ export const clientsRouter = createRouter({
       };
     }),
 
-  create: clientManagerProcedure
-    .input(
-      z.object({
-        firstName: clientNameInput,
-        lastName: clientNameInput,
-        email: clientEmailInput,
-        phone: optionalClientString(CLIENT_PHONE_MAX_LENGTH),
-        address: clientAddressInput,
-        city: optionalClientString(CLIENT_CITY_MAX_LENGTH),
-        state: optionalClientString(CLIENT_STATE_MAX_LENGTH),
-        zip: optionalClientString(CLIENT_ZIP_MAX_LENGTH),
-        notes: clientNotesInput,
-        preferredContactMethod: clientPreferredContactInput.optional(),
-        smsConsent: z.boolean().optional(),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const { smsConsent, preferredContactMethod, ...rest } = input;
-      const normalizedPhone = normalizeE164(rest.phone);
-      if (smsConsent && !normalizedPhone) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "A valid mobile phone number is required for SMS consent",
-        });
-      }
-      if (
-        preferredContactMethod === "sms" &&
-        (!smsConsent || !normalizedPhone)
-      ) {
-        throw smsPreferredContactError();
-      }
-
-      await assertActivePractice(ctx);
-      const consent = smsConsent
-        ? {
-            smsConsent: true,
-            smsConsentAt: new Date(),
-            smsConsentSource: SMS_CONSENT_DISCLOSURE.source,
-            smsConsentDisclosure: SMS_CONSENT_DISCLOSURE.snapshot,
-          }
-        : {};
-      const client = await ctx.db.transaction(async (tx) => {
-        if (smsConsent && normalizedPhone) {
-          await acquireSmsRecipientLockInTransaction(
-            tx,
-            ctx.practiceId,
-            normalizedPhone,
-          );
-          const [suppression] = await tx
-            .select({ reason: smsSuppressions.reason })
-            .from(smsSuppressions)
-            .where(
-              and(
-                eq(smsSuppressions.practiceId, ctx.practiceId),
-                eq(smsSuppressions.phone, normalizedPhone),
-              ),
-            )
-            .limit(1);
-          if (suppression) {
-            throw smsSuppressionConsentError(suppression.reason);
-          }
-        }
-
-        const [created] = await tx
-          .insert(clients)
-          .values({
-            ...rest,
-            ...(preferredContactMethod ? { preferredContactMethod } : {}),
-            ...consent,
-            practiceId: ctx.practiceId,
-            accessToken: null,
-          })
-          .returning();
-        if (!created) {
-          throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Client could not be created",
-          });
-        }
-
-        if (smsConsent && normalizedPhone) {
-          await appendRequiredSmsConsentEventInTransaction(tx, {
-            practiceId: ctx.practiceId,
-            clientId: created.id,
-            destinationE164: normalizedPhone,
-            action: "granted",
-            source: SMS_CONSENT_DISCLOSURE.source,
-            disclosureVersion: SMS_CONSENT_DISCLOSURE.version,
-            disclosure: SMS_CONSENT_DISCLOSURE.snapshot,
-            detail:
-              "Staff recorded affirmative consent while creating the client.",
-            actorType: "staff",
-            actorUserId: ctx.user.id,
-            actorName: ctx.user.name,
-            eventKey: staffSmsConsentEventKey(),
-          });
-        }
-
-        return created;
-      });
-      await recordActivationAfterClientCreated(
-        ctx.db,
-        ctx.practiceId,
-        "clients.create",
-      );
-      await dispatchWebhookEvent(ctx.practiceId, "client.created", {
-        id: client.id,
-        firstName: client.firstName,
-        lastName: client.lastName,
-        email: client.email,
-        phone: client.phone,
-        source: "dashboard",
-      });
-      return client;
-    }),
+  create: clientManagerProcedure.input(clientCreateInput).mutation(({ ctx, input }) => createClientRecord(ctx, input)),
 
   update: clientManagerProcedure
     .input(

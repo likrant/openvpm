@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lockRegistration } from "@/lib/assistant/registration-lock";
 import {
   eq,
   getTableColumns,
@@ -830,6 +831,32 @@ async function resolveCanonicalPatientDetail(
   };
 }
 
+export const patientCreateInput = z.object({ clientId: z.string().guid(), ...patientMutableInput });
+export async function createPatientRecord(ctx: { db: Database; practiceId: string; postCommitEffect: (effect: (rootDb: Database) => Promise<void>) => void }, input: z.infer<typeof patientCreateInput>) {
+      await assertActivePractice(ctx);
+      await lockRegistration(ctx.db, ctx.practiceId);
+      await assertClientBelongsToPractice(
+        ctx.db,
+        ctx.practiceId,
+        input.clientId,
+      );
+      const [patient] = await ctx.db
+        .insert(patients)
+        .values({ ...input, practiceId: ctx.practiceId })
+        .returning();
+      ctx.postCommitEffect(async () => dispatchWebhookEvent(ctx.practiceId, "patient.created", {
+        id: patient!.id,
+        clientId: patient!.clientId,
+        name: patient!.name,
+        species: patient!.species,
+        breed: patient!.breed,
+        sex: patient!.sex,
+        status: patient!.status,
+        source: "dashboard",
+      }));
+      return patient!;
+}
+
 export const patientsRouter = createRouter({
   list: protectedProcedure
     .input(
@@ -1112,36 +1139,7 @@ export const patientsRouter = createRouter({
       };
     }),
 
-  create: patientManagerProcedure
-    .input(
-      z.object({
-        clientId: z.string().guid(),
-        ...patientMutableInput,
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      await assertActivePractice(ctx);
-      await assertClientBelongsToPractice(
-        ctx.db,
-        ctx.practiceId,
-        input.clientId,
-      );
-      const [patient] = await ctx.db
-        .insert(patients)
-        .values({ ...input, practiceId: ctx.practiceId })
-        .returning();
-      await dispatchWebhookEvent(ctx.practiceId, "patient.created", {
-        id: patient!.id,
-        clientId: patient!.clientId,
-        name: patient!.name,
-        species: patient!.species,
-        breed: patient!.breed,
-        sex: patient!.sex,
-        status: patient!.status,
-        source: "dashboard",
-      });
-      return patient!;
-    }),
+  create: patientManagerProcedure.input(patientCreateInput).mutation(({ ctx, input }) => createPatientRecord(ctx, input)),
 
   update: patientManagerProcedure
     .input(

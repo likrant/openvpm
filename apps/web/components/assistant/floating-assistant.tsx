@@ -7,6 +7,9 @@ import { Camera, FilePlus2, Mic, Send, Square, X } from "lucide-react";
 import Link from "next/link";
 import { trpc } from "@/lib/trpc";
 import { rethrowForRecorder, useScribeRecorder } from "@/lib/scribe/use-scribe-recorder";
+import { RegistrationReview } from "@/components/assistant/registration-review";
+import { shouldSeparateDocumentIdentities } from "@/lib/assistant/document-session";
+import type { AssistantProposal } from "@/lib/assistant/proposal";
 import { scribeLanguageForTag } from "@/lib/scribe/language";
 
 type Message = { role: "user" | "assistant"; content: string; history: string };
@@ -25,15 +28,20 @@ function fileBase64(file: File): Promise<string> {
 export function FloatingAssistant() {
   const { data: session } = useSession();
   if (session?.user?.role !== "admin" && session?.user?.role !== "veterinarian") return null;
-  return <AssistantPanel />;
+  return <AssistantPanel userId={session.user.id} />;
 }
 
-function AssistantPanel() {
+function AssistantPanel({ userId }: { userId: string }) {
   const t = useTranslations("floatingAssistant");
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const [proposal, setProposal] = useState<AssistantProposal | null>(null);
+  const [registrationActive, setRegistrationActive] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [conversationStart, setConversationStart] = useState(0);
+  const [hasDocuments, setHasDocuments] = useState(false);
+  const [identityReviewRequired, setIdentityReviewRequired] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -62,48 +70,58 @@ function AssistantPanel() {
   }
 
   async function send() {
-    if ((!text.trim() && !files.length) || prepare.isPending || recorder.busy) return;
+    if ((!text.trim() && !files.length) || prepare.isPending || recorder.busy || registrationActive) return;
     setError("");
     try {
       const current = text.trim();
       const attachments = await Promise.all(files.map(async file => ({ mimeType: file.type as "image/jpeg" | "image/png" | "application/pdf", data: await fileBase64(file) })));
-      const result = await prepare.mutateAsync({ text: current, language: scribeLanguageForTag(locale), files: attachments, history: messages.slice(-12).map(m => ({ role: m.role, content: m.history.slice(0, 12000) })) });
+      const separateIdentities = shouldSeparateDocumentIdentities(identityReviewRequired, hasDocuments, files.length);
+      const history = messages.slice(conversationStart).slice(-11).map(m => ({ role: m.role, content: m.history.slice(0, 12000) }));
+      // Keep this small marker separate so long document proposals cannot truncate it.
+      if (separateIdentities) history.push({ role: "assistant", content: JSON.stringify({ identityReviewRequired: true }) });
+      const result = await prepare.mutateAsync({ text: current, language: scribeLanguageForTag(locale), files: attachments, history });
       const p = result.proposal;
+      setHasDocuments(value => value || files.length > 0);
+      setIdentityReviewRequired(separateIdentities || result.identityReviewRequired);
+      setProposal(p);
       const entries = [
         [t("ownerName"), p.owner.name], [t("phone"), p.owner.phone], [t("patientName"), p.patient.name],
         [t("species"), p.patient.species], [t("breed"), p.patient.breed], [t("sex"), p.patient.sex], [t("age"), p.patient.age],
       ].filter((entry): entry is [string, string] => Boolean(entry[1]));
       const actionLabels = { "client.find": t("actionFindClient"), "patient.find": t("actionFindPatient"), "client.create": t("actionClient"), "patient.create": t("actionPatient"), "visit.note": t("actionNote") };
       const actions = result.actions.map(action => `${t("proposedAction")}: ${actionLabels[action.id]}`);
-      const summary = [p.reply, ...actions, ...entries.map(([key, value]) => `${key}: ${value}`), ...p.missing.map(v => `${t("missing")}: ${v}`), ...p.uncertainty.map(v => `${t("uncertain")}: ${v}`)].join("\n");
-      setMessages(previous => [...previous, { role: "user", content: [current, ...files.map(f => f.name)].filter(Boolean).join("\n"), history: current || t("documentSent") }, { role: "assistant", content: summary, history: JSON.stringify(p) }]);
+      const destinationLabels = { lab_results: t("labResults"), medical_record: t("medicalRecord"), unclassified: t("unclassified") };
+      const documents = result.documents.flatMap(d => [ `${t("documentNumber")} ${d.fileNumber}: ${d.title} — ${t("destination")}: ${destinationLabels[d.destination]}`, ...(d.ownerName ? [`${t("ownerName")}: ${d.ownerName}`] : []), ...(d.patientName ? [`${t("patientName")}: ${d.patientName}`] : []), ...d.findings.map(f => [f.label, f.value, f.unit, f.reference, f.page ? `${t("docPage")} ${f.page}` : null].filter(Boolean).join(" · ")), ...d.uncertainty.map(v => `${t("uncertain")}: ${v}`) ]);
+      const summary = [p.reply, ...(result.identityReviewRequired ? [t("multipleDocumentsWarning")] : []), ...(result.documentCoverageIncomplete ? [t("documentCoverageWarning")] : []), ...actions, ...documents, ...entries.map(([key, value]) => `${key}: ${value}`), ...p.missing.map(v => `${t("missing")}: ${v}`), ...p.uncertainty.map(v => `${t("uncertain")}: ${v}`)].join("\n");
+      setMessages(previous => [...previous, { role: "user", content: [current, ...files.map(f => f.name)].filter(Boolean).join("\n"), history: current || t("documentSent") }, { role: "assistant", content: summary, history: JSON.stringify({ ...p, identityReviewRequired: result.identityReviewRequired }) }]);
       setText(""); setFiles([]);
     } catch { setError(t("requestError")); }
   }
 
   return <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden">
-    <section hidden={!open} aria-label={t("title")} className="flex h-[min(650px,calc(100dvh-6rem))] w-[min(440px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
+    <section hidden={!open} aria-label={t("title")} className={`${open ? "flex" : "hidden"} h-[min(650px,calc(100dvh-6rem))] w-[min(440px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl`}>
       <header className="flex items-center justify-between border-b border-border p-3"><strong>{t("title")}</strong><button type="button" aria-label={t("close")} onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></header>
       <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
         {messages.map((m, i) => <div key={i} className={`whitespace-pre-wrap rounded-lg p-3 text-sm ${m.role === "user" ? "ml-6 bg-primary text-primary-foreground" : "mr-6 bg-muted"}`}>{m.content}</div>)}
         {prepare.isPending && <p className="text-sm">{t("thinking")}</p>}
+        <RegistrationReview proposal={proposal} userId={userId} onDraftActive={setRegistrationActive} onStartNew={() => { setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); setConversationStart(messages.length); }} inputBusy={recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
       </div>
       <div className="space-y-2 border-t border-border p-3">
-        <p className="text-xs text-muted-foreground">{t("previewOnly")} <Link href="/forms" className="underline" onClick={() => setOpen(false)}>{t("openForms")}</Link></p>
+        <p className="text-xs text-muted-foreground">{registrationActive && `${t("regFinishFirst")} `}{t("previewOnly")} <Link href="/forms" className="underline" onClick={() => setOpen(false)}>{t("openForms")}</Link></p>
         {files.length > 0 && <ul className="space-y-1 text-xs">{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex justify-between gap-2"><span className="truncate">{file.name}</span><button type="button" aria-label={`${t("remove")} ${file.name}`} onClick={() => setFiles(current => current.filter((_, i) => i !== index))}>{t("remove")}</button></li>)}</ul>}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         {recorder.error && <p role="alert" className="text-xs text-destructive">{recorder.error}</p>}
         {recorder.failed && <div className="text-xs text-destructive">{t("audioFailed")} <button type="button" className="underline" onClick={recorder.retry}>{t("retry")}</button></div>}
         {recorder.busy && <p className="text-xs text-primary">{recording ? t("recording") : t("transcribing")}</p>}
-        <textarea value={text} onChange={event => setText(event.target.value)} maxLength={12000} rows={3} placeholder={t("placeholder")} className="w-full resize-none rounded-md border border-input bg-background p-2 text-sm" />
+        <textarea disabled={registrationActive} value={text} onChange={event => setText(event.target.value)} maxLength={12000} rows={3} placeholder={t("placeholder")} className="w-full resize-none rounded-md border border-input bg-background p-2 text-sm" />
         <div className="flex items-center gap-2">
           <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,application/pdf" multiple onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
           <input ref={cameraInput} hidden type="file" accept="image/jpeg,image/png" capture="environment" onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
-          <button type="button" aria-label={t("attach")} title={t("attach")} className="rounded-md border p-2" onClick={() => fileInput.current?.click()}><FilePlus2 className="h-5 w-5" /></button>
-          <button type="button" aria-label={t("camera")} title={t("camera")} className="rounded-md border p-2" onClick={() => cameraInput.current?.click()}><Camera className="h-5 w-5" /></button>
-          <button type="button" aria-label={recording ? t("stop") : t("start")} title={recording ? t("stop") : t("start")} className="rounded-full bg-primary p-3 text-primary-foreground disabled:opacity-50" disabled={!recording && (!availability.data?.enabled || !availability.data?.canRecord || recorder.busy)} onClick={() => { if (recording) recorder.stop(); else if (window.confirm(t("consent"))) void recorder.start(); }}>{recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
-          <button type="button" aria-label={t("send")} className="ml-auto rounded-md bg-primary p-2 text-primary-foreground disabled:opacity-50" disabled={prepare.isPending || recorder.busy || (!text.trim() && !files.length)} onClick={() => void send()}><Send className="h-5 w-5" /></button>
+          <button type="button" aria-label={t("attach")} title={t("attach")} className="rounded-md border p-2 disabled:opacity-50" disabled={registrationActive} onClick={() => fileInput.current?.click()}><FilePlus2 className="h-5 w-5" /></button>
+          <button type="button" aria-label={t("camera")} title={t("camera")} className="rounded-md border p-2 disabled:opacity-50" disabled={registrationActive} onClick={() => cameraInput.current?.click()}><Camera className="h-5 w-5" /></button>
+          <button type="button" aria-label={recording ? t("stop") : t("start")} title={recording ? t("stop") : t("start")} className="rounded-full bg-primary p-3 text-primary-foreground disabled:opacity-50" disabled={registrationActive || (!recording && (!availability.data?.enabled || !availability.data?.canRecord || recorder.busy))} onClick={() => { if (recording) recorder.stop(); else if (window.confirm(t("consent"))) void recorder.start(); }}>{recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
+          <button type="button" aria-label={t("send")} className="ml-auto rounded-md bg-primary p-2 text-primary-foreground disabled:opacity-50" disabled={prepare.isPending || recorder.busy || registrationActive || (!text.trim() && !files.length)} onClick={() => void send()}><Send className="h-5 w-5" /></button>
         </div>
       </div>
     </section>

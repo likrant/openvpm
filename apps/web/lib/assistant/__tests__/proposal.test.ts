@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { assistantProposalSchema, decodeAssistantFile, ASSISTANT_FILE_MAX, proposedActions } from "../proposal";
+import { assistantProposalSchema, decodeAssistantFile, ASSISTANT_FILE_MAX, proposedActions, documentDestination, multipleDocumentIdentities, clearCombinedIdentity, hasIncompleteDocumentCoverage } from "../proposal";
 
 describe("assistant proposal boundary", () => {
-  const proposal = { reply: "Review", intent: "registration", requestedActions: ["client.create", "patient.create"], owner: { name: null, phone: null }, patient: { name: "Мокс", species: "dog", breed: null, sex: null, age: "2 years" }, missing: [], uncertainty: [] };
+  const proposal = { reply: "Review", intent: "registration", requestedActions: ["client.create", "patient.create"], owner: { name: null, firstName: null, lastName: null, phone: null }, patient: { name: "Мокс", species: "dog", breed: null, sex: null, age: "2 years" }, documents: [], missing: [], uncertainty: [] };
   it("accepts a bounded structured proposal with unknown values", () => {
     expect(assistantProposalSchema.parse(proposal).patient.age).toBe("2 years");
   });
@@ -14,6 +14,26 @@ describe("assistant proposal boundary", () => {
     expect(proposedActions(["client.create", "patient.create"])).toEqual([{ id: "client.create", executable: false, reason: "not_implemented" }, { id: "patient.create", executable: false, reason: "not_implemented" }]);
     expect(proposedActions([])).toEqual([]);
     expect(proposedActions(["patient.create", "patient.create"]).map(a => a.id)).toEqual(["patient.create"]);
+  });
+  it("does not combine identities from multiple source documents", () => {
+    expect(multipleDocumentIdentities(2, [], [])).toBe(true);
+    expect(multipleDocumentIdentities(1, [], [{ role: "assistant", content: JSON.stringify({ documents: [{ fileNumber: 1 }] }) }])).toBe(true);
+    expect(multipleDocumentIdentities(0, [], [{ role: "assistant", content: JSON.stringify({ identityReviewRequired: true }) }])).toBe(true);
+    expect(multipleDocumentIdentities(1, [], [])).toBe(false);
+    expect(clearCombinedIdentity(assistantProposalSchema.parse(proposal)).patient.name).toBeNull();
+  });
+  it("warns about missing, repeated and out-of-range document numbers", () => {
+    expect(hasIncompleteDocumentCoverage(2, [{ fileNumber: 1 }, { fileNumber: 2 }])).toBe(false);
+    expect(hasIncompleteDocumentCoverage(2, [{ fileNumber: 1 }])).toBe(true);
+    expect(hasIncompleteDocumentCoverage(2, [{ fileNumber: 1 }, { fileNumber: 1 }])).toBe(true);
+    expect(hasIncompleteDocumentCoverage(1, [{ fileNumber: 2 }])).toBe(true);
+    expect(hasIncompleteDocumentCoverage(0, [])).toBe(false);
+  });
+  it("routes supported document types using server-owned rules", () => {
+    expect(documentDestination("urinalysis")).toBe("lab_results");
+    expect(documentDestination("blood_chemistry")).toBe("lab_results");
+    expect(documentDestination("treatment")).toBe("medical_record");
+    expect(documentDestination("other")).toBe("unclassified");
   });
   it("checks document bytes and rejects type spoofing or malformed base64", () => {
     const png = Buffer.from([137,80,78,71,13,10,26,10,1]).toString("base64");
