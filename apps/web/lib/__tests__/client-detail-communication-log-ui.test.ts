@@ -69,8 +69,8 @@ describe("client detail communication log UI", () => {
       "formatClinicalDateTime(\n                      message.createdAt,\n                      verifiedCommunicationSettings.timezone"
     );
     expect(source).toContain('const locale = useLocale()');
-    expect(source).toContain('                      "--",
-                      locale');
+    expect(source).toContain('                      "--",');
+    expect(source).toContain("                      locale");
     expect(source).not.toContain("communicationSettings?.timezone");
     expect(source).not.toContain("formatClinicalDateTime(message.createdAt)");
     expect(source).not.toContain("window.location.assign(`/inbox?clientId=${clientId}`)");
