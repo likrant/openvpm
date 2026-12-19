@@ -126,10 +126,10 @@ describe("portal booking UI", () => {
   it("does not present an unconfirmed request as a scheduled appointment", () => {
     expect(source).toContain("Requested — not yet confirmed");
     expect(appointmentsSource).toContain(
-      'if (status === "scheduled" && isClientRequest)'
+      'status === "scheduled" && isClientRequest'
     );
     expect(appointmentsSource).toContain(
-      'return status.replace(/_/g, " ").replace(/\\b\\w/g, (c) => c.toUpperCase())'
+      'tr("appointmentState", { status })'
     );
     expect(appointmentsSource).toContain(
       "formatStatusLabel(appt.status, appt.isClientRequest)"

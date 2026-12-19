@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { PATIENT_SPECIES_EMOJI } from "@/lib/patients/species";
+import { PATIENT_SPECIES, PATIENT_SPECIES_EMOJI } from "@/lib/patients/species";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -87,6 +87,20 @@ function ClientDetailLoadingPanel() {
 
 export default function ClientDetailPage() {
   const tr = useTranslations("clientsId");
+  const speciesLabels = useTranslations("species");
+  const patientLabels = useTranslations("patients");
+
+  function speciesLabel(value: string) {
+    const key = PATIENT_SPECIES.find((species) => species === value);
+    return key ? speciesLabels(key) : value;
+  }
+
+  function patientStatusLabel(status: string | null | undefined) {
+    if (!status || status === "active") return patientLabels("statusActive");
+    if (status === "inactive") return patientLabels("statusInactive");
+    if (status === "deceased") return patientLabels("statusDeceased");
+    return status;
+  }
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const utils = trpc.useUtils();
@@ -341,9 +355,7 @@ export default function ClientDetailPage() {
                   <span className="font-medium">{patient.name}</span>
                 </div>
                 <div className="mt-1 text-sm text-muted-foreground">
-                  {patient.species &&
-                    patient.species.charAt(0).toUpperCase() +
-                      patient.species.slice(1)}
+                  {patient.species && speciesLabel(patient.species)}
                   {patient.breed ? ` \u00B7 ${patient.breed}` : ""}
                 </div>
                 <div className="mt-1">
@@ -356,7 +368,7 @@ export default function ClientDetailPage() {
                           : "bg-amber-100 text-amber-700"
                     }`}
                   >
-                    {patient.status ?? tr("active")}
+                    {patientStatusLabel(patient.status)}
                   </span>
                 </div>
               </div>

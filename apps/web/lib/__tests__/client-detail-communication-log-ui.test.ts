@@ -75,4 +75,12 @@ describe("client detail communication log UI", () => {
     expect(source).not.toContain("formatClinicalDateTime(message.createdAt)");
     expect(source).not.toContain("window.location.assign(`/inbox?clientId=${clientId}`)");
   });
+
+  it("uses localized species and patient status labels in client cards", () => {
+    const source = readEnglishSource("app/(dashboard)/clients/[id]/page.tsx", "utf8");
+    expect(source).toContain('useTranslations("species")');
+    expect(source).toContain('useTranslations("patients")');
+    expect(source).toContain("speciesLabel(patient.species)");
+    expect(source).toContain("patientStatusLabel(patient.status)");
+  });
 });
