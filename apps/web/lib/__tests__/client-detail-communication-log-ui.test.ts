@@ -26,9 +26,11 @@ describe("client detail communication log UI", () => {
     expect(source).toContain("trpc.communications.getByClient.useQuery");
     expect(source).toContain("trpc.communications.settings.useQuery");
     expect(source).toContain(
-      'import { communicationStatusLabel } from "@/lib/communications/status"'
+      'import { communicationStatusKey } from "@/lib/communications/status"'
     );
-    expect(source).toContain("const statusLabel = communicationStatusLabel(message)");
+    expect(source).toContain("const statusKey = communicationStatusKey(message)");
+    expect(source).toContain('useTranslations("communicationLogLabels")');
+    expect(source).toContain("{statusKey ? labels(statusKey)");
     expect(source).not.toContain("const communicationStatusLabels =");
     expect(source).toContain("{ clientId }");
     expect(source).toContain('title="No communication log yet"');
@@ -66,6 +68,9 @@ describe("client detail communication log UI", () => {
     expect(source).toContain(
       "formatClinicalDateTime(\n                      message.createdAt,\n                      verifiedCommunicationSettings.timezone"
     );
+    expect(source).toContain('const locale = useLocale()');
+    expect(source).toContain('                      "--",');
+    expect(source).toContain("                      locale");
     expect(source).not.toContain("communicationSettings?.timezone");
     expect(source).not.toContain("formatClinicalDateTime(message.createdAt)");
     expect(source).not.toContain("window.location.assign(`/inbox?clientId=${clientId}`)");

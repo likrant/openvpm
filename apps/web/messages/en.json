@@ -1,4 +1,22 @@
 {
+  "communicationLogLabels": {
+    "phone": "Phone",
+    "sms": "SMS",
+    "email": "Email",
+    "portal": "Portal",
+    "inbound": "Inbound",
+    "outbound": "Outbound",
+    "pending": "Pending",
+    "sent": "Sent",
+    "delivered": "Delivered",
+    "read": "Read",
+    "failed": "Failed",
+    "deliveryUnknown": "Delivery unknown",
+    "readByClinic": "Read by clinic",
+    "unread": "Unread",
+    "readByClient": "Read by client",
+    "deliveredToPortal": "Delivered to portal"
+  },
   "metadata": {
     "title": "OpenVPM: Open-Source Veterinary Practice Management",
     "description": "The first modern, open-source, API-first practice management system built for the veterinary community. Beautiful, fast, and free."

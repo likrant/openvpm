@@ -1,4 +1,22 @@
 {
+  "communicationLogLabels": {
+    "phone": "Telefon",
+    "sms": "SMS",
+    "email": "E-mail",
+    "portal": "Portal",
+    "inbound": "Primit",
+    "outbound": "Trimis",
+    "pending": "În așteptare",
+    "sent": "Trimis",
+    "delivered": "Livrat",
+    "read": "Citit",
+    "failed": "Eșuat",
+    "deliveryUnknown": "Livrare neconfirmată",
+    "readByClinic": "Citit de clinică",
+    "unread": "Necitit",
+    "readByClient": "Citit de client",
+    "deliveredToPortal": "Livrat în portal"
+  },
   "metadata": {
     "title": "OpenVPM — sistem open-source pentru clinici veterinare",
     "description": "Sistem de administrare pentru clinici veterinare, gratuit și cu sursă deschisă, conceput în jurul unui API."
