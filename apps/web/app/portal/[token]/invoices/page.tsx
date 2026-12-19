@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -23,14 +23,6 @@ const statusStyles: Record<string, string> = {
   void: "bg-gray-100 text-gray-400",
   estimate: "bg-purple-100 text-purple-700",
 };
-
-function formatDate(
-  d: string | Date | null,
-  country?: string | null,
-  timeZone?: string | null,
-): string {
-  return formatPortalDate(d, country, timeZone);
-}
 
 function formatCurrency(
   amount: string | number | null,
@@ -96,6 +88,9 @@ function PaymentUnavailable() {
 
 export default function InvoicesPage() {
   const tr = useTranslations("appPortalTokenInvoices");
+  const locale = useLocale();
+  const formatDate = (d: string | Date | null, country?: string | null, timeZone?: string | null) =>
+    formatPortalDate(d, country, timeZone, locale);
   const searchParams = useSearchParams();
   const returnedInvoiceId = searchParams.get("invoice");
   const paymentBanner = portalPaymentBanner(
@@ -206,7 +201,7 @@ export default function InvoicesPage() {
                         statusStyles[status] || "bg-gray-100 text-gray-600"
                       }`}
                     >
-                      {status}
+                      {tr("invoiceState", { status })}
                     </span>
                   </div>
                   {inv.patientName && (
@@ -330,7 +325,7 @@ export default function InvoicesPage() {
                             statusStyles[status] || "bg-gray-100 text-gray-600"
                           }`}
                         >
-                          {status}
+                          {tr("invoiceState", { status })}
                         </span>
                       </td>
                       <td className="py-3 pr-4 text-gray-500">

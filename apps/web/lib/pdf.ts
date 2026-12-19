@@ -1,3 +1,5 @@
+import type { Language } from "@/i18n/config";
+import { summaryText, type SummaryLabel } from "@/lib/medical-summary-labels";
 import jsPDF from "jspdf";
 import { soapSectionText } from "@/lib/records/soap-content";
 
@@ -416,6 +418,8 @@ export function generatePrescriptionLabelPdf(
 // ---------------------------------------------------------------------------
 
 export interface MedicalSummaryData {
+  locale?: Language;
+  fontBase64?: string;
   practiceName: string;
   practiceAddress?: string;
   practicePhone?: string;
@@ -474,8 +478,32 @@ export interface MedicalSummaryData {
   generatedDate?: string;
 }
 
+export async function loadMedicalSummaryFont(): Promise<string> {
+  const response = await fetch("/fonts/NotoSans-Regular.ttf");
+  if (!response.ok) throw new Error("Unable to load PDF font");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return btoa(binary);
+}
+
 export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
   const doc = new jsPDF();
+  const locale = data.locale ?? "en";
+  const label = (key: SummaryLabel, values?: Record<string, string | number>) =>
+    summaryText(locale, key, values);
+  const FONT = data.fontBase64 ? "NotoSans" : "helvetica";
+  if (data.fontBase64) {
+    doc.addFileToVFS("NotoSans-Regular.ttf", data.fontBase64);
+    for (const style of ["normal", "bold", "italic"] as const) {
+      doc.addFont("NotoSans-Regular.ttf", FONT, style, "Identity-H");
+    }
+    doc.setFont(FONT);
+  } else if (locale !== "en") {
+    throw new Error("A Unicode font is required for translated medical summaries");
+  }
   let y = PAGE_MARGIN;
 
   function writeWrappedText(
@@ -538,78 +566,79 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
   doc.setFont(FONT, "bold");
   doc.setFontSize(16);
   setColor(doc, COLOR_DARK);
-  doc.text("MEDICAL RECORD SUMMARY", PAGE_MARGIN, y);
+  doc.text(label("title"), PAGE_MARGIN, y);
 
   y += 3;
   drawLine(doc, y);
   y += 8;
 
   // ---- Patient Info ---------------------------------------------------------
-  sectionHeading("Patient Information");
+  sectionHeading(label("patient"));
 
   doc.setFont(FONT, "normal");
   doc.setFontSize(10);
   setColor(doc, COLOR_DARK);
 
   const patientFields: [string, string | undefined][] = [
-    ["Name", data.patientName],
-    ["Species", data.species],
-    ["Breed", data.breed],
-    ["Sex", data.sex],
-    ["Date of Birth", data.dob],
-    ["Color", data.color],
-    ["Microchip", data.microchip],
+    [label("name"), data.patientName],
+    [label("species"), data.species],
+    [label("breed"), data.breed],
+    [label("sex"), data.sex],
+    [label("dob"), data.dob],
+    [label("color"), data.color],
+    [label("microchip"), data.microchip],
   ];
 
-  const colMid = PAGE_MARGIN + CONTENT_WIDTH / 2;
-  let col = 0;
-  for (const [label, value] of patientFields) {
-    if (value === undefined) continue;
-    const xPos = col === 0 ? PAGE_MARGIN : colMid;
-    doc.setFont(FONT, "bold");
-    doc.text(`${label}: `, xPos, y);
-    const labelW = doc.getTextWidth(`${label}: `);
-    doc.setFont(FONT, "normal");
-    doc.text(value, xPos + labelW, y);
-    col++;
-    if (col === 2) {
-      col = 0;
-      y += 6;
-    }
+  const colWidth = CONTENT_WIDTH / 2 - 4;
+  const fields = patientFields.filter((field): field is [string, string] => field[1] !== undefined);
+  for (let i = 0; i < fields.length; i += 2) {
+    const cells = fields.slice(i, i + 2).map(([field, value]) => {
+      doc.setFont(FONT, "bold");
+      const heading = field + ": ";
+      doc.setFont(FONT, "normal");
+      // Wrap long labels and values together within their column.
+      return doc.splitTextToSize(heading + value, colWidth) as string[];
+    });
+    const height = Math.max(...cells.map((cell) => cell.length)) * 4 + 2;
+    y = ensureSpace(doc, y, height);
+    cells.forEach((lines, col) => {
+      doc.setFont(FONT, "normal");
+      doc.text(lines, PAGE_MARGIN + col * CONTENT_WIDTH / 2, y);
+    });
+    y += height;
   }
-  if (col !== 0) y += 6;
 
   // ---- Owner Info -----------------------------------------------------------
-  sectionHeading("Owner Information");
+  sectionHeading(label("owner"));
 
   doc.setFont(FONT, "normal");
   doc.setFontSize(10);
   setColor(doc, COLOR_DARK);
 
   doc.setFont(FONT, "bold");
-  doc.text("Name: ", PAGE_MARGIN, y);
+  doc.text(label("name") + ": ", PAGE_MARGIN, y);
   doc.setFont(FONT, "normal");
-  doc.text(data.clientName, PAGE_MARGIN + doc.getTextWidth("Name: "), y);
+  doc.text(data.clientName, PAGE_MARGIN + doc.getTextWidth(label("name") + ": "), y);
   y += 6;
 
   if (data.clientPhone) {
     doc.setFont(FONT, "bold");
-    doc.text("Phone: ", PAGE_MARGIN, y);
+    doc.text(label("phone") + ": ", PAGE_MARGIN, y);
     doc.setFont(FONT, "normal");
-    doc.text(data.clientPhone, PAGE_MARGIN + doc.getTextWidth("Phone: "), y);
+    doc.text(data.clientPhone, PAGE_MARGIN + doc.getTextWidth(label("phone") + ": "), y);
     y += 6;
   }
   if (data.clientEmail) {
     doc.setFont(FONT, "bold");
-    doc.text("Email: ", PAGE_MARGIN, y);
+    doc.text(label("email") + ": ", PAGE_MARGIN, y);
     doc.setFont(FONT, "normal");
-    doc.text(data.clientEmail, PAGE_MARGIN + doc.getTextWidth("Email: "), y);
+    doc.text(data.clientEmail, PAGE_MARGIN + doc.getTextWidth(label("email") + ": "), y);
     y += 6;
   }
 
   // ---- Allergies ------------------------------------------------------------
   if (data.allergies.length > 0) {
-    sectionHeading("Allergies");
+    sectionHeading(label("allergies"));
 
     doc.setFontSize(10);
     for (const allergy of data.allergies) {
@@ -633,7 +662,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
       if (allergy.reaction) {
         doc.setFontSize(8);
         writeWrappedText(
-          `Reaction: ${allergy.reaction}`,
+          label("reaction") + ": " + allergy.reaction,
           PAGE_MARGIN + 2,
           CONTENT_WIDTH - 4,
           3.5,
@@ -646,7 +675,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
 
   // ---- Active Problems ------------------------------------------------------
   if (data.problems.length > 0) {
-    sectionHeading("Active Problems");
+    sectionHeading(label("problems"));
 
     doc.setFontSize(10);
     for (const problem of data.problems) {
@@ -654,7 +683,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
       doc.setFont(FONT, "normal");
       setColor(doc, COLOR_DARK);
       let text = `• ${problem.description}`;
-      if (problem.onsetDate) text += ` (onset: ${problem.onsetDate})`;
+      if (problem.onsetDate) text += ` (${label("onset")}: ${problem.onsetDate})`;
       doc.text(text, PAGE_MARGIN + 2, y);
       doc.setFont(FONT, "italic");
       setColor(doc, COLOR_GRAY);
@@ -667,7 +696,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
 
   // ---- Vaccination History --------------------------------------------------
   if (data.vaccinations.length > 0) {
-    sectionHeading("Vaccination History");
+    sectionHeading(label("vaccines"));
 
     // Table header
     const vColName = PAGE_MARGIN;
@@ -680,9 +709,9 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
     doc.setFont(FONT, "bold");
     doc.setFontSize(9);
     setColor(doc, COLOR_DARK);
-    doc.text("Vaccine", vColName + 2, y);
-    doc.text("Date Given", vColDate, y);
-    doc.text("Next Due", vColNext - 2, y, { align: "right" });
+    doc.text(label("vaccine"), vColName + 2, y);
+    doc.text(label("given"), vColDate, y);
+    doc.text(label("next"), vColNext - 2, y, { align: "right" });
     y += 8;
 
     doc.setFont(FONT, "normal");
@@ -699,7 +728,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
 
   // ---- Recent SOAP Notes ----------------------------------------------------
   if (data.recentNotes.length > 0) {
-    sectionHeading("Recent SOAP Notes");
+    sectionHeading(label("soap"));
 
     const notesToShow = data.recentNotes.slice(0, 5);
     for (const note of notesToShow) {
@@ -710,8 +739,8 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
       setColor(doc, COLOR_DARK);
       doc.text(
         note.imported
-          ? `${note.date}  (Finalized imported record)`
-          : `${note.date}  (Finalized)`,
+          ? `${note.date}  (${label("imported")})`
+          : `${note.date}  (${label("finalized")})`,
         PAGE_MARGIN,
         y,
       );
@@ -721,15 +750,18 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
       doc.setFontSize(8);
       setColor(doc, COLOR_GRAY);
       const attribution = note.imported
-        ? `Imported by ${note.authorName ?? "Unknown clinician"}`
-        : `Authored by ${note.authorName ?? "Unknown clinician"}; finalized by ${note.finalizerName ?? "Unknown clinician"}${note.finalizedAt ? ` on ${note.finalizedAt}` : ""}`;
+        ? label("importedBy", { author: note.authorName ?? label("unknownClinician") })
+        : label("authored", {
+            author: note.authorName ?? label("unknownClinician"),
+            finalizer: note.finalizerName ?? label("unknownClinician"),
+          }) + (note.finalizedAt ? label("on", { date: note.finalizedAt }) : "");
       writeWrappedText(attribution, PAGE_MARGIN, CONTENT_WIDTH);
       y += 2;
       if (note.replacementForLabel) {
         doc.setFont(FONT, "bold");
         setColor(doc, COLOR_TEAL);
         writeWrappedText(
-          `Signed replacement for retained ${note.replacementForLabel}`,
+          label("replacement", { label: note.replacementForLabel }),
           PAGE_MARGIN,
           CONTENT_WIDTH,
         );
@@ -761,7 +793,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
         doc.setFont(FONT, "bold");
         setColor(doc, COLOR_TEAL);
         writeWrappedText(
-          `Addendum - ${addendum.authorName}, ${addendum.createdAt}`,
+          label("addendum", { author: addendum.authorName, date: addendum.createdAt }),
           PAGE_MARGIN + 4,
           CONTENT_WIDTH - 8,
           5,
@@ -783,27 +815,27 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
   }
 
   if (data.chartNotes !== undefined) {
-    sectionHeading("Recent Chart Notes");
+    sectionHeading(label("chart"));
     doc.setFont(FONT, "normal");
     doc.setFontSize(9);
     setColor(doc, COLOR_GRAY);
     if (data.chartNotes === null) {
       writeWrappedText(
-        "Chart notes are not included for this access level.",
+        label("restricted"),
         PAGE_MARGIN,
         CONTENT_WIDTH,
       );
     } else {
       if (data.chartNotes.hasMore) {
         writeWrappedText(
-          "Showing the latest 25 chart notes. Earlier notes remain available in the patient chart.",
+          label("latest"),
           PAGE_MARGIN,
           CONTENT_WIDTH,
         );
         y += 3;
       } else if (data.chartNotes.items.length === 0) {
         writeWrappedText(
-          "No chart notes recorded.",
+          label("empty"),
           PAGE_MARGIN,
           CONTENT_WIDTH,
         );
@@ -821,7 +853,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
         doc.setFont(FONT, "normal");
         setColor(doc, COLOR_GRAY);
         writeWrappedText(
-          `Authored by ${note.authorName}`,
+          label("author", { author: note.authorName }),
           PAGE_MARGIN,
           CONTENT_WIDTH,
         );
@@ -837,7 +869,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
   // Invalidated clinical content stays excluded, while its durable correction
   // evidence remains visible to a downstream clinician reviewing the summary.
   if ((data.recordCorrections?.length ?? 0) > 0) {
-    sectionHeading("Record Corrections");
+    sectionHeading(label("corrections"));
     for (const correction of data.recordCorrections ?? []) {
       y = ensureSpace(doc, y, 18);
       doc.setFont(FONT, "bold");
@@ -851,13 +883,13 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
       doc.setFont(FONT, "normal");
       setColor(doc, COLOR_GRAY);
       writeWrappedText(
-        `Entered in error by ${correction.correctedByName} on ${correction.correctedAt}`,
+        label("entered", { author: correction.correctedByName, date: correction.correctedAt }),
         PAGE_MARGIN + 4,
         CONTENT_WIDTH - 8,
       );
       setColor(doc, COLOR_DARK);
       writeWrappedText(
-        `Reason: ${soapSectionText(correction.reason)}`,
+        label("reason", { reason: soapSectionText(correction.reason) }),
         PAGE_MARGIN + 4,
         CONTENT_WIDTH - 8,
       );
@@ -865,7 +897,7 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
         doc.setFont(FONT, "bold");
         setColor(doc, COLOR_TEAL);
         writeWrappedText(
-          `Signed replacement: ${correction.replacementLabel}`,
+          label("signed", { label: correction.replacementLabel }),
           PAGE_MARGIN + 4,
           CONTENT_WIDTH - 8,
         );
@@ -876,36 +908,39 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
 
   // ---- Current Prescriptions ------------------------------------------------
   if (data.prescriptions.length > 0) {
-    sectionHeading("Current Prescriptions");
+    sectionHeading(label("prescriptions"));
 
-    // Table header
-    const pColMed = PAGE_MARGIN;
-    const pColDose = PAGE_MARGIN + CONTENT_WIDTH * 0.35;
-    const pColFreq = PAGE_MARGIN + CONTENT_WIDTH * 0.6;
-    const pColStat = PAGE_WIDTH - PAGE_MARGIN;
-
-    const [lr2, lg2, lb2] = hexToRgb(COLOR_LIGHT_GRAY);
-    doc.setFillColor(lr2, lg2, lb2);
-    doc.rect(PAGE_MARGIN, y - 4, CONTENT_WIDTH, 8, "F");
+    const widths = [52, 39, 39, 40];
+    const positions = [PAGE_MARGIN];
+    for (let i = 1; i < widths.length; i++) positions.push(positions[i - 1]! + widths[i - 1]!);
+    const headings = [label("medication"), label("dosage"), label("frequency"), label("status")];
     doc.setFont(FONT, "bold");
     doc.setFontSize(9);
     setColor(doc, COLOR_DARK);
-    doc.text("Medication", pColMed + 2, y);
-    doc.text("Dosage", pColDose, y);
-    doc.text("Frequency", pColFreq, y);
-    doc.text("Status", pColStat - 2, y, { align: "right" });
-    y += 8;
+    const headerLines = headings.map((text, i) => doc.splitTextToSize(text, widths[i]! - 3) as string[]);
+    const headerHeight = Math.max(...headerLines.map((lines) => lines.length)) * 4 + 3;
+    const [r, g, blue] = hexToRgb(COLOR_LIGHT_GRAY);
+    doc.setFillColor(r, g, blue);
+    doc.rect(PAGE_MARGIN, y - 4, CONTENT_WIDTH, headerHeight, "F");
+    headerLines.forEach((lines, i) => doc.text(lines, positions[i]! + 1, y));
+    y += headerHeight + 1;
 
     doc.setFont(FONT, "normal");
+    doc.setFontSize(9);
     for (const rx of data.prescriptions) {
-      y = ensureSpace(doc, y, 7);
-      setColor(doc, COLOR_DARK);
-      doc.text(rx.medication, pColMed + 2, y);
-      doc.text(rx.dosage, pColDose, y);
-      doc.text(rx.frequency, pColFreq, y);
-      setColor(doc, COLOR_GRAY);
-      doc.text(rx.status, pColStat - 2, y, { align: "right" });
-      y += 6;
+      const values = [rx.medication, rx.dosage, rx.frequency, rx.status];
+      const cells = values.map((value, i) => doc.splitTextToSize(value || "—", widths[i]! - 3) as string[]);
+      const lineCount = Math.max(...cells.map((lines) => lines.length));
+      // Write each line separately so long clinical values can continue on a new page.
+      for (let line = 0; line < lineCount; line++) {
+        y = ensureSpace(doc, y, 5);
+        setColor(doc, COLOR_DARK);
+        cells.forEach((lines, i) => {
+          if (lines[line]) doc.text(lines[line]!, positions[i]! + 1, y);
+        });
+        y += 4;
+      }
+      y += 2;
     }
   }
 
@@ -919,13 +954,13 @@ export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
     doc.setFontSize(8);
     setColor(doc, COLOR_GRAY);
     doc.text(
-      `Generated on ${generatedDate} — This document is for reference only`,
+      label("footer", { date: generatedDate }),
       PAGE_WIDTH / 2,
       pageHeight - 10,
       { align: "center" },
     );
     doc.text(
-      `Page ${i} of ${pageCount}`,
+      label("page", { page: i, total: pageCount }),
       PAGE_WIDTH - PAGE_MARGIN,
       pageHeight - 10,
       {

@@ -5,16 +5,19 @@ import {
 } from "./config";
 
 export type LanguageSource = {
+  portalCookie?: string | null;
   cookie?: string | null;
   acceptLanguage?: string | null;
 };
 
 /**
- * Cookie, then the best Accept-Language match, then English.
+ * Portal cookie when present, then staff cookie, then Accept-Language, then English.
  * `es-*` maps to Latin American Spanish and `it-*` maps to Italian.
  * An unsupported cookie is ignored so the header can still match.
  */
 export function resolveLanguage(source: LanguageSource = {}): Language {
+  const portal = canonicalLanguage(source.portalCookie);
+  if (portal) return portal;
   const fromCookie = canonicalLanguage(source.cookie);
   if (fromCookie) return fromCookie;
 

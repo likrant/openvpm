@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -15,13 +15,6 @@ import {
 } from "@/lib/portal/date";
 
 const speciesEmoji: Record<string, string> = PATIENT_SPECIES_EMOJI;
-
-function formatDate(
-  d: string | Date | null,
-  timeZone?: string | null
-): string {
-  return formatPortalDate(d, undefined, timeZone);
-}
 
 type Tab = "vaccinations" | "prescriptions" | "weights";
 
@@ -44,6 +37,11 @@ function certificateFilename(patientName: string, vaccineName: string): string {
 
 export default function PetDetailPage() {
   const tr = useTranslations("appPortalTokenPetsPetId");
+  const locale = useLocale();
+  const speciesLabel = useTranslations("species");
+  const sexLabel = useTranslations("patientSex");
+  const formatDate = (d: string | Date | null, timeZone?: string | null) =>
+    formatPortalDate(d, undefined, timeZone, locale);
   const params = useParams();
   const petId = params.petId as string;
   const [activeTab, setActiveTab] = useState<Tab>("vaccinations");
@@ -196,11 +194,11 @@ export default function PetDetailPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{data.name}</h1>
           <p className="text-gray-500">
-            {data.breed || data.species} &middot; {data.color || ""} &middot;{" "}
-            {calculatePortalAge(data.dob)}
+            {data.breed || (speciesLabel.has(data.species as never) ? speciesLabel(data.species as never) : data.species)} &middot; {data.color || ""} &middot;{" "}
+            {calculatePortalAge(data.dob, undefined, locale)}
           </p>
           <p className="text-sm text-gray-400 capitalize">
-            {data.sex?.replace("_", " ")}
+            {data.sex ? (sexLabel.has(data.sex as never) ? sexLabel(data.sex as never) : data.sex) : "—"}
           </p>
         </div>
       </div>

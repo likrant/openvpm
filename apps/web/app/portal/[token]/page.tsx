@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -17,6 +17,8 @@ const speciesEmoji: Record<string, string> = PATIENT_SPECIES_EMOJI;
 
 export default function PortalHomePage() {
   const tr = useTranslations("appPortalToken");
+  const locale = useLocale();
+  const speciesLabel = useTranslations("species");
   const { data, isLoading, error } = trpc.portal.getClient.useQuery({});
 
   if (isLoading) {
@@ -78,10 +80,10 @@ export default function PortalHomePage() {
                       {pet.name}
                     </h3>
                     <p className="text-sm text-gray-500">
-                      {pet.breed || pet.species}
+                      {pet.breed || (speciesLabel.has(pet.species as never) ? speciesLabel(pet.species as never) : pet.species)}
                     </p>
                     <p className="text-xs text-gray-400 mt-1">
-                      {calculatePortalAge(pet.dob)}
+                      {calculatePortalAge(pet.dob, undefined, locale)}
                     </p>
                   </div>
                 </div>

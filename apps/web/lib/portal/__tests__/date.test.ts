@@ -10,6 +10,12 @@ import {
 } from "../date";
 
 describe("portal date helpers", () => {
+  it("formats portal dates and ages in the selected UI language", () => {
+    expect(formatPortalDate("2026-06-01", "US", null, "uk")).toMatch(/черв/);
+    expect(formatPortalDateTime("2026-06-01T10:00:00Z", "US", "Europe/Kyiv", "uk")).toMatch(/черв/);
+    expect(calculatePortalAge("2024-06-01", new Date(2026, 5, 1), "uk")).toContain("рок");
+  });
+
   it("parses YYYY-MM-DD values as local calendar dates", () => {
     const parsed = parsePortalDate("2026-06-01");
 

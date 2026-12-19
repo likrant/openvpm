@@ -40,18 +40,13 @@ function canManagePatientsRole(role?: string | null): boolean {
   );
 }
 
-function formatSex(sex: string | null): string {
-  if (!sex) return "\u2014";
-  const labels: Record<string, string> = {
-    male: "M",
-    female: "F",
-    male_neutered: "MN",
-    female_spayed: "FS",
-  };
-  return labels[sex] ?? sex;
-}
-
 export default function PatientsPage() {
+  const sexLabel = useTranslations("patientSex");
+  const formatSex = (sex: string | null) => {
+    if (!sex) return "—";
+    const key = sex as Parameters<typeof sexLabel>[0];
+    return sexLabel.has(key) ? sexLabel(key) : sex;
+  };
   const speciesLabel = useTranslations("species");
   const tr = useTranslations("patients");
   const speciesOptions = getSpeciesOptionsLabels(tr);

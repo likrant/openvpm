@@ -3,10 +3,10 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { setLanguage } from "@/i18n/actions";
+import { setLanguage, setPortalLanguage } from "@/i18n/actions";
 import { SUPPORTED_LANGUAGES } from "@/i18n/config";
 
-export function LanguageSwitcher({ compact = false }: { compact?: boolean } = {}) {
+export function LanguageSwitcher({ compact = false, scope = "staff" }: { compact?: boolean; scope?: "staff" | "portal" } = {}) {
   const t = useTranslations("common.language");
   const locale = useLocale();
   const router = useRouter();
@@ -24,7 +24,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean } = {}
     setSelected(next);
     startTransition(async () => {
       try {
-        await setLanguage(next);
+        await (scope === "portal" ? setPortalLanguage(next) : setLanguage(next));
         router.refresh();
       } catch {
         setSelected(previous);

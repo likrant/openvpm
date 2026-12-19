@@ -1,5 +1,8 @@
 "use client";
 
+import { canonicalLanguage, DEFAULT_LANGUAGE } from "@/i18n/config";
+import { summaryText, type SummaryLabel } from "@/lib/medical-summary-labels";
+
 import { useLocale, useTranslations } from "next-intl";
 import { PreviewRefusalAction } from "@/components/layout/preview-allotments";
 import dynamic from "next/dynamic";
@@ -42,10 +45,6 @@ import { Button } from "@/components/ui/button";
 import { PatientHistorySearch } from "@/components/patients/patient-history-search";
 import { PatientDocumentUpload } from "@/components/records/patient-document-upload";
 import { PatientNotes } from "@/components/patients/patient-notes";
-import {
-  PATIENT_NOTE_LABELS,
-  PATIENT_NOTE_TYPES,
-} from "@/lib/records/patient-note-policy";
 import { CapturePhotos } from "@/components/records/capture-photos";
 import { ConsentSign } from "@/components/records/consent-sign";
 import { RecentClinicalItems } from "@/components/records/recent-clinical-items";
@@ -325,6 +324,8 @@ export default function PatientDetailPage() {
   const patients = useTranslations("patients");
   const speciesLabel = useTranslations("species");
   const sexLabel = useTranslations("patientSex");
+  const recordsLabel = useTranslations("records");
+  const recordLabel = (key: "rxStatus" | "problemStatus", status: string) => recordsLabel(key, { status });
   const displaySex = (code: string) => {
     const key = code as Parameters<typeof sexLabel>[0];
     return sexLabel.has(key) ? sexLabel(key) : code;
@@ -771,16 +772,23 @@ export default function PatientDetailPage() {
       const vaccinations = vaccinationsResult.data;
       const soapNotes = soapNotesResult.data;
       const prescriptions = prescriptionsResult.data;
-      const { generateMedicalSummaryPdf } = await import("@/lib/pdf");
+      const { generateMedicalSummaryPdf, loadMedicalSummaryFont } = await import("@/lib/pdf");
+      const fontBase64 = await loadMedicalSummaryFont();
+      const pdfLocale = canonicalLanguage(locale) ?? DEFAULT_LANGUAGE;
+      const pdfDate = (value: Parameters<typeof formatClinicalDate>[0], zone?: string | null, fallback = "—") => formatClinicalDate(value, zone, fallback, pdfLocale);
+      const pdfDateTime = (value: Parameters<typeof formatClinicalDateTime>[0], zone?: string | null) => formatClinicalDateTime(value, zone, "—", pdfLocale);
+      const pdfLabel = (key: SummaryLabel, values?: Record<string, string | number>) => summaryText(pdfLocale, key, values);
 
       generateMedicalSummaryPdf({
+        locale: pdfLocale,
+        fontBase64,
         practiceName: recordsPracticeName,
         practicePhone: recordsPracticePhone ?? undefined,
         patientName: patientData.name,
-        species: patientData.species ?? "Unknown",
+        species: patientData.species ? patientSpecies(patientData.species) : "—",
         breed: patientData.breed ?? undefined,
-        sex: patientData.sex ?? undefined,
-        dob: patientData.dob ?? undefined,
+        sex: patientData.sex ? displaySex(patientData.sex) : undefined,
+        dob: patientData.dob ? pdfDate(patientData.dob, recordsTimeZone) : undefined,
         color: patientData.color ?? undefined,
         microchip: patientData.microchipNumber ?? undefined,
         clientName: [patientData.clientFirstName, patientData.clientLastName]
@@ -788,12 +796,12 @@ export default function PatientDetailPage() {
           .join(" "),
         allergies: (patientData.allergies ?? []).map((a) => ({
           allergen: a.allergen,
-          severity: a.severity ?? "unknown",
+          severity: a.severity === "mild" || a.severity === "moderate" || a.severity === "severe" ? pdfLabel(a.severity) : pdfLabel("unknownSeverity"),
           reaction: a.reaction ?? undefined,
         })),
         problems: problems.map((p) => ({
           description: p.description,
-          status: p.status ?? "active",
+          status: recordLabel("problemStatus", p.status ?? "active"),
           onsetDate: p.onsetDate ?? undefined,
         })),
         vaccinations: vaccinations
@@ -801,10 +809,10 @@ export default function PatientDetailPage() {
           .map((v) => ({
             name: v.vaccineName,
             date: v.administeredAt
-              ? formatClinicalDate(v.administeredAt, recordsTimeZone, "Unknown")
-              : "Unknown",
+              ? pdfDate(v.administeredAt, recordsTimeZone, "—")
+              : "—",
             nextDue: v.nextDueDate
-              ? formatClinicalDate(v.nextDueDate, recordsTimeZone)
+              ? pdfDate(v.nextDueDate, recordsTimeZone)
               : undefined,
           })),
         recentNotes: soapNotes
@@ -812,8 +820,8 @@ export default function PatientDetailPage() {
           .slice(0, 5)
           .map((n) => ({
             date: n.createdAt
-              ? formatClinicalDate(n.createdAt, recordsTimeZone, "Unknown")
-              : "Unknown",
+              ? pdfDate(n.createdAt, recordsTimeZone, "—")
+              : "—",
             subjective: n.subjective ?? undefined,
             objective: n.objective ?? undefined,
             assessment: n.assessment ?? undefined,
@@ -822,20 +830,15 @@ export default function PatientDetailPage() {
             authorName: n.authorName,
             finalizerName: n.finalizerName ?? undefined,
             finalizedAt: n.finalizedAt
-              ? formatClinicalDateTime(n.finalizedAt, recordsTimeZone)
+              ? pdfDateTime(n.finalizedAt, recordsTimeZone)
               : undefined,
             replacementForLabel: n.replacesSoapNoteId
-              ? `SOAP note dated ${formatClinicalDate(
-                  soapNotes.find((source) => source.id === n.replacesSoapNoteId)
-                    ?.createdAt,
-                  recordsTimeZone,
-                  "unknown date",
-                )}`
+              ? pdfLabel("soapDated", { date: pdfDate(soapNotes.find((source) => source.id === n.replacesSoapNoteId)?.createdAt, recordsTimeZone, pdfLabel("unknownDate")) })
               : undefined,
             addenda: n.addenda.map((addendum) => ({
               content: soapSectionText(addendum.content),
               authorName: addendum.authorName,
-              createdAt: formatClinicalDateTime(
+              createdAt: pdfDateTime(
                 addendum.createdAt,
                 recordsTimeZone,
               ),
@@ -844,15 +847,12 @@ export default function PatientDetailPage() {
         chartNotes: chartNotesResult
           ? {
               items: chartNotesResult.items.map((note) => ({
-                date: formatClinicalDateTime(note.createdAt, recordsTimeZone),
-                type: PATIENT_NOTE_TYPES.includes(
-                  note.noteType as (typeof PATIENT_NOTE_TYPES)[number],
-                )
-                  ? PATIENT_NOTE_LABELS[
-                      note.noteType as keyof typeof PATIENT_NOTE_LABELS
-                    ]
-                  : "Chart note",
-                authorName: note.authorName ?? "Unknown clinician",
+                date: pdfDateTime(note.createdAt, recordsTimeZone),
+                type: note.noteType === "general" ? pdfLabel("generalNote")
+                  : note.noteType === "follow_up" ? pdfLabel("followUpNote")
+                  : note.noteType === "phone_call" ? pdfLabel("phoneNote")
+                  : pdfLabel("chartNote"),
+                authorName: note.authorName ?? pdfLabel("unknownClinician"),
                 content: note.content,
               })),
               hasMore: Boolean(chartNotesResult.nextCursor),
@@ -867,16 +867,12 @@ export default function PatientDetailPage() {
                 Boolean(allergy.correctedAt),
             )
             .map((allergy) => ({
-              recordLabel: `Allergy “${allergy.allergen}” recorded ${formatClinicalDate(
-                allergy.notedAt,
-                recordsTimeZone,
-                "Unknown date",
-              )}`,
-              reason: allergy.correctionReason ?? "Reason unavailable",
-              correctedByName: allergy.correctedByName ?? "Unknown clinician",
+              recordLabel: pdfLabel("allergyRecord", { allergen: allergy.allergen, date: pdfDate(allergy.notedAt, recordsTimeZone, pdfLabel("unknownDate")) }),
+              reason: allergy.correctionReason ?? "—",
+              correctedByName: allergy.correctedByName ?? pdfLabel("unknownClinician"),
               correctedAt: allergy.correctedAt
-                ? formatClinicalDateTime(allergy.correctedAt, recordsTimeZone)
-                : "Unknown time",
+                ? pdfDateTime(allergy.correctedAt, recordsTimeZone)
+                : "—",
             })),
           ...soapNotes
             .filter(
@@ -884,16 +880,12 @@ export default function PatientDetailPage() {
                 note.status === "finalized" && Boolean(note.correctionId),
             )
             .map((note) => ({
-              recordLabel: `SOAP note dated ${formatClinicalDate(
-                note.createdAt,
-                recordsTimeZone,
-                "Unknown date",
-              )}`,
-              reason: note.correctionReason ?? "Reason unavailable",
-              correctedByName: note.correctedByName ?? "Unknown clinician",
+              recordLabel: pdfLabel("soapDated", { date: pdfDate(note.createdAt, recordsTimeZone, pdfLabel("unknownDate")) }),
+              reason: note.correctionReason ?? "—",
+              correctedByName: note.correctedByName ?? pdfLabel("unknownClinician"),
               correctedAt: note.correctedAt
-                ? formatClinicalDateTime(note.correctedAt, recordsTimeZone)
-                : "Unknown time",
+                ? pdfDateTime(note.correctedAt, recordsTimeZone)
+                : "—",
               replacementLabel: note.replacementSoapNoteId
                 ? (() => {
                     const replacement = soapNotes.find(
@@ -901,12 +893,8 @@ export default function PatientDetailPage() {
                         candidate.id === note.replacementSoapNoteId,
                     );
                     return replacement
-                      ? `SOAP note dated ${formatClinicalDate(
-                          replacement.createdAt,
-                          recordsTimeZone,
-                          "unknown date",
-                        )}, finalized by ${replacement.finalizerName ?? "Unknown clinician"}`
-                      : "Replacement SOAP retained in chart";
+                      ? pdfLabel("soapFinalized", { date: pdfDate(replacement.createdAt, recordsTimeZone, pdfLabel("unknownDate")), author: replacement.finalizerName ?? pdfLabel("unknownClinician") })
+                      : pdfLabel("retainedSoap");
                   })()
                 : undefined,
             })),
@@ -915,9 +903,9 @@ export default function PatientDetailPage() {
           medication: rx.medicationName,
           dosage: rx.dosage ?? "",
           frequency: rx.frequency ?? "",
-          status: rx.effectiveStatus ?? "active",
+          status: recordLabel("rxStatus", rx.effectiveStatus ?? "active"),
         })),
-        generatedDate: formatClinicalDate(new Date(), recordsTimeZone),
+        generatedDate: pdfDate(new Date(), recordsTimeZone),
       }).save(`${patientData.name.replace(/\s+/g, "_")}_medical_summary.pdf`);
 
       toast.success(tr("medicalSummaryDownloaded"));
