@@ -284,7 +284,7 @@ describe("patient detail UI states", () => {
     expect(source).toContain(
       "pdfDate(v.administeredAt, recordsTimeZone",
     );
-    expect(source).toContain("formatClinicalDate(n.createdAt, recordsTimeZone");
+    expect(source).toContain("pdfDate(n.createdAt, recordsTimeZone");
     expect(source).toContain("practiceName: recordsPracticeName");
     expect(source).toContain(
       "practicePhone: recordsPracticePhone ?? undefined",
