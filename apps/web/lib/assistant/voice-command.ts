@@ -4,13 +4,19 @@ import { PATIENT_SPECIES } from "@/lib/patients/species";
 const text = (max: number) => z.string().trim().max(max).nullable();
 /** Provider suggestions are data. Only these local destinations are allowed. */
 export const voiceCommandSchema = z.object({
-  kind: z.enum(["none", "client_search", "patient_search", "schedule", "client_new", "patient_new", "fill_client", "fill_patient"]),
+  kind: z.enum(["none", "client_search", "patient_search", "schedule", "client_new", "patient_new", "fill_client", "fill_patient", "record_new", "record_fill"]),
   query: text(128),
   species: z.enum(PATIENT_SPECIES).nullable(),
   sex: z.enum(["male", "female", "male_neutered", "female_spayed"]).nullable(),
   scheduleScope: z.enum(["mine", "all"]).nullable(),
   client: z.object({ firstName: text(128), lastName: text(128), phone: text(32), email: text(254), address: text(255), city: text(128) }).strict(),
   patient: z.object({ name: text(128), breed: text(128), color: text(64), microchipNumber: text(64), dob: text(10) }).strict(),
+  record: z.object({
+    type: z.enum(["prescription", "vaccination", "procedure"]),
+    name: text(255), dosage: text(128), frequency: text(128), instructions: text(5000), quantity: text(32),
+    startDate: text(10), endDate: text(10), productName: text(255), lotNumber: text(128), manufacturer: text(255), nextDueDate: text(10),
+    description: text(2000), anesthesiaUsed: text(255), durationMinutes: text(8), notes: text(2000),
+  }).strict().nullable().optional(),
 }).strict();
 export type VoiceCommand = z.infer<typeof voiceCommandSchema>;
 
@@ -20,6 +26,8 @@ export function authorizeVoiceCommand(command: VoiceCommand | null | undefined, 
   if (command.kind === "schedule" && !command.scheduleScope) return null;
   if (command.kind === "fill_client" && context !== "client_new") return null;
   if (command.kind === "fill_patient" && context !== "patient_new") return null;
+  if ((command.kind === "record_new" || command.kind === "record_fill") && !command.record) return null;
+  if (command.kind === "record_fill" && context !== "records") return null;
   if (command.kind === "client_search" && !command.query) return null;
   if (command.kind === "patient_search" && !command.query && !command.species && !command.sex) return null;
   return command;

@@ -4,6 +4,7 @@ import { voiceCommandSchema } from "./voice-command";
 
 export const assistantChatTurnSchema = z.object({
   text: z.string().max(12000),
+  patientContextId: z.string().uuid().nullable().optional(),
   hadAttachments: z.boolean(),
   proposal: assistantProposalSchema,
   navigation: voiceCommandSchema.nullable(),

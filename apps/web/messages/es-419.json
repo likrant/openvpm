@@ -6403,6 +6403,11 @@
   },
   "floatingAssistant": {
     "launcherLabel": "Asistente de IA",
+    "contextPatient": "Paciente",
+    "contextPatientError": "No se pudo actualizar el paciente en el chat.",
+    "contextPatientUnavailable": "Paciente no disponible",
+    "contextPatientClear": "Borrar",
+    "voiceReplaceClinical": "¿Reemplazar los valores existentes por los dictados?",
     "chatNewHint": "¿Nuevo paciente o tarea? Inicie un chat nuevo.",
     "micListening": "Escuchando…",
     "micStarting": "Conectando el micrófono…",

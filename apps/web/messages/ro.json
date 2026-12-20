@@ -6403,6 +6403,11 @@
   },
   "floatingAssistant": {
     "launcherLabel": "Asistent AI",
+    "contextPatient": "Pacient",
+    "contextPatientError": "Nu s-a putut actualiza pacientul în conversație.",
+    "contextPatientUnavailable": "Pacient indisponibil",
+    "contextPatientClear": "Șterge",
+    "voiceReplaceClinical": "Înlocuiți valorile existente cu cele dictate?",
     "chatNewHint": "Pacient sau sarcină nouă? Începeți un chat nou.",
     "micListening": "Ascult…",
     "micStarting": "Se conectează microfonul…",

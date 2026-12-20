@@ -6403,6 +6403,11 @@
   },
   "floatingAssistant": {
     "launcherLabel": "AI-помічник",
+    "contextPatient": "Пацієнт",
+    "contextPatientError": "Не вдалося змінити пацієнта в цьому чаті.",
+    "contextPatientUnavailable": "Пацієнт недоступний",
+    "contextPatientClear": "Очистити",
+    "voiceReplaceClinical": "Замінити наявні значення продиктованими?",
     "chatNewHint": "Новий пацієнт або завдання? Почніть новий чат.",
     "micListening": "Слухаю…",
     "micStarting": "Підключаємо мікрофон…",

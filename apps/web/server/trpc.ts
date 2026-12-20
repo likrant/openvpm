@@ -584,6 +584,7 @@ export const protectedProcedure = t.procedure.use(
             "forms.savePaper",
             "assistant.prepare",
             "assistantChats.delete",
+            "assistantChats.selectPatient",
             "assistantDocuments.preview",
             "assistantDocuments.confirm",
             "assistantDocuments.discard",
@@ -647,7 +648,7 @@ export const protectedProcedure = t.procedure.use(
     if (
       type === "mutation" &&
       result.ok &&
-      !["assistant.prepare", "assistantChats.delete", "assistantDocuments.preview", "assistantDocuments.confirm", "assistantDocuments.discard", "assistantRegistration.search", "assistantRegistration.preview", "assistantRegistration.confirm", "assistantRegistration.discard", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote"].includes(path) &&
+      !["assistant.prepare", "assistantChats.delete", "assistantChats.selectPatient", "assistantDocuments.preview", "assistantDocuments.confirm", "assistantDocuments.discard", "assistantRegistration.search", "assistantRegistration.preview", "assistantRegistration.confirm", "assistantRegistration.discard", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote"].includes(path) &&
       !path.startsWith("labReports.")
     ) {
       const rawInput = await getRawInput().catch(() => undefined);

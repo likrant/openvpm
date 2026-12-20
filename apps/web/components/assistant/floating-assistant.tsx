@@ -51,6 +51,9 @@ function AssistantPanel({ userId }: { userId: string }) {
   const reviewActive = registrationActive || documentActive;
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
+  const [patientContextId, setPatientContextId] = useState<string | null>(null);
+  const selectChatPatient = trpc.assistantChats.selectPatient.useMutation();
+  const selectedPatient = trpc.patients.getById.useQuery({ id: patientContextId ?? "00000000-0000-4000-8000-000000000000" }, { enabled: !!patientContextId, retry: false });
   const [showHistory, setShowHistory] = useState(false);
   const loadedChat = useRef<string | null>(null);
   const chatStorageKey = `assistant-chat:${userId}`;
@@ -59,7 +62,7 @@ function AssistantPanel({ userId }: { userId: string }) {
   const deleteChat = trpc.assistantChats.delete.useMutation();
   const chatUtils = trpc.useUtils();
   useEffect(() => { try { setChatId(sessionStorage.getItem(chatStorageKey)); } catch {} }, [chatStorageKey]);
-  function selectChat(id: string | null) { clearVoiceCommand(); loadedChat.current = null; setChatId(id); try { if (id) sessionStorage.setItem(chatStorageKey, id); else sessionStorage.removeItem(chatStorageKey); } catch {} }
+  function selectChat(id: string | null) { clearVoiceCommand(); loadedChat.current = null; setPatientContextId(null); setChatId(id); try { if (id) sessionStorage.setItem(chatStorageKey, id); else sessionStorage.removeItem(chatStorageKey); } catch {} }
   function canSwitch() { return !(text.trim() || files.length || hasUnsavedVoiceForm()) || window.confirm(t("chatDiscardInput")); }
   function newChat() {
     if (reviewActive || recorder.busy || prepare.isPending || !canSwitch()) return;
@@ -83,6 +86,24 @@ function AssistantPanel({ userId }: { userId: string }) {
     onText: useCallback((part: string) => setText(current => [current, part].filter(Boolean).join(" ").slice(0, 12000)), []),
   });
   const recording = recorder.status === "recording" || recorder.status === "starting" || recorder.status === "paused";
+
+  function choosePatient(id: string | null) {
+    setPatientContextId(id);
+    if (chatId) selectChatPatient.mutate({ id: chatId, patientId: id }, { onError: () => setError(t("contextPatientError")) });
+  }
+  const choosePatientRef = useRef(choosePatient); choosePatientRef.current = choosePatient;
+  useEffect(() => {
+    const match = pathname.match(/^\/patients\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+    if (match) choosePatientRef.current(match[1]!);
+  }, [pathname]);
+  useEffect(() => {
+    const onPatient = (event: Event) => {
+      const id: unknown = (event as CustomEvent<unknown>).detail;
+      if (id === null || (typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) choosePatientRef.current(id);
+    };
+    window.addEventListener("openvpm-assistant-patient", onPatient);
+    return () => window.removeEventListener("openvpm-assistant-patient", onPatient);
+  }, []);
 
   function addFiles(list: FileList | null) {
     if (!list) return;
@@ -122,6 +143,7 @@ function AssistantPanel({ userId }: { userId: string }) {
       { role: "assistant" as const, content: formatTurn(turn), history: JSON.stringify({ ...turn.proposal, identityReviewRequired: turn.identityReviewRequired }) },
     ]));
     setProposal(turns.at(-1)?.proposal ?? null);
+    setPatientContextId(turns.at(-1)?.patientContextId ?? null);
     setHasDocuments(turns.some(turn => turn.hadAttachments));
     setIdentityReviewRequired(turns.some(turn => turn.identityReviewRequired));
 
@@ -137,8 +159,8 @@ function AssistantPanel({ userId }: { userId: string }) {
       const attachments = await Promise.all(files.map(async file => ({ mimeType: file.type as "image/jpeg" | "image/png" | "application/pdf", data: await fileBase64(file) })));
       const separateIdentities = shouldSeparateDocumentIdentities(identityReviewRequired, hasDocuments, files.length);
       const history: { role: "user" | "assistant"; content: string }[] = [];
-      const context = pathname === "/clients/new" ? "client_new" : pathname === "/patients/new" ? "patient_new" : "other";
-      const result = await prepare.mutateAsync({ text: current, context, language: scribeLanguageForTag(locale), files: attachments, history, ...(chatId ? { chatId } : {}) });
+      const context = pathname === "/clients/new" ? "client_new" : pathname === "/patients/new" ? "patient_new" : pathname === "/records" ? "records" : "other";
+      const result = await prepare.mutateAsync({ text: current, context, language: scribeLanguageForTag(locale), files: attachments, history, patientContextId, ...(chatId ? { chatId } : {}) });
       const p = result.proposal;
       setHasDocuments(value => value || files.length > 0);
       setIdentityReviewRequired(separateIdentities || result.identityReviewRequired);
@@ -150,10 +172,12 @@ function AssistantPanel({ userId }: { userId: string }) {
       setText(""); setFiles([]);
       if (result.navigation) {
         const command = result.navigation;
-        const target = command.kind === "client_search" ? "/clients" : command.kind === "patient_search" ? "/patients" : command.kind === "schedule" ? "/schedule" : command.kind === "client_new" || command.kind === "fill_client" ? "/clients/new" : command.kind === "patient_new" || command.kind === "fill_patient" ? "/patients/new" : pathname;
+        const recordTab = command.record?.type === "prescription" ? "prescriptions" : command.record?.type === "vaccination" ? "vaccinations" : "procedures";
+        const recordTarget = result.patientContextId ? `/records?patientId=${encodeURIComponent(result.patientContextId)}&tab=${recordTab}&new=1` : "/records";
+        const target = command.kind === "client_search" ? "/clients" : command.kind === "patient_search" ? "/patients" : command.kind === "schedule" ? "/schedule" : command.kind === "client_new" || command.kind === "fill_client" ? "/clients/new" : command.kind === "patient_new" || command.kind === "fill_patient" ? "/patients/new" : command.kind === "record_new" ? recordTarget : command.kind === "record_fill" ? "/records" : pathname;
         if (target !== pathname && hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return;
-        dispatchVoiceCommand(command);
-        if (target !== pathname) router.push(target);
+        dispatchVoiceCommand({ ...command, contextPatientId: result.patientContextId });
+        if (target !== pathname || (command.kind === "record_new" && window.location.search)) router.push(target);
         setOpen(false);
       } else if (p.navigation && p.navigation.kind !== "none" && files.length === 0) setError(t("voiceUnavailable"));
     } catch { setError(t("requestError")); }
@@ -177,6 +201,7 @@ function AssistantPanel({ userId }: { userId: string }) {
         </div>
         <p className="text-xs text-muted-foreground">{t("chatNewHint")}</p>
       </div>
+      {patientContextId && <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs"><span>{t("contextPatient")}: {selectedPatient.data?.name ?? (selectedPatient.isLoading ? t("regLoading") : t("contextPatientUnavailable"))}</span><button type="button" className="underline" onClick={() => choosePatient(null)}>{t("contextPatientClear")}</button></div>}
       {showHistory && <div className="max-h-44 overflow-y-auto border-b p-2 text-sm"><p>{t("chatRetention")}</p>{chatList.isLoading && <p>{t("regLoading")}</p>}{chatList.error && <p role="alert">{t("requestError")}</p>}{chatList.data?.map(item => <div key={item.id} className="flex gap-2 py-1"><button type="button" className="min-w-0 flex-1 truncate text-left underline" onClick={() => { if (!canSwitch()) return; setText(""); setFiles([]); setMessages([]); setProposal(null); selectChat(item.id); setShowHistory(false); }}>{item.title || t("documentSent")}</button><button type="button" className="underline" disabled={deleteChat.isPending} onClick={async () => { if (!window.confirm(t("chatDeleteConfirm"))) return; try { await deleteChat.mutateAsync({ id: item.id }); if (chatId === item.id) { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); } await chatList.refetch(); } catch { setError(t("requestError")); } }}>{t("remove")}</button></div>)}</div>}
       <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
         <p className="text-sm text-muted-foreground">{t("intro")}</p>

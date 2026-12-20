@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { trpc } from "@/lib/trpc";
+import { notifyAssistantPatientSelected } from "@/lib/assistant/voice-handoff";
 import { registrationPlanSchema, mergeSuggestion, type RegistrationPlan } from "@/lib/assistant/registration";
 import type { AssistantProposal } from "@/lib/assistant/proposal";
 import { PATIENT_SPECIES_OPTIONS } from "@/lib/patients/species";
@@ -89,7 +90,7 @@ export function RegistrationReview({ proposal, userId, onDraftActive, onStartNew
   async function approve() {
     if (!draftId) return;
     setError("");
-    try { await confirm.mutateAsync({ id: draftId, acknowledgeMatches: ack }); await utils.assistantRegistration.active.invalidate(); await draft.refetch(); }
+    try { const result = await confirm.mutateAsync({ id: draftId, acknowledgeMatches: ack }); if (result.patientId) notifyAssistantPatientSelected(result.patientId); await utils.assistantRegistration.active.invalidate(); await draft.refetch(); }
     catch (problem) { setError(problem instanceof Error ? problem.message : t("regError")); await draft.refetch(); }
   }
   const pending = draft.data?.status === "pending" ? draft.data : null;

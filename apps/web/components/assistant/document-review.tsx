@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { trpc } from "@/lib/trpc";
+import { notifyAssistantPatientSelected } from "@/lib/assistant/voice-handoff";
 import { documentChartText, documentImportPlanSchema, type DocumentImportPlan } from "@/lib/assistant/document-import";
 import { documentDestination, type AssistantProposal } from "@/lib/assistant/proposal";
 
@@ -40,7 +41,7 @@ export function DocumentReview({ proposal, userId, onDraftActive, inputBusy }: {
     try { const result = await stage.mutateAsync(parsed.data); remember(result.id); await utils.assistantDocuments.active.invalidate(); }
     catch { setError(t("docFailed")); }
   }
-  async function finish() { if (!draftId) return; setError(""); try { await confirm.mutateAsync({ id: draftId }); await draft.refetch(); await utils.assistantDocuments.active.invalidate(); } catch { setError(t("docFailed")); await draft.refetch(); } }
+  async function finish() { if (!draftId) return; setError(""); try { const result = await confirm.mutateAsync({ id: draftId }); notifyAssistantPatientSelected(result.patientId); await draft.refetch(); await utils.assistantDocuments.active.invalidate(); } catch { setError(t("docFailed")); await draft.refetch(); } }
   async function edit() { if (!draftId) return; setError(""); try { const result = await discard.mutateAsync({ id: draftId }); if (result.status === "completed") { await draft.refetch(); return; } if (draft.data?.status === "pending") { setPlan(draft.data.plan); setPatientLabel(`${draft.data.patient.name} · ${draft.data.patient.firstName} ${draft.data.patient.lastName}`); } remember(null); await utils.assistantDocuments.active.invalidate(); } catch { setError(t("docFailed")); } }
   const pending = draft.data?.status === "pending" ? draft.data : null;
   const done = draft.data?.status === "completed" ? draft.data : null;
