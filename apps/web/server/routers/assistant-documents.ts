@@ -25,7 +25,7 @@ export const assistantDocumentsRouter = createRouter({
     return row ?? null;
   }),
   preview: procedure.input(documentImportPlanSchema).mutation(async ({ ctx, input }) => {
-    const [patient] = await ctx.db.select(patientSelection).from(patients).innerJoin(clients, and(eq(clients.id, patients.clientId), eq(clients.practiceId, ctx.practiceId), isNull(clients.deletedAt))).where(and(eq(patients.id, input.patientId), eq(patients.practiceId, ctx.practiceId), isNull(patients.deletedAt))).for("share", { of: patients }).limit(1);
+    const [patient] = await ctx.db.select(patientSelection).from(patients).innerJoin(clients, and(eq(clients.id, patients.clientId), eq(clients.practiceId, ctx.practiceId), isNull(clients.deletedAt))).where(and(eq(patients.id, input.patientId), eq(patients.practiceId, ctx.practiceId), isNull(patients.deletedAt))).for("share").limit(1);
     if (!patient) throw new TRPCError({ code: "NOT_FOUND", message: "Patient not found." });
     await ctx.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`assistant-document:${ctx.practiceId}:${ctx.user.id}`}, 0))`);
     const payload = { patientHash: fingerprint(patient), plan: input, noteId: randomUUID(), labIds: input.findings.map(() => randomUUID()) };
@@ -58,7 +58,7 @@ export const assistantDocumentsRouter = createRouter({
     if (draft.status === "completed") return { ...(draft.result as { patientId: string; noteId: string; labIds: string[] }), replay: true };
     if (draft.status !== "pending" || draft.expiresAt <= new Date()) throw new TRPCError({ code: "CONFLICT", message: "Review expired; please review again." });
     const { plan, noteId, labIds, patientHash } = storedPlan.parse(draft.plan);
-    const [patient] = await ctx.db.select(patientSelection).from(patients).innerJoin(clients, and(eq(clients.id, patients.clientId), eq(clients.practiceId, ctx.practiceId), isNull(clients.deletedAt))).where(and(eq(patients.id, plan.patientId), eq(patients.practiceId, ctx.practiceId), isNull(patients.deletedAt))).for("share", { of: patients }).limit(1);
+    const [patient] = await ctx.db.select(patientSelection).from(patients).innerJoin(clients, and(eq(clients.id, patients.clientId), eq(clients.practiceId, ctx.practiceId), isNull(clients.deletedAt))).where(and(eq(patients.id, plan.patientId), eq(patients.practiceId, ctx.practiceId), isNull(patients.deletedAt))).for("share").limit(1);
     if (!patient || fingerprint(patient) !== patientHash) throw new TRPCError({ code: "CONFLICT", message: "Patient details changed. Review again." });
     const note = await createPatientChartNote(ctx, patientNoteCreateInput.parse({ patientId: plan.patientId, operationId: noteId, noteType: "general", content: documentChartText(plan) }));
     const createdIds: string[] = [];
