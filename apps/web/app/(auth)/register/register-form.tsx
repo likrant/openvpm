@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -107,6 +107,8 @@ export default function RegisterForm(props: RegisterFormProps) {
 /** Resolve browser-only attribution before mounting any registration UI or events. */
 function RegistrationEntry(props: RegisterFormProps) {
   const tr = useTranslations("registerRegisterForm");
+  const locale = useLocale();
+  const countryNames = new Intl.DisplayNames([locale], { type: "region" });
   const router = useRouter();
   const searchParams = useSearchParams();
   const [ready, setReady] = useState(false);
@@ -773,7 +775,7 @@ function RegisterPageInner({
                 <option value="">{tr("chooseYourClinicCountry")}</option>
                 {CLINIC_REGION_OPTIONS.map((option) => (
                   <option key={option.code} value={option.code}>
-                    {option.label}
+                    {countryNames.of(option.code) ?? option.label}
                   </option>
                 ))}
                 <option value="OTHER">{tr("anotherCountry")}</option>
