@@ -29,6 +29,11 @@ describe("assistant proposal boundary", () => {
     expect(hasIncompleteDocumentCoverage(1, [{ fileNumber: 2 }])).toBe(true);
     expect(hasIncompleteDocumentCoverage(0, [])).toBe(false);
   });
+  it("preserves a document date as source text without normalizing it", () => {
+    const document = { fileNumber: 1, type: "blood_count", title: "Synthetic sample", ownerName: null, patientName: null, sourceDate: "03.04.2022", findings: [], uncertainty: [] };
+    expect(assistantProposalSchema.parse({ ...proposal, documents: [document] }).documents[0]?.sourceDate).toBe("03.04.2022");
+    expect(assistantProposalSchema.parse({ ...proposal, documents: [{ ...document, sourceDate: null }] }).documents[0]?.sourceDate).toBeNull();
+  });
   it("routes supported document types using server-owned rules", () => {
     expect(documentDestination("urinalysis")).toBe("lab_results");
     expect(documentDestination("blood_chemistry")).toBe("lab_results");

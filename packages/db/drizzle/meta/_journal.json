@@ -883,6 +883,13 @@
       "when": 1797708889700,
       "tag": "0125_assistant_registration",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797717923191,
+      "tag": "0126_assistant_documents",
+      "breakpoints": true
     }
   ]
 }

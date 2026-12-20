@@ -13,6 +13,7 @@ export const assistantProposalSchema = z.object({
     title: z.string().max(200),
     ownerName: z.string().max(200).nullable(),
     patientName: z.string().max(200).nullable(),
+    sourceDate: z.string().max(120).nullable(),
     findings: z.array(z.object({ label: z.string().max(160), value: z.string().max(300), unit: z.string().max(80).nullable(), reference: z.string().max(160).nullable(), page: z.number().int().positive().nullable() }).strict()).max(40),
     uncertainty: z.array(z.string().max(300)).max(12),
   }).strict()).max(3),

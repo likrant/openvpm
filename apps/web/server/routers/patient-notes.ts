@@ -42,79 +42,17 @@ async function lockPatient(
     throw new TRPCError({ code: "NOT_FOUND", message: "Patient not found." });
 }
 
-export const patientNotesRouter = createRouter({
-  list: protectedProcedure
-    .use(requireRole("admin", "veterinarian", "technician", "viewer"))
-    .input(
-      z.object({
-        patientId: uuidInput,
-        cursor: z
-          .object({ createdAt: z.date(), id: uuidInput })
-          .optional(),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      await lockPatient(ctx.db, ctx.practiceId, input.patientId);
-      const rows = await ctx.db
-        .select({
-          id: clinicalNotes.id,
-          noteType: clinicalNotes.noteType,
-          content: clinicalNotes.content,
-          createdAt: clinicalNotes.createdAt,
-          authorName: users.name,
-        })
-        .from(clinicalNotes)
-        .leftJoin(
-          users,
-          and(
-            eq(users.id, clinicalNotes.authorId),
-            eq(users.practiceId, ctx.practiceId),
-          ),
-        )
-        .where(
-          and(
-            eq(clinicalNotes.practiceId, ctx.practiceId),
-            eq(clinicalNotes.patientId, input.patientId),
-            eq(clinicalNotes.isChartNote, true),
-            isNull(clinicalNotes.deletedAt),
-            input.cursor
-              ? or(
-                  lt(clinicalNotes.createdAt, input.cursor.createdAt),
-                  and(
-                    eq(clinicalNotes.createdAt, input.cursor.createdAt),
-                    lt(clinicalNotes.id, input.cursor.id),
-                  ),
-                )
-              : undefined,
-          ),
-        )
-        .orderBy(desc(clinicalNotes.createdAt), desc(clinicalNotes.id))
-        .limit(26);
-      const items = rows.slice(0, 25);
-      const last = items.at(-1);
-      return {
-        items,
-        nextCursor:
-          rows.length > 25 && last
-            ? { createdAt: last.createdAt, id: last.id }
-            : undefined,
-      };
-    }),
-  create: protectedProcedure
-    .use(requireRole("admin", "veterinarian"))
-    .input(
-      z.object({
-        patientId: uuidInput,
-        operationId: uuidInput,
-        noteType: z.enum(PATIENT_NOTE_TYPES),
-        content: z
-          .string()
-          .trim()
-          .min(1, "Enter a note.")
-          .max(PATIENT_NOTE_MAX_LENGTH),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
+export const patientNoteCreateInput = z.object({
+  patientId: uuidInput,
+  operationId: uuidInput,
+  noteType: z.enum(PATIENT_NOTE_TYPES),
+  content: z.string().trim().min(1, "Enter a note.").max(PATIENT_NOTE_MAX_LENGTH),
+});
+
+export async function createPatientChartNote(
+  ctx: { db: Database; practiceId: string; user: { id: string } },
+  input: z.infer<typeof patientNoteCreateInput>,
+) {
       try {
         // The request already runs in a tenant transaction. The patient lock also
         // serializes this append against patient deletion and merge operations.
@@ -177,5 +115,68 @@ export const patientNotesRouter = createRouter({
           message: "Unable to save the chart note. Please retry.",
         });
       }
+}
+
+export const patientNotesRouter = createRouter({
+  list: protectedProcedure
+    .use(requireRole("admin", "veterinarian", "technician", "viewer"))
+    .input(
+      z.object({
+        patientId: uuidInput,
+        cursor: z
+          .object({ createdAt: z.date(), id: uuidInput })
+          .optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      await lockPatient(ctx.db, ctx.practiceId, input.patientId);
+      const rows = await ctx.db
+        .select({
+          id: clinicalNotes.id,
+          noteType: clinicalNotes.noteType,
+          content: clinicalNotes.content,
+          createdAt: clinicalNotes.createdAt,
+          authorName: users.name,
+        })
+        .from(clinicalNotes)
+        .leftJoin(
+          users,
+          and(
+            eq(users.id, clinicalNotes.authorId),
+            eq(users.practiceId, ctx.practiceId),
+          ),
+        )
+        .where(
+          and(
+            eq(clinicalNotes.practiceId, ctx.practiceId),
+            eq(clinicalNotes.patientId, input.patientId),
+            eq(clinicalNotes.isChartNote, true),
+            isNull(clinicalNotes.deletedAt),
+            input.cursor
+              ? or(
+                  lt(clinicalNotes.createdAt, input.cursor.createdAt),
+                  and(
+                    eq(clinicalNotes.createdAt, input.cursor.createdAt),
+                    lt(clinicalNotes.id, input.cursor.id),
+                  ),
+                )
+              : undefined,
+          ),
+        )
+        .orderBy(desc(clinicalNotes.createdAt), desc(clinicalNotes.id))
+        .limit(26);
+      const items = rows.slice(0, 25);
+      const last = items.at(-1);
+      return {
+        items,
+        nextCursor:
+          rows.length > 25 && last
+            ? { createdAt: last.createdAt, id: last.id }
+            : undefined,
+      };
     }),
+  create: protectedProcedure
+    .use(requireRole("admin", "veterinarian"))
+    .input(patientNoteCreateInput)
+    .mutation(async ({ ctx, input }) => createPatientChartNote(ctx, input)),
 });
