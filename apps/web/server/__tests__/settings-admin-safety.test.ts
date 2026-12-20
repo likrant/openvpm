@@ -141,6 +141,11 @@ afterEach(() => {
 });
 
 describe("settings admin stale target safety", () => {
+  it("rejects clinic-admin attempts to grant private paid features", async () => {
+    const db = createDb();
+    await expect(callerWithDb(db).updatePractice({ privateLicenseTier: 1 } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
   it("updates the explicit ambulatory profile without replacing other settings", async () => {
     const ambulatoryWorkspace = {
       enabled: true,

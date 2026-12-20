@@ -154,10 +154,10 @@ describe("lab result clinical safety contract", () => {
     const router = read("server/routers/records.ts");
     const creation = sourceSection(
       router,
-      "createLabResult: protectedProcedure",
-      "updateLabResultStatus: protectedProcedure",
+      "export async function createLabResultRecord(",
+      "export const recordsRouter = createRouter({",
     );
-
+    expect(router).toContain("createLabResultRecord(ctx, input)");
     expect(creation).toContain("input.replacesLabResultId && ctx.user.role");
     expect(router).toContain(
       "input.replacesLabResultId && !input.resultValue?.trim()",

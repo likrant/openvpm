@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { privateClinicPolicyEnabled } from "@/lib/billing/clinic-paid-features";
 import {
   openvpmBrand,
   renderWelcomeEmail,
@@ -197,6 +198,9 @@ interface EmailDispatchOptions {
 async function dispatchEmail(
   options: EmailDispatchOptions,
 ): Promise<EmailProviderEvidence> {
+  if (privateClinicPolicyEnabled()) {
+    return { success: false, provider: "resend", outcome: "definite_failure", failureCode: "provider_unavailable", error: "Email sending is disabled on this server." };
+  }
   const demoMode = emailDemoMode();
   // Demo/QA environments must remain non-delivering even when Preview inherits
   // a real provider key from the hosted project configuration.
@@ -351,6 +355,7 @@ async function dispatchEmail(
  * configuration failure); only the explicit local/demo fallback is console.
  */
 export function verificationEmailProvider(): EmailProvider {
+  if (privateClinicPolicyEnabled()) return "resend";
   if (emailDemoMode()) return "console";
   if (getResend()) return "resend";
   return billingEnforced() ? "resend" : "console";

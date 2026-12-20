@@ -583,6 +583,15 @@ describe("independent ledger reservation", () => {
 });
 
 describe("durable SMS dispatch", () => {
+  it("blocks both new and retry SMS for a free clinic before provider access", async () => {
+    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");
+    try {
+      expect(await sendSms(sendOptions())).toMatchObject({ success: false });
+      expect(await resendSmsAttempt({ practiceId: PRACTICE_ID, attemptId: "attempt", idempotencyKey: "retry", actorUserId: "user" })).toMatchObject({ success: false });
+      expect(mocks.providerSend).not.toHaveBeenCalled();
+      expect(mocks.resolveMessagingTransport).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
   it("blocks a held practice before resolving a sender or reserving delivery", async () => {
     mocks.practiceAllowsExternalSideEffects.mockResolvedValueOnce(false);
 

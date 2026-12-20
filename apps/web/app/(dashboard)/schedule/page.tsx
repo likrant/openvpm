@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useState, useRef, useEffect, useId, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
+import { useVoiceCommand } from "@/lib/assistant/voice-handoff";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -2523,6 +2524,11 @@ function SchedulePageContent() {
   );
   const [view, setView] = useState<CalendarView>("day");
   const [doctorFilter, setDoctorFilter] = useState<string>("all");
+  useVoiceCommand(["schedule"], command => {
+    setCurrentDate(startOfCalendarDay(new Date()));
+    if (command.scheduleScope === "all" && userRole === "admin") setDoctorFilter("all");
+    else if (command.scheduleScope === "mine" && session?.user?.id) setDoctorFilter(session.user.id);
+  });
   const [locationFilter, setLocationFilter] = useState<string>("all");
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [showBookingForm, setShowBookingForm] = useState(false);
@@ -2906,6 +2912,7 @@ function SchedulePageContent() {
               className="h-11 w-full min-w-0 appearance-none rounded-md border border-input bg-background pl-8 pr-8 text-xs focus:outline-none focus:ring-2 focus:ring-ring sm:h-9 sm:w-auto"
             >
               <option value="all">{tr("allDoctors")}</option>
+              {doctorFilter !== "all" && doctorFilter === session?.user?.id && !doctors?.some(doc => doc.id === doctorFilter) && <option value={doctorFilter}>{session.user.name}</option>}
               {doctors?.map((doc) => (
                 <option key={doc.id} value={doc.id}>
                   {providerDisplayName(doc.name)}

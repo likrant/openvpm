@@ -18,6 +18,7 @@ import { DemoConversionBar } from "@/components/demo/demo-conversion-bar";
 import { DemoFunnelTracker } from "@/components/demo/demo-funnel-tracker";
 import { RecoveryReviewBanner } from "@/components/layout/recovery-review-banner";
 import { UsageWarningBanner } from "@/components/layout/usage-warning-banner";
+import { FloatingAssistant } from "@/components/assistant/floating-assistant";
 
 export default function DashboardLayout({
   children,
@@ -100,6 +101,7 @@ export default function DashboardLayout({
               <ErrorBoundary>{children}</ErrorBoundary>
             </main>
           </div>
+          <FloatingAssistant />
           <CommandSearch
             open={searchOpen}
             onClose={() => setSearchOpen(false)}

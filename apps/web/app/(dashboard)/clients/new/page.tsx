@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useVoiceCommand, useVoiceFormDirty, mergeVoiceFields } from "@/lib/assistant/voice-handoff";
 import { useSession } from "next-auth/react";
 import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -108,10 +109,21 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
     state: "",
     zip: "",
   });
+  const [voiceUsed, setVoiceUsed] = useState(false);
+  const submitInFlight = useRef(false);
+  const duplicateSearch = trpc.assistantRegistration.search.useMutation();
   const [smsConsent, setSmsConsent] = useState(false);
   const [preferredContactMethod, setPreferredContactMethod] =
     useState<ClientContactMethod>("phone");
   const [error, setError] = useState<string | null>(null);
+  useVoiceFormDirty(Object.values(form).some(value => !!value.trim()) || smsConsent || preferredContactMethod !== "phone");
+  useVoiceCommand(["client_new", "fill_client"], command => {
+    setVoiceUsed(true);
+    const values = Object.fromEntries(Object.entries(command.client).filter(([, value]) => value !== null)) as Partial<typeof form>;
+    const next = mergeVoiceFields(form, values, () => window.confirm(tr("voiceReplaceFields")));
+    setForm(next);
+    if (next.phone !== form.phone) { setSmsConsent(false); setPreferredContactMethod(current => current === "sms" ? "phone" : current); }
+  });
 
   const createClient = trpc.clients.create.useMutation({
     onSuccess: async (client) => {
@@ -148,7 +160,7 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
     (!smsConsent || smsPhoneValid) &&
     (preferredContactMethod !== "sms" || (smsConsent && smsPhoneValid));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -169,7 +181,18 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
       return;
     }
 
-    createClient.mutate({
+    if (submitInFlight.current) return;
+    submitInFlight.current = true;
+    try {
+    if (voiceUsed) {
+      try {
+        const searches = await Promise.all([duplicateSearch.mutateAsync({ query: `${form.firstName.trim()} ${form.lastName.trim()}` }), ...(form.phone.trim().length >= 2 ? [duplicateSearch.mutateAsync({ query: form.phone.trim() })] : [])]);
+        const matches = [...new Map(searches.flatMap(result => result.clientMatches).map(client => [client.id, client])).values()];
+        if (matches.length && !window.confirm(`${tr("voiceDuplicates")}\n${matches.map(client => `${client.firstName} ${client.lastName}${client.phone ? ` · ${client.phone}` : ""}`).join("\n")}`)) return;
+      } catch { setError(tr("voiceDuplicateError")); return; }
+    }
+
+    await createClient.mutateAsync({
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       email: form.email.trim() || undefined,
@@ -181,6 +204,8 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
       preferredContactMethod,
       smsConsent,
     });
+    } catch { /* The mutation reports its own error. */ }
+    finally { submitInFlight.current = false; }
   };
 
   const updateField = (field: keyof typeof form, value: string) => {
@@ -399,7 +424,7 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
         </div>
 
         <div className="flex gap-3 pt-4">
-          <Button type="submit" disabled={!canSubmit || createClient.isPending}>
+          <Button type="submit" disabled={!canSubmit || createClient.isPending || duplicateSearch.isPending}>
             {createClient.isPending ? tr("creating") : tr("createClient")}
           </Button>
           <Button
