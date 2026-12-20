@@ -1,12 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { CheckCircle2, FileSignature, Loader2, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
+import { stockConsentTemplateSlug } from "@/lib/consult/consent-form-localization";
 import {
   CONSENT_BODY_MAX_LENGTH,
   CONSENT_TITLE_MAX_LENGTH,
@@ -29,6 +30,13 @@ export function ConsentSign({
   appointmentId?: string;
 }) {
   const tr = useTranslations("recordsConsentSign");
+  const templates = useTranslations("consentTemplates");
+  const formCopy = useCallback((form: { slug: string; title: string; body: string }) => {
+    const slug = stockConsentTemplateSlug(form);
+    return slug
+      ? { title: templates(`${slug}.title`), body: templates(`${slug}.body`) }
+      : { title: form.title, body: form.body };
+  }, [templates]);
   const [open, setOpen] = useState(false);
   const [formId, setFormId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -52,17 +60,19 @@ export function ConsentSign({
     const first = forms.data?.[0];
     if (first) {
       setFormId(first.id);
-      setTitle(first.title);
-      setBodyText(first.body);
+      const copy = formCopy(first);
+      setTitle(copy.title);
+      setBodyText(copy.body);
     }
-  }, [open, formId, forms.data]);
+  }, [open, formId, forms.data, formCopy]);
 
   function handleFormChange(nextId: string) {
     const form = forms.data?.find((row) => row.id === nextId);
     if (!form) return;
     setFormId(form.id);
-    setTitle(form.title);
-    setBodyText(form.body);
+    const copy = formCopy(form);
+    setTitle(copy.title);
+    setBodyText(copy.body);
   }
 
   const consents = trpc.records.listConsents.useQuery(
@@ -165,7 +175,7 @@ export function ConsentSign({
                       >
                         {forms.data.map((form) => (
                           <option key={form.id} value={form.id}>
-                            {form.title}
+                            {formCopy(form).title}
                           </option>
                         ))}
                       </select>
