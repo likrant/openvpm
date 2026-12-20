@@ -154,6 +154,7 @@ function AssistantPanel({ userId }: { userId: string }) {
         if (target !== pathname && hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return;
         dispatchVoiceCommand(command);
         if (target !== pathname) router.push(target);
+        setOpen(false);
       } else if (p.navigation && p.navigation.kind !== "none" && files.length === 0) setError(t("voiceUnavailable"));
     } catch { setError(t("requestError")); }
   }
