@@ -594,8 +594,8 @@
   },
   "patientsNew": {
     "voiceSexUnknown": "Dejar sin especificar sexo y estado de esterilización",
-    "voiceSexMaleReview": "Se mencionó un macho. Seleccione un valor solo si se conoce el estado de castración.",
-    "voiceSexFemaleReview": "Se mencionó una hembra. Seleccione un valor solo si se conoce el estado de esterilización.",
+    "voiceSexMaleReview": "Se mencionó un macho. Por defecto se selecciona no castrado; verifíquelo.",
+    "voiceSexFemaleReview": "Se mencionó una hembra. Por defecto se selecciona no esterilizada; verifíquelo.",
     "voiceDuplicates": "Se encontraron posibles coincidencias. ¿Crear otra ficha de todos modos?",
     "voiceDuplicateError": "No se pudieron comprobar los duplicados. Inténtelo de nuevo.",
     "voiceReplaceFields": "¿Reemplazar los campos existentes con los valores dictados?",
@@ -6402,6 +6402,13 @@
     }
   },
   "floatingAssistant": {
+    "launcherLabel": "Asistente de IA",
+    "chatNewHint": "¿Nuevo paciente o tarea? Inicie un chat nuevo.",
+    "micListening": "Escuchando…",
+    "micStarting": "Conectando el micrófono…",
+    "micPaused": "Grabación en pausa",
+    "micInterrupted": "Grabación interrumpida. Revise el micrófono.",
+    "micNoSound": "No se detecta sonido. Revise el micrófono.",
     "displayMale": "Macho",
     "displayFemale": "Hembra",
     "displayNeuteredMale": "Macho (castrado)",

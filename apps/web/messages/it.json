@@ -594,8 +594,8 @@
   },
   "patientsNew": {
     "voiceSexUnknown": "Lascia non specificati sesso e stato di sterilizzazione",
-    "voiceSexMaleReview": "È stato indicato un maschio. Seleziona un valore solo se lo stato di castrazione è noto.",
-    "voiceSexFemaleReview": "È stata indicata una femmina. Seleziona un valore solo se lo stato di sterilizzazione è noto.",
+    "voiceSexMaleReview": "È stato indicato un maschio. Per impostazione predefinita è selezionato non castrato: verifica.",
+    "voiceSexFemaleReview": "È stata indicata una femmina. Per impostazione predefinita è selezionata non sterilizzata: verifica.",
     "voiceDuplicates": "Sono state trovate possibili corrispondenze. Creare comunque un’altra scheda?",
     "voiceDuplicateError": "Impossibile verificare i duplicati. Riprova.",
     "voiceReplaceFields": "Sostituire i campi compilati con i valori dettati?",
@@ -6402,6 +6402,13 @@
     }
   },
   "floatingAssistant": {
+    "launcherLabel": "Assistente AI",
+    "chatNewHint": "Nuovo paziente o attività? Avvia una nuova chat.",
+    "micListening": "In ascolto…",
+    "micStarting": "Connessione del microfono…",
+    "micPaused": "Registrazione in pausa",
+    "micInterrupted": "Registrazione interrotta. Controlla il microfono.",
+    "micNoSound": "Nessun suono rilevato. Controlla il microfono.",
     "displayMale": "Maschio",
     "displayFemale": "Femmina",
     "displayNeuteredMale": "Maschio (castrato)",

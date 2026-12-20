@@ -594,8 +594,8 @@
   },
   "patientsNew": {
     "voiceSexUnknown": "Nu specificați sexul și starea sterilizării",
-    "voiceSexMaleReview": "A fost menționat un mascul. Selectați numai dacă starea castrării este cunoscută.",
-    "voiceSexFemaleReview": "A fost menționată o femelă. Selectați numai dacă starea sterilizării este cunoscută.",
+    "voiceSexMaleReview": "A fost menționat un mascul. Implicit este selectat necastrat; verificați.",
+    "voiceSexFemaleReview": "A fost menționată o femelă. Implicit este selectat nesterilizată; verificați.",
     "voiceDuplicates": "Au fost găsite posibile potriviri. Creați încă o fișă?",
     "voiceDuplicateError": "Nu s-au putut verifica duplicatele. Încercați din nou.",
     "voiceReplaceFields": "Înlocuiți câmpurile completate cu valorile dictate?",
@@ -6402,6 +6402,13 @@
     }
   },
   "floatingAssistant": {
+    "launcherLabel": "Asistent AI",
+    "chatNewHint": "Pacient sau sarcină nouă? Începeți un chat nou.",
+    "micListening": "Ascult…",
+    "micStarting": "Se conectează microfonul…",
+    "micPaused": "Înregistrare întreruptă",
+    "micInterrupted": "Înregistrarea a fost întreruptă. Verificați microfonul.",
+    "micNoSound": "Nu se aude sunet. Verificați microfonul.",
     "displayMale": "Mascul",
     "displayFemale": "Femelă",
     "displayNeuteredMale": "Mascul (castrat)",

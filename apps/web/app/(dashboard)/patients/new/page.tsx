@@ -119,11 +119,12 @@ function NewPatientForm() {
     const values = Object.fromEntries(Object.entries(command.patient).filter(([, value]) => value !== null)) as Partial<typeof form>;
     if (values.dob && !isValidClinicalDateInput(values.dob)) delete values.dob;
     if (command.species) values.species = command.species;
-    const explicitSex = voicePatientSexForForm(command.sex);
-    if (explicitSex) { values.sex = explicitSex; setVoiceSexReview(null); }
-    else if (command.sex === "male" || command.sex === "female") setVoiceSexReview(command.sex);
+    const proposedSex = voicePatientSexForForm(command.sex);
+    if (proposedSex) values.sex = proposedSex;
     const base = command.kind === "patient_new" && !form.name && !form.clientId ? { ...form, species: "" } : form;
-    setForm(mergeVoiceFields(base, values, () => window.confirm(tr("voiceReplaceFields"))));
+    const next = mergeVoiceFields(base, values, () => window.confirm(tr("voiceReplaceFields")));
+    setForm(next);
+    if (next !== base && proposedSex && next.sex === proposedSex) setVoiceSexReview(proposedSex === "male" || proposedSex === "female" ? proposedSex : null);
   });
   const [clientSearch, setClientSearch] = useState("");
   useVoiceFormDirty(!!voiceSexReview || !!clientSearch.trim() || !!form.clientId || !!form.name || !!form.breed || !!form.sex || !!form.dob || !!form.color || !!form.microchipNumber || (form.species !== "canine" && !!form.species));
@@ -190,7 +191,6 @@ function NewPatientForm() {
   });
 
   const canSubmit =
-    !voiceSexReview &&
     !!form.clientId &&
     !!form.species &&
     isRequiredPatientTextValid(form.name, PATIENT_NAME_MAX_LENGTH) &&

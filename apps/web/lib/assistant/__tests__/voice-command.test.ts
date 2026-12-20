@@ -14,9 +14,9 @@ describe("voice command boundaries", () => {
     expect(authorizeVoiceCommand({ ...command, kind: "schedule", scheduleScope: "all" }, "admin", "other", false)?.kind).toBe("schedule");
     expect(authorizeVoiceCommand(command, "admin", "other", true)).toBeNull();
   });
-  it("does not infer reproductive status from a plain sex", () => {
-    expect(voicePatientSexForForm("male")).toBeNull();
-    expect(voicePatientSexForForm("female")).toBeNull();
+  it("uses the requested intact default for a plain sex", () => {
+    expect(voicePatientSexForForm("male")).toBe("male");
+    expect(voicePatientSexForForm("female")).toBe("female");
     expect(voicePatientSexForForm("male_neutered")).toBe("male_neutered");
     expect(voicePatientSexForForm("female_spayed")).toBe("female_spayed");
   });

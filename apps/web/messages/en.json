@@ -594,8 +594,8 @@
   },
   "patientsNew": {
     "voiceSexUnknown": "Leave sex and reproductive status unspecified",
-    "voiceSexMaleReview": "Male was mentioned; choose a status only if neutering is known.",
-    "voiceSexFemaleReview": "Female was mentioned; choose a status only if spaying is known.",
+    "voiceSexMaleReview": "Male was mentioned. Not neutered is selected by default; please check.",
+    "voiceSexFemaleReview": "Female was mentioned. Not spayed is selected by default; please check.",
     "voiceDuplicates": "Possible matching records were found. Create another anyway?",
     "voiceDuplicateError": "Could not check possible duplicates. Please retry.",
     "voiceReplaceFields": "Replace existing fields with the dictated values?",
@@ -6402,6 +6402,13 @@
     }
   },
   "floatingAssistant": {
+    "launcherLabel": "AI assistant",
+    "chatNewHint": "New patient or task? Start a new chat.",
+    "micListening": "Listening…",
+    "micStarting": "Connecting microphone…",
+    "micPaused": "Recording paused",
+    "micInterrupted": "Recording interrupted. Check your microphone.",
+    "micNoSound": "No sound detected. Check your microphone.",
     "displayMale": "Male",
     "displayFemale": "Female",
     "displayNeuteredMale": "Male (neutered)",

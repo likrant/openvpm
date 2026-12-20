@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { clearVoiceCommand, dispatchVoiceCommand, hasUnsavedVoiceForm } from "@/lib/assistant/voice-handoff";
 import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
-import { Camera, FilePlus2, Mic, Send, Square, X } from "lucide-react";
+import { Camera, FilePlus2, MessageSquarePlus, Mic, Send, Sparkles, Square, X } from "lucide-react";
 import Link from "next/link";
 import { trpc } from "@/lib/trpc";
 import { rethrowForRecorder, useScribeRecorder } from "@/lib/scribe/use-scribe-recorder";
@@ -169,9 +169,12 @@ function AssistantPanel({ userId }: { userId: string }) {
   return <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden">
     <section hidden={!open} aria-label={t("title")} className={`${open ? "flex" : "hidden"} h-[min(650px,calc(100dvh-6rem))] w-[min(440px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl`}>
       <header className="flex items-center justify-between border-b border-border p-3"><strong>{t("title")}</strong><button type="button" aria-label={t("close")} onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></header>
-      <div className="flex gap-2 border-b border-border p-2 text-sm">
-        <button type="button" className="rounded border px-2 py-1 disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={newChat}>{t("chatNew")}</button>
-        <button type="button" className="rounded border px-2 py-1 disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => setShowHistory(value => !value)}>{t("chatHistory")}</button>
+      <div className="space-y-1.5 border-b border-border p-2 text-sm">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" title={t("chatNewHint")} className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-medium text-primary disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={newChat}><MessageSquarePlus aria-hidden="true" className="h-4 w-4" />{t("chatNew")}</button>
+          <button type="button" className="rounded-md border px-2.5 py-1.5 disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => setShowHistory(value => !value)}>{t("chatHistory")}</button>
+        </div>
+        <p className="text-xs text-muted-foreground">{t("chatNewHint")}</p>
       </div>
       {showHistory && <div className="max-h-44 overflow-y-auto border-b p-2 text-sm"><p>{t("chatRetention")}</p>{chatList.isLoading && <p>{t("regLoading")}</p>}{chatList.error && <p role="alert">{t("requestError")}</p>}{chatList.data?.map(item => <div key={item.id} className="flex gap-2 py-1"><button type="button" className="min-w-0 flex-1 truncate text-left underline" onClick={() => { if (!canSwitch()) return; setText(""); setFiles([]); setMessages([]); setProposal(null); selectChat(item.id); setShowHistory(false); }}>{item.title || t("documentSent")}</button><button type="button" className="underline" disabled={deleteChat.isPending} onClick={async () => { if (!window.confirm(t("chatDeleteConfirm"))) return; try { await deleteChat.mutateAsync({ id: item.id }); if (chatId === item.id) { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); } await chatList.refetch(); } catch { setError(t("requestError")); } }}>{t("remove")}</button></div>)}</div>}
       <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
@@ -188,18 +191,23 @@ function AssistantPanel({ userId }: { userId: string }) {
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         {recorder.error && <p role="alert" className="text-xs text-destructive">{recorder.error}</p>}
         {recorder.failed && <div className="text-xs text-destructive">{t("audioFailed")} <button type="button" className="underline" onClick={recorder.retry}>{t("retry")}</button></div>}
-        {recorder.busy && <p className="text-xs text-primary">{recording ? t("recording") : t("transcribing")}</p>}
+        {recording && <div role="status" aria-live="polite" className="flex items-center gap-3 rounded-lg border border-red-500/60 bg-red-500/10 px-3 py-2 text-sm">
+          <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full bg-red-500 motion-safe:animate-pulse" />
+          <div className="min-w-0 flex-1"><p className="font-semibold text-red-500">{recorder.interrupted ? t("micInterrupted") : recorder.status === "starting" ? t("micStarting") : recorder.status === "paused" ? t("micPaused") : t("micListening")}</p>{recorder.hearingNothing && <p className="text-xs text-muted-foreground">{t("micNoSound")}</p>}</div>
+          <span aria-hidden="true" className="font-mono text-xs tabular-nums">{Math.floor(recorder.elapsedSeconds / 60)}:{String(recorder.elapsedSeconds % 60).padStart(2, "0")}</span>
+        </div>}
+        {!recording && recorder.busy && <p role="status" className="text-xs text-primary">{t("transcribing")}</p>}
         <textarea disabled={reviewActive} value={text} onChange={event => setText(event.target.value)} maxLength={12000} rows={3} placeholder={t("placeholder")} className="w-full resize-none rounded-md border border-input bg-background p-2 text-sm" />
         <div className="flex items-center gap-2">
           <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,application/pdf" multiple onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
           <input ref={cameraInput} hidden type="file" accept="image/jpeg,image/png" capture="environment" onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
           <button type="button" aria-label={t("attach")} title={t("attach")} className="rounded-md border p-2 disabled:opacity-50" disabled={reviewActive} onClick={() => fileInput.current?.click()}><FilePlus2 className="h-5 w-5" /></button>
           <button type="button" aria-label={t("camera")} title={t("camera")} className="rounded-md border p-2 disabled:opacity-50" disabled={reviewActive} onClick={() => cameraInput.current?.click()}><Camera className="h-5 w-5" /></button>
-          <button type="button" aria-label={recording ? t("stop") : t("start")} title={recording ? t("stop") : t("start")} className="rounded-full bg-primary p-3 text-primary-foreground disabled:opacity-50" disabled={reviewActive || (!recording && (!availability.data?.enabled || !availability.data?.canRecord || recorder.busy))} onClick={() => { if (recording) { setAutoSend(true); recorder.stop(); } else { setAutoSend(false); void recorder.start(); } }}>{recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
+          <button type="button" aria-label={recording ? t("stop") : t("start")} title={recording ? t("stop") : t("start")} className={`rounded-full p-3 text-primary-foreground disabled:opacity-50 ${recording ? "bg-red-600" : "bg-primary"}`} disabled={reviewActive || (!recording && (!availability.data?.enabled || !availability.data?.canRecord || recorder.busy))} onClick={() => { if (recording) { setAutoSend(true); recorder.stop(); } else { setAutoSend(false); void recorder.start(); } }}>{recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
           <button type="button" aria-label={t("send")} className="ml-auto rounded-md bg-primary p-2 text-primary-foreground disabled:opacity-50" disabled={prepare.isPending || recorder.busy || reviewActive || (!!chatId && (chat.isLoading || !!chat.error)) || (!text.trim() && !files.length)} onClick={() => void send()}><Send className="h-5 w-5" /></button>
         </div>
       </div>
     </section>
-    <button type="button" aria-label={t("open")} aria-expanded={open} onClick={() => setOpen(!open)} className="relative flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><Mic className="h-6 w-6" />{recording && <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-red-500" />}</button>
+    <button type="button" aria-label={t("open")} title={t("open")} aria-expanded={open} onClick={() => setOpen(!open)} className="relative inline-flex min-h-14 items-center gap-2 rounded-full bg-primary px-4 font-medium text-primary-foreground shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><Sparkles aria-hidden="true" className="h-5 w-5" /><span>{t("launcherLabel")}</span><Mic aria-hidden="true" className="h-5 w-5" />{recording && <span className="absolute right-0 top-0 h-3.5 w-3.5 rounded-full bg-red-500 motion-safe:animate-pulse" />}</button>
   </div>;
 }
