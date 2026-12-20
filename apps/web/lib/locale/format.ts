@@ -16,6 +16,10 @@ const COUNTRY_LOCALE: Record<string, string> = {
   CA: "en-CA",
   AU: "en-AU",
   IT: "it-IT",
+  UA: "uk-UA",
+  RO: "ro-RO",
+  MD: "ro-MD",
+  ES: "es-ES",
   JP: "ja-JP",
   MX: "es-MX",
 };
@@ -67,6 +71,16 @@ export interface RegionDefaults {
 /** Defaults applied when a practice picks a country (onboarding / settings). */
 export function regionDefaults(country?: string | null): RegionDefaults {
   switch ((country ?? "US").toUpperCase()) {
+    case "UA":
+      return { currency: "uah", taxRatePercent: "20.00", timezone: "Europe/Kyiv" };
+    case "RO":
+      return { currency: "ron", taxRatePercent: "21.00", timezone: "Europe/Bucharest" };
+    case "MD":
+      return { currency: "mdl", taxRatePercent: "20.00", timezone: "Europe/Chisinau" };
+    case "IT":
+      return { currency: "eur", taxRatePercent: "22.00", timezone: "Europe/Rome" };
+    case "ES":
+      return { currency: "eur", taxRatePercent: "21.00", timezone: "Europe/Madrid" };
     case "GB":
       return { currency: "gbp", taxRatePercent: "20.00", timezone: "Europe/London" };
     case "IE":
