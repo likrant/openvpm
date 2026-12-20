@@ -1,3 +1,4 @@
+import { clinicPaidFeaturesAllowed, CLINIC_PAID_FEATURES_MESSAGE } from "@/lib/billing/clinic-paid-features";
 import { allottedPreviewState, PREVIEW_ENDED, PREVIEW_TRIAL_ONLY } from "@/lib/billing/preview-allotments";
 import { createHash } from "node:crypto";
 import {
@@ -1315,6 +1316,9 @@ async function dispatchWinner(
 async function dispatchPreparedSms(
   prepared: PreparedDispatch,
 ): Promise<SmsDispatchResult> {
+  if (!clinicPaidFeaturesAllowed(prepared.practiceId)) {
+    return failure(CLINIC_PAID_FEATURES_MESSAGE);
+  }
   const hostedBilling = billingEnforced();
   const demoMode = envFlagEnabled("NEXT_PUBLIC_DEMO_MODE");
   const hostedExternalSend = hostedBilling && !demoMode;
@@ -1395,6 +1399,7 @@ async function dispatchPreparedSms(
 async function sendSmsInternal(
   options: SmsSendOptions,
 ): Promise<SmsDispatchResult> {
+  if (!clinicPaidFeaturesAllowed(options.practiceId)) return failure(CLINIC_PAID_FEATURES_MESSAGE);
   const recipient = normalizeE164(options.to);
   if (!recipient) {
     return failure(
@@ -1745,6 +1750,7 @@ export async function resendSmsAttempt(options: {
   actorIdentity?: string;
   actorName?: string;
 }): Promise<SmsDispatchResult> {
+  if (!clinicPaidFeaturesAllowed(options.practiceId)) return failure(CLINIC_PAID_FEATURES_MESSAGE);
   if (!validBoundedIdentity(options.idempotencyKey, 200)) {
     return failure(
       "A bounded idempotency key is required for an explicit resend.",

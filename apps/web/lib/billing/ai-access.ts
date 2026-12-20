@@ -1,3 +1,4 @@
+import { clinicPaidFeaturesAllowed, CLINIC_PAID_FEATURES_MESSAGE } from "./clinic-paid-features";
 import { allottedPreviewState, PREVIEW_ENDED } from "./preview-allotments";
 import { and, eq, isNull } from "drizzle-orm";
 import { practiceConversionMilestones, practices } from "@openpims/db";
@@ -90,6 +91,9 @@ export async function readHostedAiAccess(
   practiceId: string,
   options?: { enforced?: boolean; now?: Date },
 ): Promise<HostedAiAccessDecision | null> {
+  if (!clinicPaidFeaturesAllowed(practiceId)) {
+    return { allowed: false, reason: "subscription_inactive", message: CLINIC_PAID_FEATURES_MESSAGE };
+  }
   const enforced = options?.enforced ?? billingEnforced();
   if (!enforced) {
     return { allowed: true, reason: "allowed", message: null };
