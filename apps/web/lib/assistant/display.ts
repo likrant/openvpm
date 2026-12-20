@@ -7,7 +7,8 @@ const speciesAliases: Record<string, string> = {
   rabbit: "rabbit", reptile: "reptile", poultry: "poultry", camelid: "camelid", other: "other",
 };
 export function displaySpeciesKey(value: string): string | null {
-  return speciesAliases[value.trim().toLowerCase()] ?? null;
+  const key = value.trim().toLowerCase();
+  return Object.hasOwn(speciesAliases, key) ? speciesAliases[key]! : null;
 }
 
 export type DisplaySexKey = "displayMale" | "displayFemale" | "displayNeuteredMale" | "displaySpayedFemale";
@@ -17,7 +18,7 @@ export function displaySexKey(value: string): DisplaySexKey | null {
     male: "displayMale", female: "displayFemale", male_neutered: "displayNeuteredMale", female_spayed: "displaySpayedFemale",
     neutered_male: "displayNeuteredMale", spayed_female: "displaySpayedFemale",
   };
-  return keys[normalized] ?? null;
+  return Object.hasOwn(keys, normalized) ? keys[normalized]! : null;
 }
 
 export type MissingField = "name" | "firstName" | "lastName" | "phone" | "email" | "address" | "city" | "species" | "breed" | "sex" | "age" | "dob" | "color" | "microchip";
@@ -30,8 +31,8 @@ export function missingFieldParts(value: string): { entity: MissingEntity; field
   };
   for (const [prefix, entity] of prefixes) {
     if (!normalized.startsWith(prefix)) continue;
-    const field = fields[normalized.slice(prefix.length)];
-    if (field) return { entity, field };
+    const fieldKey = normalized.slice(prefix.length);
+    if (Object.hasOwn(fields, fieldKey)) return { entity, field: fields[fieldKey]! };
   }
   return null;
 }
