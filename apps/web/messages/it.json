@@ -593,6 +593,9 @@
     "statusDeceased": "deceduto"
   },
   "patientsNew": {
+    "voiceSexUnknown": "Lascia non specificati sesso e stato di sterilizzazione",
+    "voiceSexMaleReview": "È stato indicato un maschio. Seleziona un valore solo se lo stato di castrazione è noto.",
+    "voiceSexFemaleReview": "È stata indicata una femmina. Seleziona un valore solo se lo stato di sterilizzazione è noto.",
     "voiceDuplicates": "Sono state trovate possibili corrispondenze. Creare comunque un’altra scheda?",
     "voiceDuplicateError": "Impossibile verificare i duplicati. Riprova.",
     "voiceReplaceFields": "Sostituire i campi compilati con i valori dettati?",
@@ -6495,8 +6498,8 @@
     "regFirstName": "Nome",
     "regLastName": "Cognome",
     "regChooseSpecies": "Scegli specie",
-    "regMale": "Maschio",
-    "regFemale": "Femmina",
+    "regMale": "Maschio non castrato",
+    "regFemale": "Femmina non sterilizzata",
     "regMaleNeutered": "Maschio castrato",
     "regFemaleSpayed": "Femmina sterilizzata",
     "regAgeNotice": "L’età approssimativa non viene convertita in data di nascita. Verifica tutti i valori.",

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { authorizeVoiceCommand, voiceCommandSchema } from "../voice-command";
+import { authorizeVoiceCommand, voiceCommandSchema, voicePatientSexForForm } from "../voice-command";
 import { mergeVoiceFields } from "../voice-handoff";
 const command = { kind: "patient_search" as const, query: "Джек", species: "canine" as const, sex: "male" as const, scheduleScope: null, client: { firstName: null, lastName: null, phone: null, email: null, address: null, city: null }, patient: { name: null, breed: null, color: null, microchipNumber: null, dob: null } };
 describe("voice command boundaries", () => {
@@ -13,6 +13,12 @@ describe("voice command boundaries", () => {
     expect(authorizeVoiceCommand({ ...command, kind: "schedule", scheduleScope: "all" }, "veterinarian", "other", false)).toBeNull();
     expect(authorizeVoiceCommand({ ...command, kind: "schedule", scheduleScope: "all" }, "admin", "other", false)?.kind).toBe("schedule");
     expect(authorizeVoiceCommand(command, "admin", "other", true)).toBeNull();
+  });
+  it("does not infer reproductive status from a plain sex", () => {
+    expect(voicePatientSexForForm("male")).toBeNull();
+    expect(voicePatientSexForForm("female")).toBeNull();
+    expect(voicePatientSexForForm("male_neutered")).toBe("male_neutered");
+    expect(voicePatientSexForForm("female_spayed")).toBe("female_spayed");
   });
   it("preserves existing fields when the clinician declines replacement", () => {
     const confirm = vi.fn(() => false);

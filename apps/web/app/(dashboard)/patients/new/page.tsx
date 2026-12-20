@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { voicePatientSexForForm } from "@/lib/assistant/voice-command";
 import { useVoiceCommand, useVoiceFormDirty, mergeVoiceFields } from "@/lib/assistant/voice-handoff";
 import { isValidClinicalDateInput } from "@/lib/records/date-input";
 import { useSession } from "next-auth/react";
@@ -110,6 +111,7 @@ function NewPatientForm() {
     microchipNumber: "",
   });
   const [voiceUsed, setVoiceUsed] = useState(false);
+  const [voiceSexReview, setVoiceSexReview] = useState<"male" | "female" | null>(null);
   const submitInFlight = useRef(false);
   const duplicateSearch = trpc.assistantRegistration.search.useMutation();
   useVoiceCommand(["patient_new", "fill_patient"], command => {
@@ -117,12 +119,14 @@ function NewPatientForm() {
     const values = Object.fromEntries(Object.entries(command.patient).filter(([, value]) => value !== null)) as Partial<typeof form>;
     if (values.dob && !isValidClinicalDateInput(values.dob)) delete values.dob;
     if (command.species) values.species = command.species;
-    if (command.sex) values.sex = command.sex;
+    const explicitSex = voicePatientSexForForm(command.sex);
+    if (explicitSex) { values.sex = explicitSex; setVoiceSexReview(null); }
+    else if (command.sex === "male" || command.sex === "female") setVoiceSexReview(command.sex);
     const base = command.kind === "patient_new" && !form.name && !form.clientId ? { ...form, species: "" } : form;
     setForm(mergeVoiceFields(base, values, () => window.confirm(tr("voiceReplaceFields"))));
   });
   const [clientSearch, setClientSearch] = useState("");
-  useVoiceFormDirty(!!clientSearch.trim() || !!form.clientId || !!form.name || !!form.breed || !!form.sex || !!form.dob || !!form.color || !!form.microchipNumber || (form.species !== "canine" && !!form.species));
+  useVoiceFormDirty(!!voiceSexReview || !!clientSearch.trim() || !!form.clientId || !!form.name || !!form.breed || !!form.sex || !!form.dob || !!form.color || !!form.microchipNumber || (form.species !== "canine" && !!form.species));
   const [showClientDropdown, setShowClientDropdown] = useState(false);
   const [selectedClientName, setSelectedClientName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -186,6 +190,7 @@ function NewPatientForm() {
   });
 
   const canSubmit =
+    !voiceSexReview &&
     !!form.clientId &&
     !!form.species &&
     isRequiredPatientTextValid(form.name, PATIENT_NAME_MAX_LENGTH) &&
@@ -413,10 +418,11 @@ function NewPatientForm() {
             <label className="text-sm font-medium" htmlFor="sex">
               {tr("sex")}
             </label>
+            {voiceSexReview && <div className="space-y-1 text-sm text-muted-foreground"><p>{voiceSexReview === "male" ? tr("voiceSexMaleReview") : tr("voiceSexFemaleReview")}</p><button type="button" className="underline" onClick={() => { setForm(current => ({ ...current, sex: "" })); setVoiceSexReview(null); }}>{tr("voiceSexUnknown")}</button></div>}
             <select
               id="sex"
               value={form.sex}
-              onChange={(e) => updateField("sex", e.target.value)}
+              onChange={(e) => { updateField("sex", e.target.value); setVoiceSexReview(null); }}
               className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">{tr("selectSex")}</option>

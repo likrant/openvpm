@@ -593,6 +593,9 @@
     "statusDeceased": "decedat"
   },
   "patientsNew": {
+    "voiceSexUnknown": "Nu specificați sexul și starea sterilizării",
+    "voiceSexMaleReview": "A fost menționat un mascul. Selectați numai dacă starea castrării este cunoscută.",
+    "voiceSexFemaleReview": "A fost menționată o femelă. Selectați numai dacă starea sterilizării este cunoscută.",
     "voiceDuplicates": "Au fost găsite posibile potriviri. Creați încă o fișă?",
     "voiceDuplicateError": "Nu s-au putut verifica duplicatele. Încercați din nou.",
     "voiceReplaceFields": "Înlocuiți câmpurile completate cu valorile dictate?",
@@ -6495,8 +6498,8 @@
     "regFirstName": "Prenume",
     "regLastName": "Nume",
     "regChooseSpecies": "Alegeți specia",
-    "regMale": "Mascul",
-    "regFemale": "Femelă",
+    "regMale": "Mascul necastrat",
+    "regFemale": "Femelă nesterilizată",
     "regMaleNeutered": "Mascul castrat",
     "regFemaleSpayed": "Femelă sterilizată",
     "regAgeNotice": "Vârsta aproximativă nu devine o dată de naștere. Verificați toate valorile.",

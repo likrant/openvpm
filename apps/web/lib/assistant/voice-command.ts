@@ -24,3 +24,8 @@ export function authorizeVoiceCommand(command: VoiceCommand | null | undefined, 
   if (command.kind === "patient_search" && !command.query && !command.species && !command.sex) return null;
   return command;
 }
+
+/** Plain male/female does not prove reproductive status in OpenVPM's sex enum. */
+export function voicePatientSexForForm(sex: VoiceCommand["sex"]): "male_neutered" | "female_spayed" | null {
+  return sex === "male_neutered" || sex === "female_spayed" ? sex : null;
+}

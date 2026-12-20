@@ -593,6 +593,9 @@
     "statusDeceased": "deceased"
   },
   "patientsNew": {
+    "voiceSexUnknown": "Leave sex and reproductive status unspecified",
+    "voiceSexMaleReview": "Male was mentioned; choose a status only if neutering is known.",
+    "voiceSexFemaleReview": "Female was mentioned; choose a status only if spaying is known.",
     "voiceDuplicates": "Possible matching records were found. Create another anyway?",
     "voiceDuplicateError": "Could not check possible duplicates. Please retry.",
     "voiceReplaceFields": "Replace existing fields with the dictated values?",
@@ -6495,8 +6498,8 @@
     "regFirstName": "First name",
     "regLastName": "Last name",
     "regChooseSpecies": "Choose species",
-    "regMale": "Male",
-    "regFemale": "Female",
+    "regMale": "Male (Intact)",
+    "regFemale": "Female (Intact)",
     "regMaleNeutered": "Male, neutered",
     "regFemaleSpayed": "Female, spayed",
     "regAgeNotice": "Approximate age is not converted into a birth date. Review all values.",
