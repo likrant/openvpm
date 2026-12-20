@@ -389,6 +389,9 @@
     "totalCount": "{count, plural, one {# client} other {# clients}}"
   },
   "clientsNew": {
+    "voiceDuplicates": "Possible matching records were found. Create another anyway?",
+    "voiceDuplicateError": "Could not check possible duplicates. Please retry.",
+    "voiceReplaceFields": "Replace existing fields with the dictated values?",
     "checkingClientAccess": "Checking client access...",
     "backToClients": "Back to Clients",
     "clientActionsAreReadOnly": "Client actions are read-only",
@@ -559,6 +562,10 @@
     "other": "Other"
   },
   "patients": {
+    "voiceSexFilter": "Sex",
+    "voiceAllSexes": "All sexes",
+    "voiceMale": "Male (including neutered)",
+    "voiceFemale": "Female (including spayed)",
     "patients": "Patients",
     "managePatientRecords": "Manage patient records",
     "reviewDuplicates": "Review duplicates",
@@ -586,6 +593,10 @@
     "statusDeceased": "deceased"
   },
   "patientsNew": {
+    "voiceDuplicates": "Possible matching records were found. Create another anyway?",
+    "voiceDuplicateError": "Could not check possible duplicates. Please retry.",
+    "voiceReplaceFields": "Replace existing fields with the dictated values?",
+    "voiceChooseSpecies": "Select species",
     "checkingPatientAccess": "Checking patient access...",
     "backToPatients": "Back to Patients",
     "patientActionsAreReadOnly": "Patient actions are read-only",
@@ -6388,6 +6399,15 @@
     }
   },
   "floatingAssistant": {
+    "voiceCommandRecognized": "Command recognized.",
+    "chatNew": "New chat",
+    "chatHistory": "Chat history",
+    "chatRetention": "Chats expire 30 days after the last message; cleanup requires the scheduled job.",
+    "chatDiscardInput": "Discard unsent input and start another chat? The current form stays open.",
+    "chatDeleteConfirm": "Delete this chat permanently?",
+    "chatLoadError": "This chat could not be loaded or has expired. Start a new chat.",
+    "voiceLeaveForm": "This form has unsaved data. Leave it?",
+    "voiceUnavailable": "This action is unavailable or requires administrator permission.",
     "title": "AI assistant",
     "close": "Close",
     "intro": "Describe the task, dictate, or add a photo or PDF. Review every proposed detail.",

@@ -389,6 +389,9 @@
     "totalCount": "{count, plural, one {# client} few {# clienți} other {# de clienți}}"
   },
   "clientsNew": {
+    "voiceDuplicates": "Au fost găsite posibile potriviri. Creați încă o fișă?",
+    "voiceDuplicateError": "Nu s-au putut verifica duplicatele. Încercați din nou.",
+    "voiceReplaceFields": "Înlocuiți câmpurile completate cu valorile dictate?",
     "checkingClientAccess": "Verific accesul clientului…",
     "backToClients": "Înapoi la clienți",
     "clientActionsAreReadOnly": "Acțiunile clienților sunt doar de citire",
@@ -559,6 +562,10 @@
     "other": "Altă specie"
   },
   "patients": {
+    "voiceSexFilter": "Sex",
+    "voiceAllSexes": "Toate",
+    "voiceMale": "Masculi, inclusiv castrați",
+    "voiceFemale": "Femele, inclusiv sterilizate",
     "patients": "Pacienți",
     "managePatientRecords": "Gestionează fișele pacienților",
     "reviewDuplicates": "Verifică duplicatele",
@@ -586,6 +593,10 @@
     "statusDeceased": "decedat"
   },
   "patientsNew": {
+    "voiceDuplicates": "Au fost găsite posibile potriviri. Creați încă o fișă?",
+    "voiceDuplicateError": "Nu s-au putut verifica duplicatele. Încercați din nou.",
+    "voiceReplaceFields": "Înlocuiți câmpurile completate cu valorile dictate?",
+    "voiceChooseSpecies": "Selectați specia",
     "checkingPatientAccess": "Se verifică accesul la fișele pacienților…",
     "backToPatients": "Înapoi la pacienți",
     "patientActionsAreReadOnly": "Fișele pacienților pot fi doar consultate",
@@ -6388,6 +6399,15 @@
     }
   },
   "floatingAssistant": {
+    "voiceCommandRecognized": "Comandă recunoscută.",
+    "chatNew": "Chat nou",
+    "chatHistory": "Istoricul conversațiilor",
+    "chatRetention": "Conversațiile expiră după 30 de zile; curățarea necesită o sarcină programată.",
+    "chatDiscardInput": "Renunțați la textul netrimis și treceți la alt chat? Formularul rămâne deschis.",
+    "chatDeleteConfirm": "Ștergeți definitiv acest chat?",
+    "chatLoadError": "Chatul nu a putut fi încărcat sau a expirat. Începeți unul nou.",
+    "voiceLeaveForm": "Formularul conține date nesalvate. Îl părăsiți?",
+    "voiceUnavailable": "Acțiunea nu este disponibilă sau necesită drepturi de administrator.",
     "title": "Asistent AI",
     "close": "Închide",
     "intro": "Descrieți sarcina, dictați sau adăugați o fotografie ori un PDF. Verificați fiecare detaliu.",

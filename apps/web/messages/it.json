@@ -389,6 +389,9 @@
     "totalCount": "{count, plural, one {# cliente} other {# clienti}}"
   },
   "clientsNew": {
+    "voiceDuplicates": "Sono state trovate possibili corrispondenze. Creare comunque un’altra scheda?",
+    "voiceDuplicateError": "Impossibile verificare i duplicati. Riprova.",
+    "voiceReplaceFields": "Sostituire i campi compilati con i valori dettati?",
     "checkingClientAccess": "Controllare l'accesso al cliente…",
     "backToClients": "Torna ai Clienti",
     "clientActionsAreReadOnly": "Le azioni del cliente sono di sola lettura",
@@ -559,6 +562,10 @@
     "other": "Altra specie"
   },
   "patients": {
+    "voiceSexFilter": "Sesso",
+    "voiceAllSexes": "Tutti",
+    "voiceMale": "Maschi, inclusi castrati",
+    "voiceFemale": "Femmine, incluse sterilizzate",
     "patients": "Pazienti",
     "managePatientRecords": "Gestisci le cartelle cliniche",
     "reviewDuplicates": "Controlla duplicati",
@@ -586,6 +593,10 @@
     "statusDeceased": "deceduto"
   },
   "patientsNew": {
+    "voiceDuplicates": "Sono state trovate possibili corrispondenze. Creare comunque un’altra scheda?",
+    "voiceDuplicateError": "Impossibile verificare i duplicati. Riprova.",
+    "voiceReplaceFields": "Sostituire i campi compilati con i valori dettati?",
+    "voiceChooseSpecies": "Seleziona la specie",
     "checkingPatientAccess": "Verifica dell’accesso alle cartelle dei pazienti…",
     "backToPatients": "Torna ai Pazienti",
     "patientActionsAreReadOnly": "Le cartelle dei pazienti sono in sola lettura",
@@ -6388,6 +6399,15 @@
     }
   },
   "floatingAssistant": {
+    "voiceCommandRecognized": "Comando riconosciuto.",
+    "chatNew": "Nuova chat",
+    "chatHistory": "Cronologia chat",
+    "chatRetention": "Le chat scadono dopo 30 giorni; la pulizia richiede un’attività pianificata.",
+    "chatDiscardInput": "Scartare il testo non inviato e cambiare chat? Il modulo rimane aperto.",
+    "chatDeleteConfirm": "Eliminare definitivamente questa chat?",
+    "chatLoadError": "Impossibile caricare la chat oppure è scaduta. Avviane una nuova.",
+    "voiceLeaveForm": "Il modulo contiene dati non salvati. Uscire?",
+    "voiceUnavailable": "Azione non disponibile o riservata agli amministratori.",
     "title": "Assistente AI",
     "close": "Chiudi",
     "intro": "Descrivi la richiesta, detta o aggiungi una foto o un PDF. Verifica ogni dato proposto.",

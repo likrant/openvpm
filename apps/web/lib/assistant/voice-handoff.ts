@@ -1,0 +1,31 @@
+"use client";
+import { useEffect, useRef } from "react";
+import type { VoiceCommand } from "./voice-command";
+
+/** Ephemeral in-memory handoff; personal fields never enter URLs or storage. */
+let pending: { command: VoiceCommand; expiresAt: number } | null = null;
+let dirty: (() => boolean) | null = null;
+const eventName = "openvpm-voice-command";
+export function dispatchVoiceCommand(command: VoiceCommand) { pending = { command, expiresAt: Date.now() + 60000 }; window.dispatchEvent(new Event(eventName)); }
+export function clearVoiceCommand() { pending = null; }
+export function hasUnsavedVoiceForm() { return dirty?.() ?? false; }
+export function useVoiceFormDirty(isDirty: boolean) {
+  const ref = useRef(isDirty); ref.current = isDirty;
+  useEffect(() => { const check = () => ref.current; dirty = check; return () => { if (dirty === check) dirty = null; }; }, []);
+}
+export function useVoiceCommand(kinds: VoiceCommand["kind"][], callback: (command: VoiceCommand) => void) {
+  const callbackRef = useRef(callback); callbackRef.current = callback;
+  const key = kinds.join(",");
+  useEffect(() => {
+    const apply = () => { if (pending && pending.expiresAt <= Date.now()) pending = null; if (pending && key.split(",").includes(pending.command.kind)) { const command = pending.command; pending = null; callbackRef.current(command); } };
+    window.addEventListener(eventName, apply); apply();
+    return () => window.removeEventListener(eventName, apply);
+  }, [key]);
+}
+/** Preserve fields unless a user explicitly permits replacement. */
+export function mergeVoiceFields<T extends object>(current: T, values: Partial<T>, confirmReplace: () => boolean): T {
+  const entries = Object.entries(values).filter(([, value]) => typeof value === "string" && value.trim());
+  const conflicts = entries.some(([key, value]) => { const old = (current as Record<string, unknown>)[key]; return typeof old === "string" && !!old.trim() && old !== value; });
+  if (conflicts && !confirmReplace()) return current;
+  return { ...current, ...Object.fromEntries(entries) };
+}

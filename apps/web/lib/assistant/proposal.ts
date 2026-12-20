@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { voiceCommandSchema } from "./voice-command";
 
 /** Model output is a proposal only. It is never executed as a command. */
 export const assistantProposalSchema = z.object({
+  navigation: voiceCommandSchema.nullable().optional(),
   reply: z.string().max(4000),
   intent: z.enum(["registration", "visit_note", "other"]),
   requestedActions: z.array(z.enum(["client.find", "patient.find", "client.create", "patient.create", "visit.note"])).max(5),

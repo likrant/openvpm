@@ -863,6 +863,7 @@ export const patientsRouter = createRouter({
       z.object({
         search: patientSearchInput,
         species: patientSpeciesInput.optional(),
+        sexGroup: z.enum(["male", "female"]).optional(),
         status: patientStatusInput.optional(),
         limit: z.number().int().min(1).max(100).default(25),
         offset: listOffsetInput,
@@ -880,6 +881,9 @@ export const patientsRouter = createRouter({
       }
       if (input.species) {
         conditions.push(eq(patients.species, input.species));
+      }
+      if (input.sexGroup) {
+        conditions.push(inArray(patients.sex, input.sexGroup === "male" ? ["male", "male_neutered"] : ["female", "female_spayed"]));
       }
       if (input.status) {
         conditions.push(eq(patients.status, input.status));

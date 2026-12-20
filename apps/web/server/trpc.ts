@@ -582,6 +582,8 @@ export const protectedProcedure = t.procedure.use(
             // together; a paper form saves its submission and claims its scan.
             "forms.file",
             "forms.savePaper",
+            "assistant.prepare",
+            "assistantChats.delete",
             "assistantDocuments.preview",
             "assistantDocuments.confirm",
             "assistantDocuments.discard",
@@ -645,7 +647,7 @@ export const protectedProcedure = t.procedure.use(
     if (
       type === "mutation" &&
       result.ok &&
-      !["assistant.prepare", "assistantDocuments.preview", "assistantDocuments.confirm", "assistantDocuments.discard", "assistantRegistration.search", "assistantRegistration.preview", "assistantRegistration.confirm", "assistantRegistration.discard", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote"].includes(path) &&
+      !["assistant.prepare", "assistantChats.delete", "assistantDocuments.preview", "assistantDocuments.confirm", "assistantDocuments.discard", "assistantRegistration.search", "assistantRegistration.preview", "assistantRegistration.confirm", "assistantRegistration.discard", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote"].includes(path) &&
       !path.startsWith("labReports.")
     ) {
       const rawInput = await getRawInput().catch(() => undefined);

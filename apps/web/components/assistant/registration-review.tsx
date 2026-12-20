@@ -11,7 +11,7 @@ import { PATIENT_SPECIES_OPTIONS } from "@/lib/patients/species";
 type ClientChoice = { kind: "new" } | { kind: "existing"; id: string; label: string } | null;
 type PatientChoice = { kind: "new" } | { kind: "none" } | { kind: "existing"; id: string; clientId: string; label: string } | null;
 
-export function RegistrationReview({ proposal, userId, onDraftActive, onStartNew, inputBusy }: { proposal: AssistantProposal | null; userId: string; onDraftActive: (active: boolean) => void; onStartNew: () => void; inputBusy: boolean }) {
+export function RegistrationReview({ proposal, userId, onDraftActive, onStartNew, inputBusy, recoveryOnly = false }: { recoveryOnly?: boolean; proposal: AssistantProposal | null; userId: string; onDraftActive: (active: boolean) => void; onStartNew: () => void; inputBusy: boolean }) {
   const t = useTranslations("floatingAssistant");
   const speciesLabel = useTranslations("species");
   const [open, setOpen] = useState(false);
@@ -44,7 +44,7 @@ export function RegistrationReview({ proposal, userId, onDraftActive, onStartNew
   );
   const search = trpc.assistantRegistration.search.useMutation();
   const searchMutate = search.mutate;
-  useEffect(() => { if (debounced.length >= 2 && !draftId) searchMutate({ query: debounced }); }, [debounced, draftId, searchMutate]);
+  useEffect(() => { if (!recoveryOnly && debounced.length >= 2 && !draftId) searchMutate({ query: debounced }); }, [debounced, draftId, searchMutate, recoveryOnly]);
   const searchResults = search.variables?.query === debounced && debounced.length >= 2 ? search.data : undefined;
   const busy = stage.isPending || confirm.isPending || discard.isPending;
 
@@ -97,6 +97,7 @@ export function RegistrationReview({ proposal, userId, onDraftActive, onStartNew
   const noDraft = !draftId && storageLoaded;
   const statusLabels = { active: t("regActive"), inactive: t("regInactive"), deceased: t("regDeceased") };
   const sexLabels = { male: t("regMale"), female: t("regFemale"), male_neutered: t("regMaleNeutered"), female_spayed: t("regFemaleSpayed") };
+  if (recoveryOnly && !draftId && !active.data?.id) return null;
   return <section className="space-y-3 rounded-lg border border-border bg-card p-3 text-sm" aria-label={t("regTitle")}>
     <button type="button" className="font-semibold text-primary underline" onClick={() => setOpen(value => !value)}>{t("regTitle")}</button>
     {(open || !!draftId) && <div className="space-y-3">

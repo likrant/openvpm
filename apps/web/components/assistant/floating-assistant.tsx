@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { clearVoiceCommand, dispatchVoiceCommand, hasUnsavedVoiceForm } from "@/lib/assistant/voice-handoff";
 import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { Camera, FilePlus2, Mic, Send, Square, X } from "lucide-react";
@@ -10,7 +12,8 @@ import { rethrowForRecorder, useScribeRecorder } from "@/lib/scribe/use-scribe-r
 import { DocumentReview } from "@/components/assistant/document-review";
 import { RegistrationReview } from "@/components/assistant/registration-review";
 import { shouldSeparateDocumentIdentities } from "@/lib/assistant/document-session";
-import type { AssistantProposal } from "@/lib/assistant/proposal";
+import { documentDestination, proposedActions, type AssistantProposal } from "@/lib/assistant/proposal";
+import type { AssistantChatTurn } from "@/lib/assistant/chat-history";
 import { scribeLanguageForTag } from "@/lib/scribe/language";
 
 type Message = { role: "user" | "assistant"; content: string; history: string };
@@ -35,14 +38,31 @@ export function FloatingAssistant() {
 function AssistantPanel({ userId }: { userId: string }) {
   const t = useTranslations("floatingAssistant");
   const locale = useLocale();
+  const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const [autoSend, setAutoSend] = useState(false);
   const [proposal, setProposal] = useState<AssistantProposal | null>(null);
   const [registrationActive, setRegistrationActive] = useState(false);
   const [documentActive, setDocumentActive] = useState(false);
   const reviewActive = registrationActive || documentActive;
   const [messages, setMessages] = useState<Message[]>([]);
-  const [conversationStart, setConversationStart] = useState(0);
+  const [chatId, setChatId] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const loadedChat = useRef<string | null>(null);
+  const chatStorageKey = `assistant-chat:${userId}`;
+  const chatList = trpc.assistantChats.list.useQuery(undefined, { enabled: open && showHistory, retry: false });
+  const chat = trpc.assistantChats.get.useQuery({ id: chatId ?? "00000000-0000-4000-8000-000000000000" }, { enabled: !!chatId, retry: false });
+  const deleteChat = trpc.assistantChats.delete.useMutation();
+  const chatUtils = trpc.useUtils();
+  useEffect(() => { try { setChatId(sessionStorage.getItem(chatStorageKey)); } catch {} }, [chatStorageKey]);
+  function selectChat(id: string | null) { clearVoiceCommand(); loadedChat.current = null; setChatId(id); try { if (id) sessionStorage.setItem(chatStorageKey, id); else sessionStorage.removeItem(chatStorageKey); } catch {} }
+  function canSwitch() { return !(text.trim() || files.length || hasUnsavedVoiceForm()) || window.confirm(t("chatDiscardInput")); }
+  function newChat() {
+    if (reviewActive || recorder.busy || prepare.isPending || !canSwitch()) return;
+    selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); setText(""); setFiles([]); setError(""); setShowHistory(false);
+  }
   const [hasDocuments, setHasDocuments] = useState(false);
   const [identityReviewRequired, setIdentityReviewRequired] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -72,48 +92,91 @@ function AssistantPanel({ userId }: { userId: string }) {
     setFiles(current => [...current, ...added]);
   }
 
+  function formatTurn(turn: AssistantChatTurn): string {
+    const p = turn.proposal;
+    const entries = [
+        [t("ownerName"), p.owner.name], [t("phone"), p.owner.phone], [t("patientName"), p.patient.name],
+        [t("species"), p.patient.species], [t("breed"), p.patient.breed], [t("sex"), p.patient.sex], [t("age"), p.patient.age],
+      ].filter((entry): entry is [string, string] => Boolean(entry[1]));
+    const actionLabels = { "client.find": t("actionFindClient"), "patient.find": t("actionFindPatient"), "client.create": t("actionClient"), "patient.create": t("actionPatient"), "visit.note": t("actionNote") };
+    const actions = proposedActions(p.requestedActions).map(action => `${t("proposedAction")}: ${actionLabels[action.id]}`);
+    const destinationLabels = { lab_results: t("labResults"), medical_record: t("medicalRecord"), unclassified: t("unclassified") };
+    const documents = p.documents.map(document => ({ ...document, destination: documentDestination(document.type) })).flatMap(d => [ `${t("documentNumber")} ${d.fileNumber}: ${d.title} — ${t("destination")}: ${destinationLabels[d.destination]}`, ...(d.ownerName ? [`${t("ownerName")}: ${d.ownerName}`] : []), ...(d.patientName ? [`${t("patientName")}: ${d.patientName}`] : []), ...(d.sourceDate ? [`${t("documentSourceDate")}: ${d.sourceDate}`] : []), ...d.findings.map(f => [f.label, f.value, f.unit, f.reference, f.page ? `${t("docPage")} ${f.page}` : null].filter(Boolean).join(" · ")), ...d.uncertainty.map(v => `${t("uncertain")}: ${v}`) ]);
+    const summary = [p.navigation && p.navigation.kind !== "none" ? t("voiceCommandRecognized") : p.reply, ...(turn.identityReviewRequired ? [t("multipleDocumentsWarning")] : []), ...(turn.documentCoverageIncomplete ? [t("documentCoverageWarning")] : []), ...actions, ...documents, ...entries.map(([key, value]) => `${key}: ${value}`), ...p.missing.map(v => `${t("missing")}: ${v}`), ...p.uncertainty.map(v => `${t("uncertain")}: ${v}`)].join("\n");
+    return summary;
+  }
+  useEffect(() => {
+    if (!chatId || !chat.data || loadedChat.current === chatId) return;
+    loadedChat.current = chatId;
+    const turns = chat.data.turns;
+    setMessages(turns.flatMap(turn => [
+      { role: "user" as const, content: turn.text || t("documentSent"), history: turn.text || t("documentSent") },
+      { role: "assistant" as const, content: formatTurn(turn), history: JSON.stringify({ ...turn.proposal, identityReviewRequired: turn.identityReviewRequired }) },
+    ]));
+    setProposal(turns.at(-1)?.proposal ?? null);
+    setHasDocuments(turns.some(turn => turn.hadAttachments));
+    setIdentityReviewRequired(turns.some(turn => turn.identityReviewRequired));
+
+  // Rehydrate once per selected chat, never replay a navigation action.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId, chat.data]);
+
   async function send() {
-    if ((!text.trim() && !files.length) || prepare.isPending || recorder.busy || reviewActive) return;
+    if ((!text.trim() && !files.length) || prepare.isPending || recorder.busy || reviewActive || (!!chatId && (chat.isLoading || !!chat.error))) return;
     setError("");
     try {
       const current = text.trim();
       const attachments = await Promise.all(files.map(async file => ({ mimeType: file.type as "image/jpeg" | "image/png" | "application/pdf", data: await fileBase64(file) })));
       const separateIdentities = shouldSeparateDocumentIdentities(identityReviewRequired, hasDocuments, files.length);
-      const history = messages.slice(conversationStart).slice(-11).map(m => ({ role: m.role, content: m.history.slice(0, 12000) }));
-      // Keep this small marker separate so long document proposals cannot truncate it.
-      if (separateIdentities) history.push({ role: "assistant", content: JSON.stringify({ identityReviewRequired: true }) });
-      const result = await prepare.mutateAsync({ text: current, language: scribeLanguageForTag(locale), files: attachments, history });
+      const history: { role: "user" | "assistant"; content: string }[] = [];
+      const context = pathname === "/clients/new" ? "client_new" : pathname === "/patients/new" ? "patient_new" : "other";
+      const result = await prepare.mutateAsync({ text: current, context, language: scribeLanguageForTag(locale), files: attachments, history, ...(chatId ? { chatId } : {}) });
       const p = result.proposal;
       setHasDocuments(value => value || files.length > 0);
       setIdentityReviewRequired(separateIdentities || result.identityReviewRequired);
       setProposal(p);
-      const entries = [
-        [t("ownerName"), p.owner.name], [t("phone"), p.owner.phone], [t("patientName"), p.patient.name],
-        [t("species"), p.patient.species], [t("breed"), p.patient.breed], [t("sex"), p.patient.sex], [t("age"), p.patient.age],
-      ].filter((entry): entry is [string, string] => Boolean(entry[1]));
-      const actionLabels = { "client.find": t("actionFindClient"), "patient.find": t("actionFindPatient"), "client.create": t("actionClient"), "patient.create": t("actionPatient"), "visit.note": t("actionNote") };
-      const actions = result.actions.map(action => `${t("proposedAction")}: ${actionLabels[action.id]}`);
-      const destinationLabels = { lab_results: t("labResults"), medical_record: t("medicalRecord"), unclassified: t("unclassified") };
-      const documents = result.documents.flatMap(d => [ `${t("documentNumber")} ${d.fileNumber}: ${d.title} — ${t("destination")}: ${destinationLabels[d.destination]}`, ...(d.ownerName ? [`${t("ownerName")}: ${d.ownerName}`] : []), ...(d.patientName ? [`${t("patientName")}: ${d.patientName}`] : []), ...(d.sourceDate ? [`${t("documentSourceDate")}: ${d.sourceDate}`] : []), ...d.findings.map(f => [f.label, f.value, f.unit, f.reference, f.page ? `${t("docPage")} ${f.page}` : null].filter(Boolean).join(" · ")), ...d.uncertainty.map(v => `${t("uncertain")}: ${v}`) ]);
-      const summary = [p.reply, ...(result.identityReviewRequired ? [t("multipleDocumentsWarning")] : []), ...(result.documentCoverageIncomplete ? [t("documentCoverageWarning")] : []), ...actions, ...documents, ...entries.map(([key, value]) => `${key}: ${value}`), ...p.missing.map(v => `${t("missing")}: ${v}`), ...p.uncertainty.map(v => `${t("uncertain")}: ${v}`)].join("\n");
+      const summary = formatTurn({ text: current, hadAttachments: files.length > 0, proposal: p, navigation: result.navigation, identityReviewRequired: result.identityReviewRequired, documentCoverageIncomplete: result.documentCoverageIncomplete });
+      if (result.chatId && result.chatId !== chatId) { loadedChat.current = result.chatId; setChatId(result.chatId); try { sessionStorage.setItem(chatStorageKey, result.chatId); } catch {} }
+      void chatUtils.assistantChats.list.invalidate();
       setMessages(previous => [...previous, { role: "user", content: [current, ...files.map(f => f.name)].filter(Boolean).join("\n"), history: current || t("documentSent") }, { role: "assistant", content: summary, history: JSON.stringify({ ...p, identityReviewRequired: result.identityReviewRequired }) }]);
       setText(""); setFiles([]);
+      if (result.navigation) {
+        const command = result.navigation;
+        const target = command.kind === "client_search" ? "/clients" : command.kind === "patient_search" ? "/patients" : command.kind === "schedule" ? "/schedule" : command.kind === "client_new" || command.kind === "fill_client" ? "/clients/new" : command.kind === "patient_new" || command.kind === "fill_patient" ? "/patients/new" : pathname;
+        if (target !== pathname && hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return;
+        dispatchVoiceCommand(command);
+        if (target !== pathname) router.push(target);
+      } else if (p.navigation && p.navigation.kind !== "none" && files.length === 0) setError(t("voiceUnavailable"));
     } catch { setError(t("requestError")); }
   }
+
+  useEffect(() => {
+    if (!autoSend || recorder.busy || recorder.failed) return;
+    setAutoSend(false);
+    if (text.trim() && !recorder.error) void send();
+  // Wait for the recorder's final queued transcription before sending.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSend, recorder.busy, recorder.failed, recorder.error, text]);
 
   return <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden">
     <section hidden={!open} aria-label={t("title")} className={`${open ? "flex" : "hidden"} h-[min(650px,calc(100dvh-6rem))] w-[min(440px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl`}>
       <header className="flex items-center justify-between border-b border-border p-3"><strong>{t("title")}</strong><button type="button" aria-label={t("close")} onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></header>
+      <div className="flex gap-2 border-b border-border p-2 text-sm">
+        <button type="button" className="rounded border px-2 py-1 disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={newChat}>{t("chatNew")}</button>
+        <button type="button" className="rounded border px-2 py-1 disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => setShowHistory(value => !value)}>{t("chatHistory")}</button>
+      </div>
+      {showHistory && <div className="max-h-44 overflow-y-auto border-b p-2 text-sm"><p>{t("chatRetention")}</p>{chatList.isLoading && <p>{t("regLoading")}</p>}{chatList.error && <p role="alert">{t("requestError")}</p>}{chatList.data?.map(item => <div key={item.id} className="flex gap-2 py-1"><button type="button" className="min-w-0 flex-1 truncate text-left underline" onClick={() => { if (!canSwitch()) return; setText(""); setFiles([]); setMessages([]); setProposal(null); selectChat(item.id); setShowHistory(false); }}>{item.title || t("documentSent")}</button><button type="button" className="underline" disabled={deleteChat.isPending} onClick={async () => { if (!window.confirm(t("chatDeleteConfirm"))) return; try { await deleteChat.mutateAsync({ id: item.id }); if (chatId === item.id) { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); } await chatList.refetch(); } catch { setError(t("requestError")); } }}>{t("remove")}</button></div>)}</div>}
       <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
         {messages.map((m, i) => <div key={i} className={`whitespace-pre-wrap rounded-lg p-3 text-sm ${m.role === "user" ? "ml-6 bg-primary text-primary-foreground" : "mr-6 bg-muted"}`}>{m.content}</div>)}
         {prepare.isPending && <p className="text-sm">{t("thinking")}</p>}
         <DocumentReview proposal={proposal} userId={userId} onDraftActive={setDocumentActive} inputBusy={registrationActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
-        <RegistrationReview proposal={proposal} userId={userId} onDraftActive={setRegistrationActive} onStartNew={() => { setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); setConversationStart(messages.length); }} inputBusy={documentActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
+        <RegistrationReview recoveryOnly proposal={proposal} userId={userId} onDraftActive={setRegistrationActive} onStartNew={() => { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); }} inputBusy={documentActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
       </div>
       <div className="space-y-2 border-t border-border p-3">
         <p className="text-xs text-muted-foreground">{reviewActive && `${t("regFinishFirst")} `}{t("previewOnly")} <Link href="/forms" className="underline" onClick={() => setOpen(false)}>{t("openForms")}</Link></p>
         {files.length > 0 && <ul className="space-y-1 text-xs">{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex justify-between gap-2"><span className="truncate">{file.name}</span><button type="button" aria-label={`${t("remove")} ${file.name}`} onClick={() => setFiles(current => current.filter((_, i) => i !== index))}>{t("remove")}</button></li>)}</ul>}
+        {chatId && chat.error && <p role="alert" className="text-xs text-destructive">{t("chatLoadError")}</p>}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         {recorder.error && <p role="alert" className="text-xs text-destructive">{recorder.error}</p>}
         {recorder.failed && <div className="text-xs text-destructive">{t("audioFailed")} <button type="button" className="underline" onClick={recorder.retry}>{t("retry")}</button></div>}
@@ -124,8 +187,8 @@ function AssistantPanel({ userId }: { userId: string }) {
           <input ref={cameraInput} hidden type="file" accept="image/jpeg,image/png" capture="environment" onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
           <button type="button" aria-label={t("attach")} title={t("attach")} className="rounded-md border p-2 disabled:opacity-50" disabled={reviewActive} onClick={() => fileInput.current?.click()}><FilePlus2 className="h-5 w-5" /></button>
           <button type="button" aria-label={t("camera")} title={t("camera")} className="rounded-md border p-2 disabled:opacity-50" disabled={reviewActive} onClick={() => cameraInput.current?.click()}><Camera className="h-5 w-5" /></button>
-          <button type="button" aria-label={recording ? t("stop") : t("start")} title={recording ? t("stop") : t("start")} className="rounded-full bg-primary p-3 text-primary-foreground disabled:opacity-50" disabled={reviewActive || (!recording && (!availability.data?.enabled || !availability.data?.canRecord || recorder.busy))} onClick={() => { if (recording) recorder.stop(); else if (window.confirm(t("consent"))) void recorder.start(); }}>{recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
-          <button type="button" aria-label={t("send")} className="ml-auto rounded-md bg-primary p-2 text-primary-foreground disabled:opacity-50" disabled={prepare.isPending || recorder.busy || reviewActive || (!text.trim() && !files.length)} onClick={() => void send()}><Send className="h-5 w-5" /></button>
+          <button type="button" aria-label={recording ? t("stop") : t("start")} title={recording ? t("stop") : t("start")} className="rounded-full bg-primary p-3 text-primary-foreground disabled:opacity-50" disabled={reviewActive || (!recording && (!availability.data?.enabled || !availability.data?.canRecord || recorder.busy))} onClick={() => { if (recording) { setAutoSend(true); recorder.stop(); } else if (window.confirm(t("consent"))) { setAutoSend(false); void recorder.start(); } }}>{recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
+          <button type="button" aria-label={t("send")} className="ml-auto rounded-md bg-primary p-2 text-primary-foreground disabled:opacity-50" disabled={prepare.isPending || recorder.busy || reviewActive || (!!chatId && (chat.isLoading || !!chat.error)) || (!text.trim() && !files.length)} onClick={() => void send()}><Send className="h-5 w-5" /></button>
         </div>
       </div>
     </section>

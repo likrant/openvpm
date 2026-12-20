@@ -389,6 +389,9 @@
     "totalCount": "{count, plural, one {# cliente} other {# clientes}}"
   },
   "clientsNew": {
+    "voiceDuplicates": "Se encontraron posibles coincidencias. ¿Crear otra ficha de todos modos?",
+    "voiceDuplicateError": "No se pudieron comprobar los duplicados. Inténtelo de nuevo.",
+    "voiceReplaceFields": "¿Reemplazar los campos existentes con los valores dictados?",
     "checkingClientAccess": "Comprobando el acceso al cliente…",
     "backToClients": "Volver a los clientes",
     "clientActionsAreReadOnly": "Las acciones del cliente son sólo lectura",
@@ -559,6 +562,10 @@
     "other": "Otra especie"
   },
   "patients": {
+    "voiceSexFilter": "Sexo",
+    "voiceAllSexes": "Todos",
+    "voiceMale": "Machos, incluidos castrados",
+    "voiceFemale": "Hembras, incluidas esterilizadas",
     "patients": "Pacientes",
     "managePatientRecords": "Gestiona las historias clínicas",
     "reviewDuplicates": "Revisar duplicados",
@@ -586,6 +593,10 @@
     "statusDeceased": "fallecido"
   },
   "patientsNew": {
+    "voiceDuplicates": "Se encontraron posibles coincidencias. ¿Crear otra ficha de todos modos?",
+    "voiceDuplicateError": "No se pudieron comprobar los duplicados. Inténtelo de nuevo.",
+    "voiceReplaceFields": "¿Reemplazar los campos existentes con los valores dictados?",
+    "voiceChooseSpecies": "Seleccione la especie",
     "checkingPatientAccess": "Comprobando el acceso a las fichas de pacientes…",
     "backToPatients": "Volver a los pacientes",
     "patientActionsAreReadOnly": "Solo puedes consultar las fichas de pacientes",
@@ -6388,6 +6399,15 @@
     }
   },
   "floatingAssistant": {
+    "voiceCommandRecognized": "Comando reconocido.",
+    "chatNew": "Nuevo chat",
+    "chatHistory": "Historial de chats",
+    "chatRetention": "Los chats vencen 30 días después del último mensaje; la limpieza requiere una tarea programada.",
+    "chatDiscardInput": "¿Descartar el texto no enviado y cambiar de chat? El formulario seguirá abierto.",
+    "chatDeleteConfirm": "¿Eliminar este chat definitivamente?",
+    "chatLoadError": "No se pudo cargar el chat o venció. Inicie uno nuevo.",
+    "voiceLeaveForm": "El formulario tiene datos sin guardar. ¿Desea salir?",
+    "voiceUnavailable": "La acción no está disponible o requiere permisos de administrador.",
     "title": "Asistente de IA",
     "close": "Cerrar",
     "intro": "Describe la tarea, dicta o agrega una foto o PDF. Revisa cada dato propuesto.",

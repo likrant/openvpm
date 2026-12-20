@@ -48,6 +48,8 @@ export function Providers({
         splitLink({
           condition: (operation) =>
             [
+              "clients.list",
+              "patients.list",
               "records.searchPatientHistory",
               "visitTreatmentPlans.searchCatalog",
               "visitTreatmentPlans.quote",

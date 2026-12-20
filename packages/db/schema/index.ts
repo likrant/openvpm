@@ -59,3 +59,5 @@ export * from "./preview-allotments";
 export * from "./assistant-registration";
 
 export * from './assistant-documents';
+
+export * from './assistant-chats';

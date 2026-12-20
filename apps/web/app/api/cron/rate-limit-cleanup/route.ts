@@ -6,7 +6,7 @@ import { reportCronHeartbeat } from "@/lib/cron-heartbeat";
 import { db } from "@openpims/db/client";
 import { withSystem } from "@/lib/tenant-db";
 import { purgeStaleScribeTranscripts } from "@/lib/scribe/visit-store";
-import { purgeExpiredAssistantRegistrations } from "@/lib/assistant/retention";
+import { purgeExpiredAssistantChats, purgeExpiredAssistantRegistrations } from "@/lib/assistant/retention";
 import { purgeAbandonedFormUploads } from "@/lib/forms/uploads";
 
 /**
@@ -42,7 +42,7 @@ async function purgeFormUploads(): Promise<number | null> {
 
 /** Expired unconfirmed assistant plans may contain identifying information. */
 async function purgeAssistantDrafts(): Promise<number | null> {
-  try { return await withSystem(db, tx => purgeExpiredAssistantRegistrations(tx)); }
+  try { return await withSystem(db, async tx => (await purgeExpiredAssistantRegistrations(tx)) + (await purgeExpiredAssistantChats(tx))); }
   catch { void alertOps("Assistant registration cleanup failed", "Expired registration drafts could not be removed."); return null; }
 }
 

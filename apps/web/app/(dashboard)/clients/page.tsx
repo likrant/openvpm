@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { useVoiceCommand } from "@/lib/assistant/voice-handoff";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Search, Plus, Users } from "lucide-react";
@@ -28,6 +29,7 @@ export default function ClientsPage() {
   const router = useRouter();
   const { data: session } = useSession();
   const [search, setSearch] = useState("");
+  useVoiceCommand(["client_search"], command => setSearch(command.query ?? ""));
   const trimmedSearch = search.trim();
   const hasSearch = trimmedSearch.length > 0;
   const canManageClients = canManageClientsRole(session?.user?.role);
