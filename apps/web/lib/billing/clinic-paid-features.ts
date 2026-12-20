@@ -1,13 +1,20 @@
-/** Optional self-host policy. An empty allowlist denies all paid provider calls. */
-export function clinicPaidFeaturesAllowed(practiceId: string): boolean {
+import { and, eq, isNull } from "drizzle-orm";
+import { practices } from "@openpims/db";
+import type { Database } from "@openpims/db/client";
+
+/** Optional private hosting policy. Unset retains standard upstream behavior. */
+export function privateClinicPolicyEnabled(): boolean {
+  return Boolean(process.env.CLINIC_PAID_FEATURES_MODE?.trim());
+}
+
+/** Call within a tenant/system transaction. Missing or invalid settings deny. */
+export async function clinicPaidFeaturesAllowed(db: Database, practiceId: string): Promise<boolean> {
   const mode = process.env.CLINIC_PAID_FEATURES_MODE?.trim();
   if (!mode) return true;
-  if (mode !== "allowlist") return false;
-  const id = practiceId.trim();
-  if (!id) return false;
-  return (process.env.CLINIC_PRO_PRACTICE_IDS ?? "")
-    .split(",")
-    .some((value) => value.trim() === id);
+  if (mode !== "database" || !practiceId.trim()) return false;
+  const [practice] = await db.select({ tier: practices.privateLicenseTier })
+    .from(practices).where(and(eq(practices.id, practiceId), isNull(practices.deletedAt))).limit(1);
+  return practice?.tier === 1;
 }
 
 export const CLINIC_PAID_FEATURES_MESSAGE =

@@ -437,7 +437,7 @@ OpenVPM ships with a built-in AI agent that operates on practice data through a 
 
 Self-hosting stays fully unlocked and free. Leave `HOSTED_BILLING_ENABLED` unset and OpenVPM runs without Stripe gates, hosted metering, or paid-plan limits.
 
-For an optional private multi-clinic AI and SMS allowlist, see [private clinic paid features](docs/private-clinic-paid-features.md). Enable and verify it before public registration.
+For optional private multi-clinic AI and SMS access controls, see [private clinic paid features](docs/private-clinic-paid-features.md). Enable and verify them before public registration.
 
 OpenVPM Cloud is the hosted service for clinics that do not want to run infrastructure. Billing starts at secure Stripe checkout and renews automatically until canceled in Plan & Billing.
 

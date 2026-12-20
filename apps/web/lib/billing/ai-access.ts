@@ -91,7 +91,7 @@ export async function readHostedAiAccess(
   practiceId: string,
   options?: { enforced?: boolean; now?: Date },
 ): Promise<HostedAiAccessDecision | null> {
-  if (!clinicPaidFeaturesAllowed(practiceId)) {
+  if (!(await clinicPaidFeaturesAllowed(db, practiceId))) {
     return { allowed: false, reason: "subscription_inactive", message: CLINIC_PAID_FEATURES_MESSAGE };
   }
   const enforced = options?.enforced ?? billingEnforced();

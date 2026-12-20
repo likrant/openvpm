@@ -6,6 +6,7 @@ import {
   jsonb,
   boolean,
   integer,
+  smallint,
   numeric,
   timestamp,
   index,
@@ -29,6 +30,8 @@ export const practices = pgTable(
       .default("America/New_York"),
     logoUrl: varchar("logo_url", { length: 512 }),
     settings: jsonb("settings").default({}),
+    // Private hosting: operator-controlled; no clinic-facing mutation may set it.
+    privateLicenseTier: smallint("private_license_tier").notNull().default(0),
     // Hosted-SaaS subscription (ignored by self-host unless HOSTED_BILLING_ENABLED).
     // subscriptionTier is the canonical plan tier: free | cloud | enterprise.
     subscriptionTier: varchar("subscription_tier", { length: 32 })

@@ -1,31 +1,38 @@
 # Private multi-clinic paid features
 
-For a privately hosted multi-clinic installation, the optional allowlist protects
-the server operator's AI and SMS provider accounts. Leave hosted billing disabled
-for ordinary free clinic access, and explicitly configure the web service:
+For a private multi-clinic service, apply database migrations and configure each
+web and worker process before public signup:
 
 ```dotenv
-CLINIC_PAID_FEATURES_MODE=allowlist
-CLINIC_PRO_PRACTICE_IDS=clinic-uuid
+CLINIC_PAID_FEATURES_MODE=database
 ```
 
-List exact practice IDs separated by commas. An empty list denies all clinics;
-wildcards are not supported. An invalid nonempty mode denies all clinics. An
-unset mode keeps upstream self-host behavior (AI and SMS allowed), so configure
-and verify the mode **before enabling public registration**. Apply the same
-configuration to every web/worker instance and restart them after changes.
+With this mode, new and existing clinics default to Free: AI and SMS are denied.
+The operator can grant Pro through an administrator-controlled database session:
 
-Get the intended clinic's ID through an administrator-controlled database
-connection, for example `SELECT id, name FROM practices WHERE deleted_at IS NULL;`.
-Identify the clinic carefully; never accept an ID supplied by an untrusted user.
-Only the server administrator can change the environment. This is a private
-deployment allowlist, not a subscription, payment system or spending limit.
+```sql
+SELECT id, name, private_license_tier FROM practices WHERE deleted_at IS NULL;
+UPDATE practices SET private_license_tier = 1 WHERE id = 'CLINIC-UUID';
+```
 
-The checks cover the AI access gate used by Agent, Scribe, assistant and paper
-form reading, and SMS dispatch including retries. They do not disable email:
-registration verification, password recovery, clinic communications and other
-email may use a paid provider. Review provider credentials, quotas and every
-other enabled integration separately before public signup. Test with synthetic
-clinics: the allowed clinic should reach configured providers; a new clinic
-should retain normal work but be denied AI and SMS. Review these provider
-boundaries again whenever updating upstream or adding a new integration.
+Identify the clinic carefully and replace the placeholder with its UUID. Set the
+field to `0` to revoke access. `0` means Free, `1` means Pro; all other values
+are denied until explicitly supported. The clinic settings API does not expose a way
+to modify this operator-owned field. Do not grant untrusted users direct database
+write access. Changes take effect on subsequent provider calls without a restart.
+
+An invalid nonempty mode denies AI and SMS. An unset mode preserves upstream
+self-host behavior and allows AI and SMS for all clinics; verify the mode in
+every process before enabling registration. Keep hosted billing disabled if
+Free clinics should retain normal access to the application.
+
+All outgoing email is disabled for **every** clinic while this mode is active,
+including notifications, invitations, email verification and password reset.
+Self-host registration does not require email verification, but email-based
+password recovery and invitations will not work. Outgoing delivery reports a
+failure, never a false success. Review other enabled paid integrations separately.
+
+This is not a subscription, payment system or spending limit. Test with two
+synthetic clinics before launch, and review provider boundaries after upstream
+updates. AI checks cover Agent, Scribe, assistant and paper form reading; SMS
+checks cover dispatch and explicit retries.

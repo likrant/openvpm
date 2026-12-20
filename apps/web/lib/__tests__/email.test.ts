@@ -43,6 +43,15 @@ afterEach(() => {
 });
 
 describe("sendEmail", () => {
+  it("disables all email in private clinic mode even with a provider key", async () => {
+    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");
+    vi.stubEnv("RESEND_API_KEY", "configured");
+    const { sendEmail, sendVerificationEmailWithProviderEvidence } = await loadEmail();
+    expect(await sendEmail({ to: "client@example.com", subject: "Reminder", html: "hello" })).toMatchObject({ success: false });
+    expect(await sendVerificationEmailWithProviderEvidence({ to: "client@example.com", name: "Test", verifyUrl: "https://example.com", attemptId: "attempt", idempotencyKey: "key" })).toMatchObject({ success: false, outcome: "definite_failure" });
+    expect(mocks.Resend).not.toHaveBeenCalled();
+    expect(mocks.resendSend).not.toHaveBeenCalled();
+  });
   it("logs to console in self-hosted/dev mode without Resend", async () => {
     const consoleLog = vi
       .spyOn(console, "log")

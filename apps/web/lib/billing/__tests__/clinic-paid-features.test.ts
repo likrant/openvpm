@@ -5,31 +5,34 @@ import type { Database } from "@openpims/db/client";
 
 afterEach(() => vi.unstubAllEnvs());
 
+function dbWithRows(rows: Array<{ tier: number | null }>): Database {
+  return { select: () => ({ from: () => ({ where: () => ({ limit: async () => rows }) }) }) } as unknown as Database;
+}
+
 describe("private clinic paid features", () => {
-  it("preserves upstream behavior when the policy is disabled", () => {
+  it("preserves upstream behavior when the policy is disabled", async () => {
     vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "");
-    expect(clinicPaidFeaturesAllowed("clinic-free")).toBe(true);
+    expect(await clinicPaidFeaturesAllowed({} as Database, "clinic")).toBe(true);
   });
-  it("fails closed for an invalid configured mode", () => {
-    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "allowlst");
-    vi.stubEnv("CLINIC_PRO_PRACTICE_IDS", "clinic-pro");
-    expect(clinicPaidFeaturesAllowed("clinic-pro")).toBe(false);
+  it("fails closed for an invalid mode, missing clinic or absent grant", async () => {
+    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "invalid");
+    expect(await clinicPaidFeaturesAllowed({} as Database, "clinic")).toBe(false);
+    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([]), "clinic")).toBe(false);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: 0 }]), "clinic")).toBe(false);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: null }]), "clinic")).toBe(false);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: 2 }]), "clinic")).toBe(false);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: 1 }]), "")).toBe(false);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: 1 }]), "clinic")).toBe(true);
   });
-  it("denies an empty list and accepts only exact clinic IDs", () => {
-    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "allowlist");
-    vi.stubEnv("CLINIC_PRO_PRACTICE_IDS", "");
-    expect(clinicPaidFeaturesAllowed("clinic-free")).toBe(false);
-    vi.stubEnv("CLINIC_PRO_PRACTICE_IDS", " clinic-pro,other ");
-    expect(clinicPaidFeaturesAllowed("clinic-pro")).toBe(true);
-    expect(clinicPaidFeaturesAllowed("clinic")).toBe(false);
-    expect(clinicPaidFeaturesAllowed("")).toBe(false);
-    expect(clinicPaidFeaturesAllowed("*")).toBe(false);
+  it("enforces the clinic database grant even without hosted billing", async () => {
+    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");
+    expect(await readHostedAiAccess(dbWithRows([{ tier: 0 }]), "clinic", { enforced: false })).toMatchObject({ allowed: false });
+    expect(await readHostedAiAccess(dbWithRows([{ tier: 1 }]), "clinic", { enforced: false })).toMatchObject({ allowed: true });
   });
-  it("blocks AI on self-host even when hosted billing is disabled", async () => {
-    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "allowlist");
-    vi.stubEnv("CLINIC_PRO_PRACTICE_IDS", "clinic-pro");
-    const db = {} as Database;
-    expect(await readHostedAiAccess(db, "clinic-free", { enforced: false })).toMatchObject({ allowed: false });
-    expect(await readHostedAiAccess(db, "clinic-pro", { enforced: false })).toMatchObject({ allowed: true });
+  it("never turns a database failure into permission", async () => {
+    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");
+    const db = { select: () => { throw new Error("database unavailable"); } } as unknown as Database;
+    await expect(clinicPaidFeaturesAllowed(db, "clinic")).rejects.toThrow();
   });
 });
