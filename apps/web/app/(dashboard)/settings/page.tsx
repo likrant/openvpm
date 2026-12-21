@@ -1569,29 +1569,6 @@ function BillingTab() {
     );
   }
 
-  if (data.privateClinicPolicy) {
-    return (
-      <div className="space-y-6">
-        <div className="rounded-lg border border-border bg-card p-6">
-          <h3 className="font-heading text-lg font-semibold">{data.privatePaidFeatures ? tr("privateEnterpriseTitle") : tr("privateCloudTitle")}</h3>
-          <p className="mt-2 text-sm text-muted-foreground">{data.privatePaidFeatures ? tr("privateEnterpriseDescription") : tr("privateCloudDescription")}</p>
-          <p className="mt-2 text-sm text-muted-foreground">{tr("privateEmailDisabled")}</p>
-        </div>
-        <ClientPaymentProcessingSection
-          data={paymentAccount.data}
-          isLoading={paymentAccount.isLoading}
-          error={paymentAccount.error?.message}
-          setupPending={setupPaymentAccount.isPending}
-          refreshPending={refreshPaymentAccount.isPending}
-          dashboardPending={openPaymentAccountDashboard.isPending}
-          onSetup={() => setupPaymentAccount.mutate()}
-          onRefresh={() => refreshPaymentAccount.mutate()}
-          onDashboard={() => openPaymentAccountDashboard.mutate()}
-        />
-      </div>
-    );
-  }
-
   // Self-host: nothing to buy — everything is unlocked.
   if (!data.billingEnforced) {
     return (
