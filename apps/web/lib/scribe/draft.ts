@@ -7,7 +7,8 @@ import {
 import { modelUsageFromSdk } from "@/lib/ai/model-usage";
 import {
   buildSoapChartContextBlock,
-  parseSoapDraft,
+  SOAP_DRAFT_EXAMPLE,
+  soapDraftSchema,
   SoapDraftUnavailableError,
   type ModelUsageOptions,
   type SoapDraft,
@@ -28,7 +29,7 @@ export const SCRIBE_DRAFT_TIMEOUT_MS = 60_000;
 
 export const SCRIBE_SYSTEM_PROMPT = `You turn a veterinary visit transcript into a SOAP note for a clinician to review and edit.
 Rules:
-- Return ONLY a JSON object with the string keys "subjective", "objective", "assessment", and "plan". Each value is one string of plain text (use line breaks for separate findings or steps), never a nested object or list. No markdown fences, no commentary.
+- Return ONLY a JSON object with the string keys ${Object.keys(soapDraftSchema.shape).join(", ")}. Each value is one string of plain text (use line breaks for separate findings or steps), never a nested object or list. No markdown fences, no commentary.
 - Use only what the transcript says. NEVER invent exam findings, vitals, diagnoses, drug names, doses, or owner reports.
 - Where the transcript does not cover something a note normally records, write a short prompt for the clinician instead (for example "Temperature: [add]").
 - Copy drug names, doses, and measurements exactly as spoken. If one is unclear, write "[confirm]" beside it.
@@ -50,7 +51,7 @@ export interface ScribeDraftInput {
 
 export function buildScribePrompt(input: ScribeDraftInput): string {
   let prompt = "Write a SOAP note from this veterinary visit transcript.\n";
-  prompt += `Write all four JSON values in ${SCRIBE_LANGUAGE_NAMES[input.language ?? "en"]}, regardless of the transcript language. Preserve patient names, drug names, numbers and units as spoken.\n`;
+  prompt += `Write all JSON values in ${SCRIBE_LANGUAGE_NAMES[input.language ?? "en"]}, regardless of the transcript language. Preserve patient names, drug names, numbers and units as spoken.\n`;
   const patientName = input.patientName?.trim();
   const species = input.species?.trim();
   if (input.chart) {
@@ -73,8 +74,8 @@ export function buildScribePrompt(input: ScribeDraftInput): string {
   // close them early is flattened so it stays inside.
   const transcript = input.transcript.trim().replace(/"{3,}/g, '"');
   prompt += `\nTranscript:\n"""\n${transcript}\n"""\n`;
-  prompt +=
-    "\nReturn the JSON object with subjective, objective, assessment, and plan.";
+  prompt += `\nReturn the JSON object with ${Object.keys(soapDraftSchema.shape).join(", ")}.`;
+  prompt += `\nExample format only (never copy these clinical details):\n${JSON.stringify(SOAP_DRAFT_EXAMPLE)}\n`;
   return prompt;
 }
 
@@ -98,7 +99,18 @@ export async function draftScribeNote(
   });
   options.onUsage?.(modelUsageFromSdk(modelId, result.usage));
 
-  const draft = parseSoapDraft(result.text);
+  const start = result.text.indexOf("{");
+  const end = result.text.lastIndexOf("}");
+  let response: unknown;
+  try {
+    response = start >= 0 && end > start ? JSON.parse(result.text.slice(start, end + 1)) : null;
+  } catch {
+    response = null;
+  }
+  const parsed = soapDraftSchema.safeParse(response);
+  const draft = parsed.success && Object.values(parsed.data).some((section) => section.trim())
+    ? parsed.data
+    : null;
   if (!draft) {
     throw new SoapDraftUnavailableError();
   }

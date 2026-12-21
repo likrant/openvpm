@@ -9,7 +9,8 @@ import {
   requireRole,
 } from "../trpc";
 import { AgentNotConfiguredError, isAgentConfigured } from "@/lib/agent";
-import { SoapDraftUnavailableError } from "@/lib/ai/soap-draft";
+import { SoapDraftUnavailableError, soapDraftSchema } from "@/lib/ai/soap-draft";
+import { proposeVisitCorrection } from "@/lib/scribe/visit-correction";
 import { readHostedAiAccess } from "@/lib/billing/ai-access";
 import type { ModelUsage } from "@/lib/ai/model-usage";
 import {
@@ -447,6 +448,35 @@ export const scribeRouter = createRouter({
     .use(requireFeature("agent"))
     .input(z.object({ appointmentId: z.string().guid(), language: z.enum(SCRIBE_LANGUAGES).optional() }).strict())
     .mutation(async ({ ctx, input }) => draftVisitNote(ctx, input.appointmentId, input.language)),
+
+  /** A proposed correction only; the existing SOAP editor owns persistence. */
+  proposeVisitCorrection: protectedProcedure
+    .use(requireRole("admin", "veterinarian"))
+    .use(requireFeature("agent"))
+    .input(z.object({
+      appointmentId: z.string().guid(),
+      patientId: z.string().guid(),
+      note: soapDraftSchema,
+      instruction: z.string().trim().min(1).max(4000),
+      language: z.enum(SCRIBE_LANGUAGES),
+    }).strict())
+    .mutation(async ({ ctx, input }) => {
+      const visit = await requireOpenVisit(ctx, input.appointmentId);
+      if (visit.patientId !== input.patientId) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Visit not found for this patient." });
+      }
+      await assertMayCallProvider(ctx, { name: "scribe-correction", perMinute: DRAFT_RATE_LIMIT,
+        message: "Too many requests. Wait a minute and try again.", unit: "ai_action" });
+      let model: ModelUsage | null = null;
+      try {
+        const proposal = await proposeVisitCorrection(input, { onUsage: (usage) => { model = usage; } });
+        await recordScribeDraftUsage(ctx, { fromRecording: false, model });
+        await recordScribeAudit(ctx, "drafted", { correctionCharacters: input.instruction.length }, visit.id);
+        return proposal;
+      } catch {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not prepare the correction. Try again." });
+      }
+    }),
 
   /** Throw away the visit's transcript and stop any phone recording. */
   clearVisitTranscript: protectedProcedure

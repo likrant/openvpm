@@ -1,4 +1,46 @@
 {
+  "consentTemplates": {
+    "treatment": {
+      "title": "Consentimiento para el tratamiento",
+      "body": "Soy el propietario de este animal o tengo autorización para tomar decisiones sobre su cuidado.\n\nAutorizo a la clínica a examinar y tratar a mi animal. El equipo me explicó qué planea hacer y por qué. Entiendo que la atención médica tiene riesgos y que no se garantiza ningún resultado.\n\nPuedo hacer preguntas en cualquier momento. Si es necesario cambiar el plan durante la atención, el equipo se comunicará conmigo primero, salvo en una emergencia.\n\nAcepto pagar la atención que reciba mi animal."
+    },
+    "surgery-anesthesia": {
+      "title": "Consentimiento para cirugía y anestesia",
+      "body": "Soy el propietario de este animal o tengo autorización para tomar decisiones sobre su cuidado.\n\nProcedimiento: ____\n\nAutorizo a la clínica a realizar este procedimiento y administrar anestesia. El equipo me explicó qué hará y por qué. Tuve la oportunidad de hacer preguntas.\n\nEntiendo que la anestesia y la cirugía tienen riesgos, incluida la muerte en casos poco frecuentes. El equipo vigilará a mi animal durante todo el procedimiento.\n\nSi surge algo inesperado, autorizo al equipo a actuar según su criterio clínico. Si es seguro esperar, intentará comunicarse conmigo primero.\n\nMi animal no comió esta mañana, siguiendo las indicaciones.\n\nMi teléfono para hoy: ____\nSi el corazón de mi animal se detiene, elijo (el personal debe marcar una opción): ____ reanimación cardiopulmonar / sin reanimación.\n\nHe visto el presupuesto y acepto pagar la atención."
+    },
+    "dental": {
+      "title": "Consentimiento para limpieza dental y extracciones",
+      "body": "Soy el propietario de este animal o tengo autorización para tomar decisiones sobre su cuidado.\n\nAutorizo a la clínica a limpiar los dientes de mi animal bajo anestesia y tomar radiografías dentales.\n\nAlgunos problemas dentales solo se detectan tras la anestesia y las radiografías. Despertar al animal para llamarme y anestesiarlo de nuevo otro día aumenta el riesgo y el costo.\n\nElijo una opción (el personal debe marcarla): ____\n1. El equipo puede extraer los dientes que lo necesiten hasta un total de $____.\n2. Llámenme antes de extraer dientes. Si no pueden contactarme, no los extraigan.\n\nMi teléfono para hoy: ____\n\nEntiendo los riesgos de la anestesia y acepto pagar la atención."
+    },
+    "euthanasia": {
+      "title": "Autorización de eutanasia",
+      "body": "Certifico que soy el propietario de este animal o que tengo autorización para tomar esta decisión.\n\nSolicito que la clínica practique la eutanasia humanitaria de mi animal. Entiendo que esta decisión es definitiva.\n\nPor lo que sé, mi animal no ha mordido a nadie en los últimos 10 días.\n\nCuidados posteriores (el personal debe completar): ____\nOpciones habituales: cremación individual con devolución de cenizas, cremación colectiva o entierro en casa donde esté permitido.\n\nAcepto pagar el servicio y los cuidados posteriores elegidos."
+    },
+    "estimate-approval": {
+      "title": "Aprobación del presupuesto",
+      "body": "El equipo me explicó el plan de atención y me entregó un presupuesto escrito.\n\nCosto estimado (el personal debe completar): $____ – $____\n\nEntiendo que el precio es estimado. Si mi animal necesita más atención, el equipo me contactará antes de incurrir en gastos importantes adicionales, salvo en una emergencia.\n\nSi mi animal queda hospitalizado, el equipo me informará diariamente de los costos.\n\nApruebo el plan y acepto pagar la atención."
+    },
+    "vaccine-declination": {
+      "title": "Rechazo de vacunación",
+      "body": "El equipo recomendó estas vacunas (el personal debe completar): ____\n\nDecido no vacunar hoy a mi animal. El equipo me explicó las enfermedades que previenen las vacunas y los riesgos de rechazarlas.\n\nEntiendo que mi animal se considerará no vacunado. La exposición a estas enfermedades o morder a alguien puede tener consecuencias graves para él.\n\nAcepto estos riesgos y no responsabilizaré a la clínica por enfermedades que estas vacunas podrían haber prevenido."
+    },
+    "boarding": {
+      "title": "Acuerdo de alojamiento",
+      "body": "Soy el propietario de este animal o tengo autorización para tomar decisiones sobre su cuidado.\n\nLas vacunas de mi animal están al día o acepto que la clínica las actualice a mi costo.\n\nSi mi animal enferma o se lesiona durante el alojamiento, autorizo su tratamiento hasta $____. El equipo intentará contactarme primero. Si en una emergencia no logra localizarme en 4 horas, podrá actuar según su criterio clínico.\n\nMi teléfono durante la ausencia: ____\nPersona autorizada para decidir en mi lugar: ____\n\nFecha de recogida: ____. Entiendo que, según la ley local, un animal puede considerarse abandonado si pasan más de 10 días sin contacto después de esa fecha.\n\nAcepto pagar el alojamiento y la atención al recoger a mi animal."
+    },
+    "telehealth": {
+      "title": "Consentimiento para consulta a distancia",
+      "body": "Acepto una consulta por video o teléfono con el equipo veterinario.\n\nEntiendo que el equipo no puede examinar físicamente a mi animal por video. Algunos problemas no pueden diagnosticarse así y podrían pedirme que lo lleve a la clínica.\n\nLa consulta a distancia no es para emergencias. Si mi animal corre peligro, acudiré de inmediato a una clínica u hospital de urgencias.\n\nMi ubicación durante la consulta (ciudad y región): ____\n\nAcepto pagar la consulta."
+    },
+    "photo-release": {
+      "title": "Autorización de fotos y publicaciones",
+      "body": "Autorizo a la clínica a tomar fotos y videos de mi animal y compartirlos con su nombre en el sitio web y las redes sociales de la clínica.\n\nNo recibiré pago. Puedo retirar mi autorización para publicaciones futuras en cualquier momento avisando a la clínica.\n\nLas fotos del expediente médico son independientes y permanecerán en él en ambos casos."
+    },
+    "records-release": {
+      "title": "Autorización para compartir el expediente médico",
+      "body": "Solicito a la clínica que comparta el expediente médico de mi animal.\n\nDestinatario (el personal debe completar): ____\n\nDocumentos: historial completo u otros (el personal debe completar): ____\n\nSoy el propietario del animal o tengo autorización para hacer esta solicitud."
+    }
+  },
   "communicationLogLabels": {
     "phone": "Teléfono",
     "sms": "SMS",
@@ -894,14 +936,26 @@
     "bodyCondition": "BCS (1–{scale})"
   },
   "patientsPatientHistorySearch": {
+    "typeSoap": "SOAP",
+    "typeChartNote": "Notas del expediente",
+    "typePrescription": "Medicamentos",
+    "typeVaccination": "Vacunas",
+    "typeLab": "Análisis",
+    "typeProcedure": "Procedimientos",
+    "typeProblem": "Problemas",
+    "typeVital": "Signos vitales",
+    "typeAllergy": "Alergias",
+    "stateAll": "Todos los registros",
+    "stateCurrent": "Actuales",
+    "stateCorrected": "Corregidos / conservados",
     "toDateMustBeOnOrAfter": "Hasta la fecha debe estar en o después Desde la fecha.",
-    "findInPatientHistory": "Encontrar en la historia del paciente",
-    "reduceALongChartToMatchingChart": "Reduzca un largo gráfico para que coincida con las notas de la gráfica, SOAP, medicamentos, laboratorios y otros registros clínicos.",
-    "findInHistory": "Encontrar en la historia",
+    "findInPatientHistory": "Buscar en el historial del paciente",
+    "reduceALongChartToMatchingChart": "Encuentra notas, registros SOAP, medicamentos, resultados de laboratorio y otros datos clínicos relevantes en un expediente extenso.",
+    "findInHistory": "Buscar en el historial",
     "exactTextOnlyPrivateStaffNotesAnd": "Exactúe el texto solamente. Las notas de personal privado y las listas de trabajo nunca se registran aquí.",
     "closeHistoryFilters": "Cerrar filtros de historia",
-    "searchMedicalHistory": "Búsqueda de antecedentes médicos",
-    "tryCarprofenConditionOrProcedure": "Pruebe carprofeno, estado o procedimiento",
+    "searchMedicalHistory": "Buscar en el historial médico",
+    "tryCarprofenConditionOrProcedure": "Por ejemplo, carprofeno, afección o procedimiento",
     "searching": "Buscando…",
     "applyFilters": "Aplicar filtros",
     "recordTypes": "Tipos de registro",
@@ -1721,6 +1775,27 @@
     "askAPracticeAdministrator": "Pregúntele a un administrador de clínicas.",
     "recordingConsent": "<span>Antes de grabar.</span> Asegúrese de que todo el mundo en la habitación sabe que la visita está siendo registrada y está de acuerdo con ella. La grabación se envía al proveedor de IA de la clínica para ser escrito y no es mantenida por OpenVPM.",
     "cancel": "Cancelar"
+  },
+  "visitCorrection": {
+    "title": "Corregir la nota",
+    "description": "Describe o dicta una corrección. El asistente preparará una propuesta para revisar.",
+    "instruction": "Corrección",
+    "tooLong": "La corrección es demasiado larga; no se agregó una parte grabada. Acorta y completa el texto antes de la vista previa.",
+    "recordingLeave": "¿Salir y descartar la corrección sin terminar?",
+    "stop": "Detener grabación",
+    "record": "Dictar corrección",
+    "preparing": "Preparando…",
+    "prepare": "Vista previa de corrección",
+    "retry": "Reintentar transcripción",
+    "transcribing": "Finalizando transcripción…",
+    "error": "No se pudo preparar la corrección.",
+    "noChanges": "No se propusieron cambios.",
+    "before": "Texto actual",
+    "after": "Propuesta",
+    "reviewNotice": "Revisa cada cambio. Al aplicar se reemplazan las secciones mostradas por texto sin formato y se puede perder el formato. El borrador se guarda automáticamente; la firma requiere confirmación.",
+    "stale": "La nota cambió. Prepara de nuevo la corrección.",
+    "apply": "Aplicar al borrador",
+    "discard": "Descartar"
   },
   "scribeVisitScribePanel": {
     "noteDraftedFromTheVisitCheckEvery": "Nota redactada de la visita. Revise cada línea antes de finalizar.",

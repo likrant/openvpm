@@ -105,6 +105,7 @@ function wordCount(text: string) {
 export function VisitScribePanel({
   appointmentId,
   noteHasText,
+  noteVersion,
   onDraft,
   disabled,
   startOpen,
@@ -112,6 +113,8 @@ export function VisitScribePanel({
   appointmentId: string;
   /** The editor already holds text that a draft would replace. */
   noteHasText: boolean;
+  /** Changes whenever the clinician edits a section, including during generation. */
+  noteVersion: string;
   onDraft: (draft: SoapDraft) => void;
   disabled?: boolean;
   /** Opened from the visit page's "Record visit" button. */
@@ -131,6 +134,8 @@ export function VisitScribePanel({
 
   const noteHasTextRef = useRef(noteHasText);
   noteHasTextRef.current = noteHasText;
+  const noteVersionRef = useRef(noteVersion);
+  noteVersionRef.current = noteVersion;
 
   const transcriptQuery = trpc.scribe.visitTranscript.useQuery(
     { appointmentId },
@@ -175,12 +180,11 @@ export function VisitScribePanel({
     "Scribe is still recording or writing down this visit. Leave and lose the part in progress?",
   );
 
-  // Whether the note was empty when the draft was asked for. A draft that
-  // comes back to find text there is held rather than typed over.
-  const draftStartedEmptyRef = useRef(true);
+  // Hold a returned draft if any section changed while the model was running.
+  const draftStartedVersionRef = useRef(noteVersion);
   const draftVisitNote = trpc.scribe.draftVisitNote.useMutation({
     onSuccess: (draft) => {
-      if (draftStartedEmptyRef.current && noteHasTextRef.current) {
+      if (draftStartedVersionRef.current !== noteVersionRef.current) {
         setHeldDraft(draft);
         return;
       }
@@ -248,7 +252,7 @@ export function VisitScribePanel({
       ) {
         return;
       }
-      draftStartedEmptyRef.current = !noteHasTextRef.current;
+      draftStartedVersionRef.current = noteVersionRef.current;
       setHeldDraft(null);
       draftMutate({ appointmentId, language: scribeDocumentLanguage() });
     },

@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { parseAuditPath, redactSecrets, extractEntityId } from "../audit";
+import { parseAuditPath, redactSecrets, extractEntityId, auditInputForPath } from "../audit";
+
+it("keeps SOAP draft text out of audit while retaining operation metadata", () => {
+  expect(auditInputForPath("records.saveSoapDraft", {
+    patientId: "patient", appointmentId: "visit", noteId: "note", expectedRevision: 3,
+    subjective: "private clinical text", plan: "private plan", extra: "private",
+  })).toEqual({ patientId: "patient", appointmentId: "visit", noteId: "note", expectedRevision: 3 });
+  expect(auditInputForPath("records.saveSoapDraft", "unexpected")).toBeNull();
+  expect(auditInputForPath("other.action", { value: "unchanged" })).toEqual({ value: "unchanged" });
+});
 
 const UUID = "11111111-1111-1111-1111-111111111111";
 

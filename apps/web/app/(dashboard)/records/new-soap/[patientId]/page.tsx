@@ -27,6 +27,7 @@ import {
   VisitScribePanel,
 } from "@/components/scribe/visit-scribe-panel";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
+import { VisitCorrectionPanel } from "@/components/assistant/visit-correction-panel";
 import { toast } from "sonner";
 import {
   hasSoapContent,
@@ -960,9 +961,28 @@ export default function NewSoapNotePage() {
           <VisitScribePanel
             appointmentId={appointmentId}
             noteHasText={canSave}
+            noteVersion={JSON.stringify([subjective, objective, assessment, plan])}
             onDraft={applyAiDraft}
             disabled={!isOnline}
             startOpen={searchParams.get("scribe") === "1"}
+          />
+        ) : null}
+        {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere ? (
+          <VisitCorrectionPanel
+            appointmentId={appointmentId}
+            patientId={params.patientId}
+            note={{ subjective: soapSectionText(subjective), objective: soapSectionText(objective), assessment: soapSectionText(assessment), plan: soapSectionText(plan) }}
+            noteVersion={JSON.stringify([subjective, objective, assessment, plan])}
+            disabled={!isOnline || Boolean(conflictDraft) || !canSave}
+            onApply={(changes) => {
+              for (const change of changes) {
+                const text = draftTextToHtml(change.text);
+                if (change.section === "subjective") setSubjective(text);
+                else if (change.section === "objective") setObjective(text);
+                else if (change.section === "assessment") setAssessment(text);
+                else setPlan(text);
+              }
+            }}
           />
         ) : null}
         <div
