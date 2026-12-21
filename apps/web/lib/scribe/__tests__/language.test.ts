@@ -6,7 +6,7 @@ import { formatScribeNote, scribeSections } from "../policy";
 describe("Scribe interface language", () => {
   it("requests the chosen language even when the transcript uses another language", () => {
     const prompt = buildScribePrompt({ transcript: "Вымышленный кот пришёл на осмотр.", language: "uk" });
-    expect(prompt).toContain("Write all four JSON values in Ukrainian, regardless of the transcript language");
+    expect(prompt).toContain("Write all JSON values in Ukrainian, regardless of the transcript language");
     expect(prompt).toContain("Вымышленный кот пришёл на осмотр.");
     expect(SCRIBE_SYSTEM_PROMPT).toContain('Temperature: [add]');
   });

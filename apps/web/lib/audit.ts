@@ -54,6 +54,19 @@ export function redactSecrets(input: unknown): Record<string, unknown> | null {
   return redactSecretValue(input) as Record<string, unknown>;
 }
 
+/** SOAP draft audit records metadata only, never chart content. */
+export function auditInputForPath(path: string, input: unknown): unknown {
+  if (path !== "records.saveSoapDraft") return input;
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const record = input as Record<string, unknown>;
+  return {
+    patientId: record.patientId,
+    appointmentId: record.appointmentId,
+    noteId: record.noteId,
+    expectedRevision: record.expectedRevision,
+  };
+}
+
 /** Best-effort entity id: prefer the created/updated row's id, else input.id. */
 export function extractEntityId(
   rawInput: unknown,
@@ -87,7 +100,7 @@ export async function recordAuditLog(
       action,
       entityType,
       entityId: extractEntityId(opts.rawInput, opts.resultData),
-      changes: redactSecrets(opts.rawInput),
+      changes: redactSecrets(auditInputForPath(opts.path, opts.rawInput)),
       ipAddress: opts.ip ?? null,
     });
   } catch (err) {

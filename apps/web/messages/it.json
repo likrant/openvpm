@@ -1776,6 +1776,27 @@
     "recordingConsent": "<span>Prima di registrare.</span> Assicurarsi che tutti nella stanza sanno che la visita è in fase di registrazione e accetta. La registrazione viene inviata al fornitore di AI della clinica per essere scritta e non è mantenuta da OpenVPM.",
     "cancel": "Annulla"
   },
+  "visitCorrection": {
+    "title": "Correggi la nota",
+    "description": "Descrivi o detta una correzione. L’assistente prepara una proposta da verificare.",
+    "instruction": "Correzione",
+    "tooLong": "La correzione è troppo lunga; una parte registrata non è stata aggiunta. Accorcia e completa il testo prima dell’anteprima.",
+    "recordingLeave": "Uscire e scartare la correzione non completata?",
+    "stop": "Interrompi registrazione",
+    "record": "Detta correzione",
+    "preparing": "Preparazione…",
+    "prepare": "Anteprima correzione",
+    "retry": "Riprova trascrizione",
+    "transcribing": "Completamento trascrizione…",
+    "error": "Impossibile preparare la correzione.",
+    "noChanges": "Nessuna modifica proposta.",
+    "before": "Testo attuale",
+    "after": "Proposta",
+    "reviewNotice": "Verifica ogni modifica. L’applicazione sostituisce le sezioni mostrate con testo semplice e può rimuovere la formattazione. La bozza viene salvata automaticamente; la firma richiede conferma.",
+    "stale": "La nota è cambiata. Prepara di nuovo la correzione.",
+    "apply": "Applica alla bozza",
+    "discard": "Scarta"
+  },
   "scribeVisitScribePanel": {
     "noteDraftedFromTheVisitCheckEvery": "Nota redatta dalla visita. Controllare ogni linea prima di finalizzare.",
     "replaceWhatIsInTheNoteWith": "Sostituisci cosa c'è nella nota con la bozza Scribe?",

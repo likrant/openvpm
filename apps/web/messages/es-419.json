@@ -1776,6 +1776,27 @@
     "recordingConsent": "<span>Antes de grabar.</span> Asegúrese de que todo el mundo en la habitación sabe que la visita está siendo registrada y está de acuerdo con ella. La grabación se envía al proveedor de IA de la clínica para ser escrito y no es mantenida por OpenVPM.",
     "cancel": "Cancelar"
   },
+  "visitCorrection": {
+    "title": "Corregir la nota",
+    "description": "Describe o dicta una corrección. El asistente preparará una propuesta para revisar.",
+    "instruction": "Corrección",
+    "tooLong": "La corrección es demasiado larga; no se agregó una parte grabada. Acorta y completa el texto antes de la vista previa.",
+    "recordingLeave": "¿Salir y descartar la corrección sin terminar?",
+    "stop": "Detener grabación",
+    "record": "Dictar corrección",
+    "preparing": "Preparando…",
+    "prepare": "Vista previa de corrección",
+    "retry": "Reintentar transcripción",
+    "transcribing": "Finalizando transcripción…",
+    "error": "No se pudo preparar la corrección.",
+    "noChanges": "No se propusieron cambios.",
+    "before": "Texto actual",
+    "after": "Propuesta",
+    "reviewNotice": "Revisa cada cambio. Al aplicar se reemplazan las secciones mostradas por texto sin formato y se puede perder el formato. El borrador se guarda automáticamente; la firma requiere confirmación.",
+    "stale": "La nota cambió. Prepara de nuevo la corrección.",
+    "apply": "Aplicar al borrador",
+    "discard": "Descartar"
+  },
   "scribeVisitScribePanel": {
     "noteDraftedFromTheVisitCheckEvery": "Nota redactada de la visita. Revise cada línea antes de finalizar.",
     "replaceWhatIsInTheNoteWith": "Reemplazar lo que está en la nota con el borrador de Scribe?",

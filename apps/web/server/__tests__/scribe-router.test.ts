@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   reservePreviewAi: vi.fn(),
   recordAuditLog: vi.fn(async () => undefined),
   draftScribeNote: vi.fn(),
+  proposeVisitCorrection: vi.fn(),
+  requireOpenVisit: vi.fn(),
   transcribeScribeSegment: vi.fn(),
   isScribeAudioConfigured: vi.fn(() => true),
   rateLimit: vi.fn(async () => ({ success: true })),
@@ -52,6 +54,11 @@ vi.mock("@/lib/scribe/vocabulary", () => ({
 vi.mock("@/lib/audit", () => ({ recordAuditLog: mocks.recordAuditLog }));
 vi.mock("@/lib/scribe/draft", () => ({
   draftScribeNote: mocks.draftScribeNote,
+}));
+vi.mock("@/lib/scribe/visit-correction", () => ({ proposeVisitCorrection: mocks.proposeVisitCorrection }));
+vi.mock("@/lib/scribe/visit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/scribe/visit")>()),
+  requireOpenVisit: mocks.requireOpenVisit,
 }));
 vi.mock("@/lib/scribe/transcribe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scribe/transcribe")>()),
@@ -158,6 +165,30 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+});
+
+describe("visit correction", () => {
+  const appointmentId = "11111111-1111-4111-8111-111111111111";
+  const patientId = "22222222-2222-4222-8222-222222222222";
+  const input = { appointmentId, patientId, note: DRAFT, instruction: "Four days", language: "uk" as const };
+
+  it("returns a proposal only for the selected patient's open visit and audits no content", async () => {
+    mocks.requireOpenVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    mocks.proposeVisitCorrection.mockResolvedValueOnce({ changes: [{ section: "subjective", text: "Four days" }], question: "" });
+    const { db, insertValues } = createDb([OPTED_IN]);
+    const result = await caller(db).proposeVisitCorrection(input);
+    expect(result.changes).toHaveLength(1);
+    expect(mocks.requireOpenVisit).toHaveBeenCalledWith(expect.anything(), appointmentId);
+    expect(JSON.stringify(insertValues.mock.calls)).not.toContain(input.instruction);
+    expect(mocks.recordUsage).toHaveBeenCalled();
+  });
+
+  it("refuses a different patient and unauthorized role before calling the model", async () => {
+    mocks.requireOpenVisit.mockResolvedValueOnce({ id: appointmentId, patientId: "33333333-3333-4333-8333-333333333333" });
+    await expect(caller(createDb().db).proposeVisitCorrection(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(caller(createDb().db, "viewer").proposeVisitCorrection(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.proposeVisitCorrection).not.toHaveBeenCalled();
+  });
 });
 
 describe("scribe availability", () => {
@@ -365,6 +396,7 @@ describe("scribe drafting", () => {
       "scribe.transcribeSegment",
       "scribe.transcribeVisitSegment",
       "scribe.draftVisitNote",
+      "scribe.proposeVisitCorrection",
     ]) {
       expect(skipList).toContain(`"${path}"`);
     }

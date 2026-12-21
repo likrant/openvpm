@@ -234,6 +234,6 @@ function AssistantPanel({ userId }: { userId: string }) {
         </div>
       </div>
     </section>
-    <button type="button" aria-label={t("open")} title={t("open")} aria-expanded={open} onClick={() => setOpen(!open)} className="relative inline-flex min-h-14 items-center gap-2 rounded-full bg-primary px-4 font-medium text-primary-foreground shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><Sparkles aria-hidden="true" className="h-5 w-5" /><span>{t("launcherLabel")}</span><Mic aria-hidden="true" className="h-5 w-5" />{recording && <span className="absolute right-0 top-0 h-3.5 w-3.5 rounded-full bg-red-500 motion-safe:animate-pulse" />}</button>
+    <button type="button" aria-label={t("open")} title={t("open")} aria-expanded={open} onClick={() => setOpen(!open)} className="relative inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><Sparkles aria-hidden="true" className="h-6 w-6" />{recording && <span className="absolute right-0 top-0 h-3.5 w-3.5 rounded-full bg-red-500 motion-safe:animate-pulse" />}</button>
   </div>;
 }

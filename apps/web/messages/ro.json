@@ -1776,6 +1776,27 @@
     "recordingConsent": "<span>Înainte să înregistrezi.</span> Asigurați-vă că toată lumea din cameră știe vizita este înregistrată și este de acord cu ea. Înregistrarea este trimisă furnizorului de AI al clinicii pentru a fi scrisă și nu este păstrată de OpenVPM.",
     "cancel": "Anulează"
   },
+  "visitCorrection": {
+    "title": "Corectează nota",
+    "description": "Descrieți sau dictați corecția. Asistentul pregătește o propunere pentru verificare.",
+    "instruction": "Corecție",
+    "tooLong": "Corecția este prea lungă; o parte înregistrată nu a fost adăugată. Scurtați și completați textul înainte de previzualizare.",
+    "recordingLeave": "Părăsiți pagina și renunțați la corecția neterminată?",
+    "stop": "Oprește înregistrarea",
+    "record": "Dictează corecția",
+    "preparing": "Se pregătește…",
+    "prepare": "Previzualizează corecția",
+    "retry": "Reîncearcă transcrierea",
+    "transcribing": "Se finalizează transcrierea…",
+    "error": "Corecția nu a putut fi pregătită.",
+    "noChanges": "Nu s-au propus modificări.",
+    "before": "Text actual",
+    "after": "Propunere",
+    "reviewNotice": "Verificați fiecare modificare. Aplicarea înlocuiește secțiunile afișate cu text simplu și poate elimina formatarea. Ciorna se salvează automat; semnarea necesită confirmare.",
+    "stale": "Nota s-a modificat. Pregătiți din nou corecția.",
+    "apply": "Aplică în ciornă",
+    "discard": "Respinge"
+  },
   "scribeVisitScribePanel": {
     "noteDraftedFromTheVisitCheckEvery": "Notă redactată din vizită. Verifica fiecare linie înainte de a finaliza.",
     "replaceWhatIsInTheNoteWith": "Înlocuiește ce este în notă cu proiectul Scribe?",
