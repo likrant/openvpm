@@ -5,7 +5,7 @@ import type { Database } from "@openpims/db/client";
 
 afterEach(() => vi.unstubAllEnvs());
 
-function dbWithRows(rows: Array<{ tier: number | null }>): Database {
+function dbWithRows(rows: Array<{ tier: string | null }>): Database {
   return { select: () => ({ from: () => ({ where: () => ({ limit: async () => rows }) }) }) } as unknown as Database;
 }
 
@@ -19,16 +19,16 @@ describe("private clinic paid features", () => {
     expect(await clinicPaidFeaturesAllowed({} as Database, "clinic")).toBe(false);
     vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");
     expect(await clinicPaidFeaturesAllowed(dbWithRows([]), "clinic")).toBe(false);
-    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: 0 }]), "clinic")).toBe(false);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: "cloud" }]), "clinic")).toBe(false);
     expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: null }]), "clinic")).toBe(false);
-    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: 2 }]), "clinic")).toBe(false);
-    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: 1 }]), "")).toBe(false);
-    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: 1 }]), "clinic")).toBe(true);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: "free" }]), "clinic")).toBe(false);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: "enterprise" }]), "")).toBe(false);
+    expect(await clinicPaidFeaturesAllowed(dbWithRows([{ tier: "enterprise" }]), "clinic")).toBe(true);
   });
   it("enforces the clinic database grant even without hosted billing", async () => {
     vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");
-    expect(await readHostedAiAccess(dbWithRows([{ tier: 0 }]), "clinic", { enforced: false })).toMatchObject({ allowed: false });
-    expect(await readHostedAiAccess(dbWithRows([{ tier: 1 }]), "clinic", { enforced: false })).toMatchObject({ allowed: true });
+    expect(await readHostedAiAccess(dbWithRows([{ tier: "cloud" }]), "clinic", { enforced: false })).toMatchObject({ allowed: false });
+    expect(await readHostedAiAccess(dbWithRows([{ tier: "enterprise" }]), "clinic", { enforced: false })).toMatchObject({ allowed: true });
   });
   it("never turns a database failure into permission", async () => {
     vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { privateClinicPolicyEnabled } from "@/lib/billing/clinic-paid-features";
 import { hash } from "bcryptjs";
 import { and, eq, isNull } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -402,6 +403,7 @@ export const authRouter = createRouter({
             .values({
               name: input.practiceName.trim(),
               email,
+              ...(privateClinicPolicyEnabled() ? { subscriptionTier: "cloud" } : {}),
               ...(hostedBilling && billingAccount === "openvpm" ? { stripeBillingAccount: billingAccount } : {}),
               country: input.country,
               currency: defaults.currency,

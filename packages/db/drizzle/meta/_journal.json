@@ -904,6 +904,13 @@
       "when": 1797796729951,
       "tag": "0128_private_clinic_license",
       "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1797835129584,
+      "tag": "0129_retire_private_license",
+      "breakpoints": true
     }
   ]
 }
