@@ -1,12 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const source = readFileSync(
+const source = readEnglishSource(
   "components/admin/sms-recovery-console.tsx",
   "utf8",
 );
-const adminPage = readFileSync("app/(dashboard)/admin/page.tsx", "utf8");
-const adminRouter = readFileSync("server/routers/admin.ts", "utf8");
+const adminPage = readEnglishSource("app/(dashboard)/admin/page.tsx", "utf8");
+const adminRouter = readEnglishSource("server/routers/admin.ts", "utf8");
 
 describe("platform-admin SMS recovery console", () => {
   it("is mounted beside SMS health and keeps all reads bounded", () => {

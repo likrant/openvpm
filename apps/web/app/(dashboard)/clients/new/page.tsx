@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -37,10 +38,11 @@ function canManageClientFormRole(role?: string | null): boolean {
 }
 
 function NewClientPageFallback() {
+  const tr = useTranslations("clientsNew");
   return (
     <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
       <Loader2 className="h-4 w-4 animate-spin" />
-      Checking client access...
+      {tr("checkingClientAccess")}
     </div>
   );
 }
@@ -54,6 +56,7 @@ export default function NewClientPage() {
 }
 
 function NewClientPageContent() {
+  const tr = useTranslations("clientsNew");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, status } = useSession();
@@ -73,14 +76,14 @@ function NewClientPageContent() {
           className="mb-4"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Clients
+          {tr("backToClients")}
         </Button>
         <EmptyState
           icon={AlertCircle}
-          title="Client actions are read-only"
-          description="Only staff roles with client write access can create clients."
+          title={tr("clientActionsAreReadOnly")}
+          description={tr("onlyStaffRolesWithClientWriteAccess")}
           action={{
-            label: "Back to Clients",
+            label: tr("backToClients"),
             onClick: () => router.push("/clients"),
           }}
         />
@@ -92,6 +95,7 @@ function NewClientPageContent() {
 }
 
 function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
+  const tr = useTranslations("clientsNew");
   const router = useRouter();
   const utils = trpc.useUtils();
   const [form, setForm] = useState({
@@ -112,7 +116,7 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
   const createClient = trpc.clients.create.useMutation({
     onSuccess: async (client) => {
       await utils.clients.list.invalidate();
-      toast.success("Client created");
+      toast.success(tr("clientCreated"));
       if (firstClinicDay) {
         trackFunnelEvent(FUNNEL_EVENTS.firstVisitStepCompleted, {
           step: "client",
@@ -150,18 +154,18 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
 
     if (smsConsent && !smsPhoneValid) {
       setError(
-        "Enter a valid mobile phone number before recording SMS consent.",
+        tr("enterAValidMobilePhoneNumberBefore"),
       );
       return;
     }
     if (preferredContactMethod === "sms" && !smsConsent) {
       setError(
-        "Confirm the client's SMS consent before using text messages for reminders.",
+        tr("confirmTheClientsSMSConsentBeforeUsing"),
       );
       return;
     }
     if (!canSubmit) {
-      setError("Check required fields and field lengths.");
+      setError(tr("checkRequiredFieldsAndFieldLengths"));
       return;
     }
 
@@ -198,14 +202,14 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
         className="mb-4"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Clients
+        {tr("backToClients")}
       </Button>
 
-      <h2 className="font-heading text-xl font-semibold">New Client</h2>
+      <h2 className="font-heading text-xl font-semibold">{tr("newClient")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {firstClinicDay
-          ? "First clinic day, step 1 of 3: add one real owner. Their pet is next."
-          : "Add a new client to your practice"}
+          ? tr("firstClinicDayStep1Of3")
+          : tr("addANewClientToYourPractice")}
       </p>
 
       {error && (
@@ -218,13 +222,13 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="firstName">
-              First Name *
+              {tr("firstName")}
             </label>
             <Input
               id="firstName"
               value={form.firstName}
               onChange={(e) => updateField("firstName", e.target.value)}
-              placeholder="First name"
+              placeholder={tr("firstName2")}
               className="mt-1"
               maxLength={CLIENT_NAME_MAX_LENGTH}
               required
@@ -232,13 +236,13 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="lastName">
-              Last Name *
+              {tr("lastName")}
             </label>
             <Input
               id="lastName"
               value={form.lastName}
               onChange={(e) => updateField("lastName", e.target.value)}
-              placeholder="Last name"
+              placeholder={tr("lastName2")}
               className="mt-1"
               maxLength={CLIENT_NAME_MAX_LENGTH}
               required
@@ -249,7 +253,7 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="email">
-              Email
+              {tr("email")}
             </label>
             <Input
               id="email"
@@ -263,7 +267,7 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="phone">
-              Phone
+              {tr("phone")}
             </label>
             <Input
               id="phone"
@@ -281,7 +285,7 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
             className="text-sm font-medium"
             htmlFor="preferredContactMethod"
           >
-            Preferred contact for reminders
+            {tr("preferredContactForReminders")}
           </label>
           <select
             id="preferredContactMethod"
@@ -293,20 +297,17 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
             }
             className="mt-2 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            <option value="phone">Phone call</option>
-            <option value="email">Email</option>
-            <option value="sms">Text message</option>
-            <option value="portal">Client portal</option>
+            <option value="phone">{tr("phoneCall")}</option>
+            <option value="email">{tr("email")}</option>
+            <option value="sms">{tr("textMessage")}</option>
+            <option value="portal">{tr("clientPortal")}</option>
           </select>
           <p className="mt-2 text-xs text-muted-foreground">
-            Text message uses SMS for appointment and vaccination reminders when
-            clinic texting is active. The client&apos;s permission below is
-            still required.
+            {tr("textMessageUsesSMSForAppointmentAnd")}
           </p>
           {preferredContactMethod === "sms" && !smsConsent ? (
             <p className="mt-2 text-xs font-medium text-amber-700">
-              Read the disclosure below and confirm consent before saving text
-              reminders as the preference.
+              {tr("readTheDisclosureBelowAndConfirmConsent")}
             </p>
           ) : null}
         </div>
@@ -327,16 +328,15 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
           />
           <span>
             <span className="font-medium">
-              I confirm the client explicitly consented to SMS
+              {tr("iConfirmTheClientExplicitlyConsentedTo")}
             </span>
             <span className="block text-xs text-muted-foreground">
               {SMS_CONSENT_DISCLOSURE.snapshot}
             </span>
             <span className="mt-1 block text-xs text-muted-foreground">
-              Only check this after the client has read this disclosure or you
-              have read it to them.
+              {tr("onlyCheckThisAfterTheClientHas")}
               {!smsPhoneValid
-                ? " Enter a valid mobile phone number to record consent."
+                ? tr("enterAValidMobilePhoneNumberTo")
                 : ""}
             </span>
           </span>
@@ -344,13 +344,13 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
 
         <div>
           <label className="text-sm font-medium" htmlFor="address">
-            Address
+            {tr("address")}
           </label>
           <Input
             id="address"
             value={form.address}
             onChange={(e) => updateField("address", e.target.value)}
-            placeholder="Street address"
+            placeholder={tr("streetAddress")}
             className="mt-1"
             maxLength={CLIENT_ADDRESS_MAX_LENGTH}
           />
@@ -359,39 +359,39 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="text-sm font-medium" htmlFor="city">
-              City
+              {tr("city")}
             </label>
             <Input
               id="city"
               value={form.city}
               onChange={(e) => updateField("city", e.target.value)}
-              placeholder="City"
+              placeholder={tr("city")}
               className="mt-1"
               maxLength={CLIENT_CITY_MAX_LENGTH}
             />
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="state">
-              State
+              {tr("state")}
             </label>
             <Input
               id="state"
               value={form.state}
               onChange={(e) => updateField("state", e.target.value)}
-              placeholder="State"
+              placeholder={tr("state")}
               className="mt-1"
               maxLength={CLIENT_STATE_MAX_LENGTH}
             />
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="zip">
-              Zip
+              {tr("zip")}
             </label>
             <Input
               id="zip"
               value={form.zip}
               onChange={(e) => updateField("zip", e.target.value)}
-              placeholder="Zip code"
+              placeholder={tr("zipCode")}
               className="mt-1"
               maxLength={CLIENT_ZIP_MAX_LENGTH}
             />
@@ -400,14 +400,14 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
 
         <div className="flex gap-3 pt-4">
           <Button type="submit" disabled={!canSubmit || createClient.isPending}>
-            {createClient.isPending ? "Creating..." : "Create Client"}
+            {createClient.isPending ? tr("creating") : tr("createClient")}
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => router.push("/clients")}
           >
-            Cancel
+            {tr("cancel")}
           </Button>
         </div>
       </form>

@@ -3,6 +3,7 @@ config({ path: "../../.env" });
 import crypto from "crypto";
 import { eq } from "drizzle-orm";
 import { db } from "./client";
+import { getSeedPortalMessages } from "./seed-portal-messages";
 import {
   practices,
   locations,
@@ -82,6 +83,7 @@ function pickN<T>(arr: T[], n: number): T[] {
 // Main seed function
 // ---------------------------------------------------------------------------
 async function seed() {
+  const portalMessages = getSeedPortalMessages(process.env.OPENVPM_SEED_LANGUAGE);
   console.log("Seeding database...\n");
 
   // =========================================================================
@@ -1339,11 +1341,6 @@ async function seed() {
   });
 
   // Portal messages — inbound from clients
-  const portalMessages = [
-    { subject: "Question about Luna's medication", content: "Is it okay to give Luna her Rimadyl with food? She seems to have an upset stomach after taking it on an empty stomach." },
-    { subject: "Rescheduling Tuesday appointment", content: "Hi — my work schedule changed. Can we move Tuesday's appointment to later in the week?" },
-    { subject: "Vaccination records needed for boarding", content: "We're boarding Max next weekend. Can you send his vaccination records to the kennel?" },
-  ];
   portalMessages.forEach((m, i) => {
     commValues.push({
       practiceId,

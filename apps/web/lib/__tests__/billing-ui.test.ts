@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   BILLING_ADJUSTMENT_REASON_MAX_LENGTH,
@@ -21,7 +21,7 @@ import {
 } from "../clients/policy";
 
 describe("billing invoice form UX", () => {
-  const source = readFileSync("app/(dashboard)/billing/new/page.tsx", "utf8");
+  const source = readEnglishSource("app/(dashboard)/billing/new/page.tsx", "utf8");
 
   it("keeps invoice line item controls aligned to shared bounds", () => {
     expect(BILLING_INVOICE_LINE_DESCRIPTION_MAX_LENGTH).toBe(500);
@@ -185,7 +185,7 @@ describe("billing invoice form UX", () => {
 });
 
 describe("billing invoice payment actions", () => {
-  const source = readFileSync("app/(dashboard)/billing/page.tsx", "utf8");
+  const source = readEnglishSource("app/(dashboard)/billing/page.tsx", "utf8");
 
   it("requires explicit versioned confirmation before converting an estimate", () => {
     expect(source).toContain('title="Convert estimate to invoice?"');
@@ -388,10 +388,10 @@ describe("billing invoice payment actions", () => {
     expect(source).toContain("billingTimeZone={billingTimeZone}");
     expect(source).toContain("settingsReady={billingSettingsReady}");
     expect(source).toContain(
-      "formatBillingDateInput(invoice.dueDate, billingTimeZone)",
+      "formatBillingDateInput(invoice.dueDate, billingTimeZone, locale)",
     );
     expect(source).toContain(
-      "formatBillingInstantDate(invoice.createdAt, billingTimeZone)",
+      "formatBillingInstantDate(invoice.createdAt, billingTimeZone, locale)",
     );
     expect(source).toMatch(/formatBillingDateInput\(\s*row\.nextBillingDate/);
     expect(source).toMatch(
@@ -436,7 +436,7 @@ describe("billing invoice payment actions", () => {
 });
 
 describe("medication dispense billing queue", () => {
-  const source = readFileSync("app/(dashboard)/billing/page.tsx", "utf8");
+  const source = readEnglishSource("app/(dashboard)/billing/page.tsx", "utf8");
 
   it("shows every pending clinic-stock dispense with explicit outcomes", () => {
     expect(source).toContain("Unbilled medication dispenses");
@@ -466,6 +466,6 @@ describe("medication dispense billing queue", () => {
       'const canWaiveDispenseCharges = session?.user?.role === "admin"',
     );
     expect(source).toContain("canWaive={canWaiveDispenseCharges}");
-    expect(source).toContain("Recently waived");
+    expect(source).toContain('tr("recentlyWaived", { count: waived.data.total })');
   });
 });

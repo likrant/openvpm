@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -31,16 +32,19 @@ import { MigrationReviewChecklist } from "@/components/migration/migration-revie
 
 const PAGE_SIZE = 50;
 
-const sections = [
-  { id: "contacts", label: "Co-owners", icon: Users },
-  { id: "appointments", label: "Appointments", icon: CalendarClock },
-  { id: "medications", label: "Medications", icon: Pill },
-  { id: "labs", label: "Labs", icon: FlaskConical },
-  { id: "financial", label: "Financial", icon: Receipt },
-  { id: "documents", label: "Documents", icon: FileText },
-] as const;
+function getSectionsLabels(tr: ReturnType<typeof useTranslations<"migrationArchive">>) {
+  const sections = [
+    { id: "contacts", label: tr("coOwners"), icon: Users },
+    { id: "appointments", label: tr("appointments"), icon: CalendarClock },
+    { id: "medications", label: tr("labelMedications"), icon: Pill },
+    { id: "labs", label: tr("labelLabs"), icon: FlaskConical },
+    { id: "financial", label: tr("labelFinancial"), icon: Receipt },
+    { id: "documents", label: tr("documents"), icon: FileText },
+  ] as const;
+  return sections;
+}
 
-type ArchiveSection = (typeof sections)[number]["id"];
+type ArchiveSection = (ReturnType<typeof getSectionsLabels>)[number]["id"];
 type ArchiveDetailData =
   inferRouterOutputs<AppRouter>["migrationArchive"]["detail"];
 
@@ -63,6 +67,8 @@ function titleCase(value: string): string {
 }
 
 export default function MigrationArchivePage() {
+  const tr = useTranslations("migrationArchive");
+  const sections = getSectionsLabels(tr);
   const formatCurrency = useCurrencyFormatter();
   const [section, setSection] = useState<ArchiveSection>("contacts");
   const [query, setQuery] = useState("");
@@ -95,34 +101,34 @@ export default function MigrationArchivePage() {
     const data = summary.data;
     return [
       {
-        label: "Co-owners",
+        label: tr("coOwners"),
         value: data?.contacts.total,
         note: `${metric(data?.contacts.needsReview)} need matching`,
       },
       {
-        label: "Appointments",
+        label: tr("appointments"),
         value: data?.appointments.total,
         note: "Reference history",
       },
       {
-        label: "Prescriptions",
+        label: tr("prescriptions"),
         value: data?.medications.total,
         note: `${metric(data?.medications.fills)} fills preserved`,
       },
       {
-        label: "Lab reports",
+        label: tr("labReports"),
         value: data?.labs.total,
         note: `${metric(data?.labs.needsReview)} need review`,
       },
       {
-        label: "Financial documents",
+        label: tr("financialDocuments"),
         value: data?.financial.total,
         note: data
           ? `${formatCurrency(data.financial.openBalance)} historical balance`
           : "Historical reference",
       },
       {
-        label: "Documents",
+        label: tr("documents"),
         value: data?.documents.total,
         note: `${metric(data?.documents.needsReview)} need linking`,
       },
@@ -135,17 +141,14 @@ export default function MigrationArchivePage() {
         <div className="flex items-center gap-2 text-primary">
           <Archive className="h-5 w-5" aria-hidden="true" />
           <span className="text-sm font-semibold uppercase tracking-wide">
-            Imported history
+            {tr("importedHistory")}
           </span>
         </div>
         <h2 className="font-heading text-2xl font-semibold tracking-tight">
-          Clinic archive
+          {tr("clinicArchive")}
         </h2>
         <p className="max-w-4xl text-sm leading-6 text-muted-foreground">
-          Source-attributed history from a prior system. These records support
-          clinical and business context, but they do not silently create live
-          appointments, dispense inventory, change accounts receivable, or
-          authorize client communication.
+          {tr("sourceAttributedHistoryFromAPriorSystem")}
         </p>
       </header>
 
@@ -155,10 +158,10 @@ export default function MigrationArchivePage() {
         <section aria-labelledby="practice-data-heading" className="space-y-3">
           <div>
             <h3 id="practice-data-heading" className="font-heading text-lg font-semibold">
-              Practice data snapshot
+              {tr("practiceDataSnapshot")}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Use these totals as a reasonableness check, then sample the records below.
+              {tr("useTheseTotalsAsAReasonablenessCheck")}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -194,13 +197,13 @@ export default function MigrationArchivePage() {
       ) : summary.error ? (
         <EmptyState
           icon={AlertTriangle}
-          title="Could not load the archive summary"
+          title={tr("couldNotLoadTheArchiveSummary")}
           description={summary.error.message}
-          action={{ label: "Retry", onClick: () => summary.refetch() }}
+          action={{ label: tr("retry"), onClick: () => summary.refetch() }}
         />
       ) : (
         <section
-          aria-label="Imported history totals"
+          aria-label={tr("importedHistoryTotals")}
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
         >
           {summaryCards.map((card) => (
@@ -224,15 +227,14 @@ export default function MigrationArchivePage() {
       <Card>
         <CardHeader className="space-y-4">
           <div>
-            <CardTitle>Browse imported records</CardTitle>
+            <CardTitle>{tr("browseImportedRecords")}</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">
-              Search by the clinic-facing names and labels already stored in
-              this practice. Source identifiers stay out of the interface.
+              {tr("searchByTheClinicFacingNamesAnd")}
             </p>
           </div>
           <div
             role="tablist"
-            aria-label="Imported history sections"
+            aria-label={tr("importedHistorySections")}
             className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1"
           >
             {sections.map((item) => (
@@ -261,10 +263,10 @@ export default function MigrationArchivePage() {
               aria-hidden="true"
             />
             <Input
-              aria-label={`Search ${activeSection.label.toLowerCase()}`}
+              aria-label={tr("search", { value: String(activeSection.label.toLowerCase()) })}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={`Search ${activeSection.label.toLowerCase()}`}
+              placeholder={tr("search", { value: String(activeSection.label.toLowerCase()) })}
               className="pl-9"
             />
           </div>
@@ -287,23 +289,23 @@ export default function MigrationArchivePage() {
                     className="h-4 w-4 animate-spin"
                     aria-hidden="true"
                   />
-                  Loading {activeSection.label.toLowerCase()}…
+                  {tr("loading")} {activeSection.label.toLowerCase()}…
                 </div>
               ) : list.error ? (
                 <EmptyState
                   icon={AlertTriangle}
-                  title={`Could not load ${activeSection.label.toLowerCase()}`}
+                  title={tr("couldNotLoad", { value: String(activeSection.label.toLowerCase()) })}
                   description={list.error.message}
-                  action={{ label: "Retry", onClick: () => list.refetch() }}
+                  action={{ label: tr("retry"), onClick: () => list.refetch() }}
                 />
               ) : list.data?.items.length === 0 ? (
                 <EmptyState
                   icon={activeSection.icon}
-                  title={query ? "No matching records" : "Nothing imported yet"}
+                  title={query ? tr("noMatchingRecords") : tr("nothingImportedYet")}
                   description={
                     query
-                      ? "Try a broader search term."
-                      : `No ${activeSection.label.toLowerCase()} have been added to this archive.`
+                      ? tr("tryABroaderSearchTerm")
+                      : tr("noHaveBeenAddedToThisArchive", { value: String(activeSection.label.toLowerCase()) })
                   }
                 />
               ) : (
@@ -326,7 +328,7 @@ export default function MigrationArchivePage() {
                               }
                             >
                               {item.needsReview
-                                ? "Needs review"
+                                ? tr("needsReview")
                                 : titleCase(item.status)}
                             </Badge>
                           </div>
@@ -351,7 +353,7 @@ export default function MigrationArchivePage() {
                                   href={`/patients/${item.patientId}`}
                                   className="font-medium text-primary underline-offset-4 hover:underline"
                                 >
-                                  Open patient
+                                  {tr("openPatient")}
                                 </Link>
                               ) : null}
                               {item.clientId ? (
@@ -359,7 +361,7 @@ export default function MigrationArchivePage() {
                                   href={`/clients/${item.clientId}`}
                                   className="font-medium text-primary underline-offset-4 hover:underline"
                                 >
-                                  Open client
+                                  {tr("openClient")}
                                 </Link>
                               ) : null}
                             </div>
@@ -372,7 +374,7 @@ export default function MigrationArchivePage() {
                                 rel="noopener noreferrer"
                                 className="inline-flex min-h-9 items-center font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                               >
-                                Open document
+                                {tr("openDocument")}
                               </Link>
                             </div>
                           ) : null}
@@ -384,7 +386,7 @@ export default function MigrationArchivePage() {
                                 {formatCurrency(item.amount)}
                               </p>
                               <p className="text-xs text-muted-foreground">
-                                {formatCurrency(item.balance)} balance
+                                {formatCurrency(item.balance)} {tr("balance")}
                               </p>
                             </div>
                           ) : null}
@@ -402,8 +404,8 @@ export default function MigrationArchivePage() {
                               }
                             >
                               {selectedId === item.id
-                                ? "Close details"
-                                : "View details"}
+                                ? tr("closeDetails")
+                                : tr("viewDetails")}
                             </Button>
                           ) : null}
                         </div>
@@ -416,9 +418,11 @@ export default function MigrationArchivePage() {
               {list.data && list.data.total > 0 ? (
                 <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-muted-foreground">
-                    Showing {page * PAGE_SIZE + 1}–
-                    {Math.min((page + 1) * PAGE_SIZE, list.data.total)} of{" "}
-                    {metric(list.data.total)}
+                    {tr("pageRange", {
+                      start: page * PAGE_SIZE + 1,
+                      end: Math.min((page + 1) * PAGE_SIZE, list.data.total),
+                      total: metric(list.data.total),
+                    })}
                   </p>
                   <div className="flex items-center gap-2">
                     <Button
@@ -433,7 +437,7 @@ export default function MigrationArchivePage() {
                         className="mr-1 h-4 w-4"
                         aria-hidden="true"
                       />
-                      Previous
+                      {tr("previous")}
                     </Button>
                     <span className="text-sm tabular-nums text-muted-foreground">
                       {page + 1} / {totalPages}
@@ -444,7 +448,7 @@ export default function MigrationArchivePage() {
                       disabled={page + 1 >= totalPages}
                       onClick={() => setPage((current) => current + 1)}
                     >
-                      Next
+                      {tr("next")}
                       <ChevronRight
                         className="ml-1 h-4 w-4"
                         aria-hidden="true"
@@ -456,12 +460,12 @@ export default function MigrationArchivePage() {
             </div>
 
             {selectedId && canExpand ? (
-              <aside aria-label="Imported record details" className="min-w-0">
+              <aside aria-label={tr("importedRecordDetails")} className="min-w-0">
                 <Card className="sticky top-4">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-base">
                       <ClipboardList className="h-4 w-4" aria-hidden="true" />
-                      Source detail
+                      {tr("sourceDetail")}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -483,33 +487,26 @@ export default function MigrationArchivePage() {
         <Card>
           <CardHeader>
             <CardTitle id="archive-boundaries-heading">
-              How imported records behave
+              {tr("howImportedRecordsBehave")}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-5 text-sm md:grid-cols-3">
             <div>
-              <p className="font-medium">Ready as history</p>
+              <p className="font-medium">{tr("readyAsHistory")}</p>
               <p className="mt-1 leading-6 text-muted-foreground">
-                Prior appointments, prescriptions, fills, lab reports, and
-                financial documents are searchable reference records. They do
-                not become upcoming visits, active prescriptions, or current
-                receivables.
+                {tr("priorAppointmentsPrescriptionsFillsLabReportsAnd")}
               </p>
             </div>
             <div>
-              <p className="font-medium">Review before relying on it</p>
+              <p className="font-medium">{tr("reviewBeforeRelyingOnIt")}</p>
               <p className="mt-1 leading-6 text-muted-foreground">
-                Items marked Needs review lack an exact source relationship.
-                Verify the clinic, client, or patient match before using them
-                for care or business decisions.
+                {tr("itemsMarkedNeedsReviewLackAnExact")}
               </p>
             </div>
             <div>
-              <p className="font-medium">Never restored automatically</p>
+              <p className="font-medium">{tr("neverRestoredAutomatically")}</p>
               <p className="mt-1 leading-6 text-muted-foreground">
-                Staff access, passwords, messaging consent, send queues,
-                accounts-receivable balances, and stock counts require a fresh
-                OpenVPM decision or reviewed opening value.
+                {tr("staffAccessPasswordsMessagingConsentSendQueues")}
               </p>
             </div>
           </CardContent>
@@ -530,18 +527,19 @@ function ArchiveDetail({
   errorMessage?: string;
   formatCurrency: (value: string | number | null | undefined) => string;
 }) {
+  const tr = useTranslations("migrationArchive");
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        Loading detail…
+        {tr("loadingDetail")}
       </div>
     );
   }
   if (errorMessage || !data) {
     return (
       <p className="text-sm text-destructive">
-        {errorMessage ?? "Detail is unavailable."}
+        {errorMessage ?? tr("detailIsUnavailable")}
       </p>
     );
   }
@@ -559,16 +557,16 @@ function ArchiveDetail({
         ) : null}
         <dl className="grid grid-cols-2 gap-3">
           <div>
-            <dt className="text-xs text-muted-foreground">Quantity</dt>
+            <dt className="text-xs text-muted-foreground">{tr("quantity")}</dt>
             <dd>{data.record.quantity ?? "—"}</dd>
           </div>
           <div>
-            <dt className="text-xs text-muted-foreground">Refills written</dt>
+            <dt className="text-xs text-muted-foreground">{tr("refillsWritten")}</dt>
             <dd>{data.record.refillCount ?? "—"}</dd>
           </div>
         </dl>
         <div>
-          <p className="font-medium">Fill history</p>
+          <p className="font-medium">{tr("fillHistory")}</p>
           {data.entries.length ? (
             <ul className="mt-2 divide-y divide-border rounded-md border border-border">
               {data.entries.map((entry) => (
@@ -576,12 +574,12 @@ function ArchiveDetail({
                   <p>
                     {entry.occurredAt
                       ? formatDate(entry.occurredAt.toISOString())
-                      : "Date unavailable"}
+                      : tr("dateUnavailable")}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {entry.quantity
-                      ? `Quantity ${entry.quantity}`
-                      : "Quantity unavailable"}
+                      ? tr("quantity2", { quantity: String(entry.quantity) })
+                      : tr("quantityUnavailable")}
                     {entry.status ? ` · ${entry.status}` : ""}
                   </p>
                 </li>
@@ -589,7 +587,7 @@ function ArchiveDetail({
             </ul>
           ) : (
             <p className="mt-1 text-muted-foreground">
-              No fills in the source export.
+              {tr("noFillsInTheSourceExport")}
             </p>
           )}
         </div>
@@ -601,10 +599,10 @@ function ArchiveDetail({
       <div className="space-y-4 text-sm">
         <div>
           <p className="font-medium">
-            {data.record.title ?? "Imported lab report"}
+            {data.record.title ?? tr("importedLabReport")}
           </p>
           <p className="text-muted-foreground">
-            {data.record.patientName ?? "Patient match needs review"}
+            {data.record.patientName ?? tr("patientMatchNeedsReview")}
           </p>
         </div>
         {data.record.summary ? (
@@ -623,8 +621,7 @@ function ArchiveDetail({
           </ul>
         ) : (
           <p className="rounded-md border border-dashed border-border p-3 text-muted-foreground">
-            The source supplied this as an unstructured report. Its verified
-            document is preserved separately.
+            {tr("theSourceSuppliedThisAsAnUnstructured")}
           </p>
         )}
       </div>
@@ -640,16 +637,16 @@ function ArchiveDetail({
       </div>
       <dl className="grid grid-cols-2 gap-3">
         <div>
-          <dt className="text-xs text-muted-foreground">Total</dt>
+          <dt className="text-xs text-muted-foreground">{tr("total")}</dt>
           <dd className="font-medium">{formatCurrency(data.record.total)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Historical balance</dt>
+          <dt className="text-xs text-muted-foreground">{tr("historicalBalance")}</dt>
           <dd className="font-medium">{formatCurrency(data.record.balance)}</dd>
         </div>
       </dl>
       <div>
-        <p className="font-medium">Line items</p>
+        <p className="font-medium">{tr("lineItems")}</p>
         <ul className="mt-2 divide-y divide-border rounded-md border border-border">
           {data.entries.map((entry) => (
             <li key={entry.id} className="flex justify-between gap-3 p-3">
@@ -668,7 +665,7 @@ function ArchiveDetail({
       </div>
       {data.allocations.length ? (
         <div>
-          <p className="font-medium">Payment allocations</p>
+          <p className="font-medium">{tr("paymentAllocations")}</p>
           <ul className="mt-2 space-y-2 text-muted-foreground">
             {data.allocations.map((allocation) => (
               <li key={allocation.id}>

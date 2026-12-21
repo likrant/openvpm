@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("legal pages", () => {
   it("publishes terms and privacy with the load-bearing commitments", () => {
-    const terms = readFileSync("app/legal/terms/page.tsx", "utf8");
-    const privacy = readFileSync("app/legal/privacy/page.tsx", "utf8");
+    const terms = readEnglishSource("app/legal/terms/page.tsx", "utf8");
+    const privacy = readEnglishSource("app/legal/privacy/page.tsx", "utf8");
 
     expect(terms).toContain("Terms of Service");
     expect(terms).toContain("Your data belongs to you");
@@ -17,7 +17,7 @@ describe("legal pages", () => {
   });
 
   it("describes the analytics, demo, Scribe, and usage statistics the code runs", () => {
-    const privacy = readFileSync("app/legal/privacy/page.tsx", "utf8");
+    const privacy = readEnglishSource("app/legal/privacy/page.tsx", "utf8");
 
     // Web Analytics loads without a consent banner, so the policy must not
     // promise one.
@@ -36,8 +36,8 @@ describe("legal pages", () => {
   });
 
   it("links the terms from signup and privacy from the portal", () => {
-    const register = readFileSync("app/(auth)/register/register-form.tsx", "utf8");
-    const portal = readFileSync("components/portal/portal-shell.tsx", "utf8");
+    const register = readEnglishSource("app/(auth)/register/register-form.tsx", "utf8");
+    const portal = readEnglishSource("components/portal/portal-shell.tsx", "utf8");
 
     expect(register).toContain('href="/legal/terms"');
     expect(register).toContain('href="/legal/privacy"');
@@ -45,7 +45,7 @@ describe("legal pages", () => {
   });
 
   it("keeps legal pages public in the auth middleware", () => {
-    const middleware = readFileSync("middleware.ts", "utf8");
+    const middleware = readEnglishSource("middleware.ts", "utf8");
     expect(middleware).toContain('"/legal",');
   });
 });

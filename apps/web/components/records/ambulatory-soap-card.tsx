@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { FileText, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
@@ -34,32 +35,35 @@ const EMPTY_SECTIONS: SoapSections = {
   plan: "",
 };
 
-const SECTION_FIELDS: ReadonlyArray<{
-  name: keyof SoapSections;
-  label: string;
-  placeholder: string;
-}> = [
-  {
-    name: "subjective",
-    label: "Subjective",
-    placeholder: "History, presenting concern, owner observations",
-  },
-  {
-    name: "objective",
-    label: "Objective",
-    placeholder: "Exam findings and field observations",
-  },
-  {
-    name: "assessment",
-    label: "Assessment",
-    placeholder: "Problems, differentials, diagnosis",
-  },
-  {
-    name: "plan",
-    label: "Plan",
-    placeholder: "Treatment, prescriptions, monitoring, follow-up",
-  },
-];
+function getSectionFieldsLabels(tr: ReturnType<typeof useTranslations<"recordsAmbulatorySoapCard">>) {
+  const SECTION_FIELDS: ReadonlyArray<{
+    name: keyof SoapSections;
+    label: string;
+    placeholder: string;
+  }> = [
+    {
+      name: "subjective",
+      label: tr("labelSubjective"),
+      placeholder: tr("labelHistoryPresentingConcernOwnerObservations"),
+    },
+    {
+      name: "objective",
+      label: tr("labelObjective"),
+      placeholder: tr("labelExamFindingsAndFieldObservations"),
+    },
+    {
+      name: "assessment",
+      label: tr("labelAssessment"),
+      placeholder: tr("labelProblemsDifferentialsDiagnosis"),
+    },
+    {
+      name: "plan",
+      label: tr("labelPlan"),
+      placeholder: tr("labelTreatmentPrescriptionsMonitoringFollowUp"),
+    },
+  ];
+  return SECTION_FIELDS;
+}
 
 export function AmbulatorySoapCard({
   patientId,
@@ -76,6 +80,8 @@ export function AmbulatorySoapCard({
   linkedSoapCount: number;
   onPlanChange?: (plan: string) => void;
 }) {
+  const tr = useTranslations("recordsAmbulatorySoapCard");
+  const SECTION_FIELDS = getSectionFieldsLabels(tr);
   const utils = trpc.useUtils();
   const isOnline = useOnlineStatus();
   const [sections, setSections] = useState<SoapSections>({ ...EMPTY_SECTIONS });
@@ -140,14 +146,14 @@ export function AmbulatorySoapCard({
           saved.draft,
         );
         setDirty(false);
-        toast.success("SOAP draft saved");
+        toast.success(tr("sOAPDraftSaved"));
       } else if (saved.outcome === "conflict") {
         toast.error(
-          "SOAP changed in another session. Refresh before saving again.",
+          tr("sOAPChangedInAnotherSessionRefreshBefore"),
         );
       } else {
         setDirty(false);
-        toast.info("SOAP was already finalized in another session.");
+        toast.info(tr("sOAPWasAlreadyFinalizedInAnotherSession"));
       }
       await Promise.all([
         utils.records.getSoapDraft.invalidate({ patientId, appointmentId }),
@@ -164,7 +170,7 @@ export function AmbulatorySoapCard({
         utils.records.listSoapNotes.invalidate({ patientId }),
         utils.encounters.getCloseout.invalidate({ appointmentId }),
       ]);
-      toast.success("SOAP note finalized");
+      toast.success(tr("sOAPNoteFinalized"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -221,9 +227,9 @@ export function AmbulatorySoapCard({
         <div className="flex items-start gap-3">
           <FileText className="mt-0.5 h-5 w-5 text-primary" />
           <div>
-            <CardTitle>SOAP note</CardTitle>
+            <CardTitle>{tr("sOAPNote")}</CardTitle>
             <CardDescription>
-              Document the visit here without leaving the field workspace.
+              {tr("documentTheVisitHereWithoutLeavingThe")}
             </CardDescription>
           </div>
         </div>
@@ -231,28 +237,26 @@ export function AmbulatorySoapCard({
       <CardContent className="space-y-4">
         {linkedSoapCount > 0 ? (
           <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm">
-            Finalized SOAP documentation is linked to this visit.
+            {tr("finalizedSOAPDocumentationIsLinkedToThis")}
           </div>
         ) : !canWrite ? (
           <div className="rounded-md border border-border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
-            Only an administrator or veterinarian can author the SOAP note.
+            {tr("onlyAnAdministratorOrVeterinarianCanAuthor")}
           </div>
         ) : draftQuery.error ? (
           <div className="rounded-md border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            SOAP draft state could not be verified. Entry is locked to avoid
-            overwriting another clinician’s work.
+            {tr("sOAPDraftStateCouldNotBeVerified")}
           </div>
         ) : draftQuery.isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading SOAP draft...
+            {tr("loadingSOAPDraft")}
           </div>
         ) : (
           <>
             {!isOnline ? (
               <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-                Offline — keep this page open. These values are not saved until
-                the server confirms them.
+                {tr("offlineKeepThisPageOpenTheseValues")}
               </div>
             ) : null}
             <div className="grid gap-4 lg:grid-cols-2">
@@ -291,7 +295,7 @@ export function AmbulatorySoapCard({
                 ) : (
                   <Save className="mr-2 h-4 w-4" />
                 )}
-                Save draft
+                {tr("saveDraft")}
               </Button>
               <Button
                 type="button"
@@ -308,7 +312,7 @@ export function AmbulatorySoapCard({
                 {finalize.isPending ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : null}
-                Finalize SOAP note
+                {tr("finalizeSOAPNote")}
               </Button>
             </div>
           </>

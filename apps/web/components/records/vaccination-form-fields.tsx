@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { Dispatch, SetStateAction } from "react";
 import { Input } from "@/components/ui/input";
 import {
@@ -109,6 +110,7 @@ export function VaccinationFormFields({
   providers?: VaccinationProviderOption[];
   currentUserId?: string;
 }) {
+  const tr = useTranslations("recordsVaccinationFormFields");
   const rabies = isRabiesVaccineName(form.vaccineName);
   const update = <Field extends keyof VaccinationFormState>(
     field: Field,
@@ -119,7 +121,7 @@ export function VaccinationFormFields({
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Vaccine *
+          {tr("vaccine")}
         </label>
         <Input
           name="vaccineName"
@@ -141,12 +143,12 @@ export function VaccinationFormFields({
                   : ""),
             }));
           }}
-          placeholder="e.g. Rabies"
+          placeholder={tr("eGRabies")}
         />
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Product name{rabies ? " *" : ""}
+          {tr("productName")}{rabies ? " *" : ""}
         </label>
         <Input
           name="productName"
@@ -154,12 +156,12 @@ export function VaccinationFormFields({
           value={form.productName}
           maxLength={VACCINATION_PRODUCT_NAME_MAX_LENGTH}
           onChange={(event) => update("productName", event.target.value)}
-          placeholder="e.g. Defensor 3"
+          placeholder={tr("eGDefensor3")}
         />
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Next due{rabies ? " *" : ""}
+          {tr("nextDue")}{rabies ? " *" : ""}
         </label>
         <Input
           name="nextDueDate"
@@ -172,7 +174,7 @@ export function VaccinationFormFields({
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Lot number{rabies ? " *" : ""}
+          {tr("lotNumber")}{rabies ? " *" : ""}
         </label>
         <Input
           name="lotNumber"
@@ -180,12 +182,12 @@ export function VaccinationFormFields({
           value={form.lotNumber}
           maxLength={VACCINATION_LOT_NUMBER_MAX_LENGTH}
           onChange={(event) => update("lotNumber", event.target.value)}
-          placeholder="e.g. RAB-2026-04"
+          placeholder={tr("eGRAB202604")}
         />
       </div>
       <div>
         <label className="mb-1 block text-xs font-medium text-muted-foreground">
-          Manufacturer{rabies ? " *" : ""}
+          {tr("manufacturer")}{rabies ? " *" : ""}
         </label>
         <Input
           name="manufacturer"
@@ -193,14 +195,14 @@ export function VaccinationFormFields({
           value={form.manufacturer}
           maxLength={VACCINATION_MANUFACTURER_MAX_LENGTH}
           onChange={(event) => update("manufacturer", event.target.value)}
-          placeholder="e.g. Zoetis"
+          placeholder={tr("eGZoetis")}
         />
       </div>
       {rabies ? (
         <>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Product expiration *
+              {tr("productExpiration")}
             </label>
             <Input
               name="productExpirationDate"
@@ -214,7 +216,7 @@ export function VaccinationFormFields({
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Dose type *
+              {tr("doseType")}
             </label>
             <select
               name="doseType"
@@ -228,14 +230,14 @@ export function VaccinationFormFields({
               }
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
             >
-              <option value="">Choose dose type</option>
-              <option value="initial">Initial dose</option>
-              <option value="booster">Booster dose</option>
+              <option value="">{tr("chooseDoseType")}</option>
+              <option value="initial">{tr("initialDose")}</option>
+              <option value="booster">{tr("boosterDose")}</option>
             </select>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Licensed duration *
+              {tr("licensedDuration")}
             </label>
             <select
               name="licensedDurationMonths"
@@ -246,15 +248,15 @@ export function VaccinationFormFields({
               }
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
             >
-              <option value="">Choose duration</option>
-              <option value="12">1 year</option>
-              <option value="36">3 years</option>
-              <option value="48">4 years</option>
+              <option value="">{tr("chooseDuration")}</option>
+              <option value="12">{tr("text1Year")}</option>
+              <option value="36">{tr("text3Years")}</option>
+              <option value="48">{tr("text4Years")}</option>
             </select>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Rabies tag number
+              {tr("rabiesTagNumber")}
             </label>
             <Input
               name="rabiesTagNumber"
@@ -265,7 +267,7 @@ export function VaccinationFormFields({
           </div>
           <div className="sm:col-span-2">
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              Supervising veterinarian *
+              {tr("supervisingVeterinarian")}
             </label>
             <select
               name="supervisingVeterinarianId"
@@ -276,19 +278,18 @@ export function VaccinationFormFields({
               }
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
             >
-              <option value="">Choose veterinarian</option>
+              <option value="">{tr("chooseVeterinarian")}</option>
               {providers?.map((provider) => (
                 <option key={provider.id} value={provider.id}>
                   {provider.name}
                   {provider.licenseNumber
-                    ? ` — License ${provider.licenseNumber}`
-                    : " — license missing"}
+                    ? tr("license", { licenseNumber: String(provider.licenseNumber) })
+                    : tr("licenseMissing")}
                 </option>
               ))}
             </select>
             <p className="mt-1 text-xs text-muted-foreground">
-              Rabies certificates require the veterinarian&apos;s license number
-              in Staff settings.
+              {tr("rabiesCertificatesRequireTheVeterinariansLicenseNumber")}
             </p>
           </div>
         </>

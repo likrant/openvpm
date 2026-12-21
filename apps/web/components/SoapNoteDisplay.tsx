@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 interface SoapNoteDisplayProps {
   subjective?: string;
   objective?: string;
@@ -11,11 +12,12 @@ export function SoapNoteDisplay({
   assessment,
   plan,
 }: SoapNoteDisplayProps) {
+  const tr = useTranslations("soapNoteDisplay");
   return (
     <div className="space-y-6">
       {subjective && (
         <div>
-          <h4 className="font-semibold text-sm mb-2">Subjective</h4>
+          <h4 className="font-semibold text-sm mb-2">{tr("subjective")}</h4>
           <div
             className="prose prose-sm max-w-none text-foreground"
             dangerouslySetInnerHTML={{ __html: subjective }}
@@ -25,7 +27,7 @@ export function SoapNoteDisplay({
 
       {objective && (
         <div>
-          <h4 className="font-semibold text-sm mb-2">Objective</h4>
+          <h4 className="font-semibold text-sm mb-2">{tr("objective")}</h4>
           <div
             className="prose prose-sm max-w-none text-foreground"
             dangerouslySetInnerHTML={{ __html: objective }}
@@ -35,7 +37,7 @@ export function SoapNoteDisplay({
 
       {assessment && (
         <div>
-          <h4 className="font-semibold text-sm mb-2">Assessment</h4>
+          <h4 className="font-semibold text-sm mb-2">{tr("assessment")}</h4>
           <div
             className="prose prose-sm max-w-none text-foreground"
             dangerouslySetInnerHTML={{ __html: assessment }}
@@ -45,7 +47,7 @@ export function SoapNoteDisplay({
 
       {plan && (
         <div>
-          <h4 className="font-semibold text-sm mb-2">Plan</h4>
+          <h4 className="font-semibold text-sm mb-2">{tr("plan")}</h4>
           <div
             className="prose prose-sm max-w-none text-foreground"
             dangerouslySetInnerHTML={{ __html: plan }}

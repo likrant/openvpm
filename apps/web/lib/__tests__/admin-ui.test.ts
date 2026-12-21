@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("admin UI", () => {
-  const source = readFileSync("app/(dashboard)/admin/page.tsx", "utf8");
+  const source = readEnglishSource("app/(dashboard)/admin/page.tsx", "utf8");
   const compactSource = source.replace(/\s+/g, " ");
   const carrierHistory = source.slice(
     source.indexOf("{/* Messaging carrier history */}"),

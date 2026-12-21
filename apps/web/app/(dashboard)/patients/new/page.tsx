@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -23,18 +24,13 @@ import {
   isOptionalPatientTextValid,
   isRequiredPatientTextValid,
 } from "@/lib/patients/policy";
+import { PATIENT_SEX_OPTIONS } from "@/lib/patients/sex";
 import { PATIENT_SPECIES_OPTIONS } from "@/lib/patients/species";
 
 const speciesOptions = PATIENT_SPECIES_OPTIONS;
 
-const sexOptions = [
-  { value: "male", label: "Male (Intact)" },
-  { value: "female", label: "Female (Intact)" },
-  { value: "male_neutered", label: "Male (Neutered)" },
-  { value: "female_spayed", label: "Female (Spayed)" },
-] as const;
-
 export default function NewPatientPage() {
+  const tr = useTranslations("patientsNew");
   const router = useRouter();
   const { data: session, status } = useSession();
 
@@ -42,7 +38,7 @@ export default function NewPatientPage() {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Checking patient access...
+        {tr("checkingPatientAccess")}
       </div>
     );
   }
@@ -57,14 +53,14 @@ export default function NewPatientPage() {
           className="mb-4"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Patients
+          {tr("backToPatients")}
         </Button>
         <EmptyState
           icon={AlertCircle}
-          title="Patient actions are read-only"
-          description="Only staff roles with patient write access can create patients."
+          title={tr("patientActionsAreReadOnly")}
+          description={tr("onlyStaffRolesWithPatientWriteAccess")}
           action={{
-            label: "Back to Patients",
+            label: tr("backToPatients"),
             onClick: () => router.push("/patients"),
           }}
         />
@@ -77,7 +73,7 @@ export default function NewPatientPage() {
       fallback={
         <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading patient form...
+          {tr("loadingPatientForm")}
         </div>
       }
     >
@@ -96,6 +92,9 @@ function canManagePatientFormRole(role?: string | null): boolean {
 }
 
 function NewPatientForm() {
+  const speciesLabel = useTranslations("species");
+  const tr = useTranslations("patientsNew");
+  const sexLabel = useTranslations("patientSex");
   const router = useRouter();
   const searchParams = useSearchParams();
   const [form, setForm] = useState({
@@ -153,7 +152,7 @@ function NewPatientForm() {
 
   const createPatient = trpc.patients.create.useMutation({
     onSuccess: (patient) => {
-      toast.success("Patient created");
+      toast.success(tr("patientCreated"));
       if (firstClinicDay) {
         trackFunnelEvent(FUNNEL_EVENTS.firstVisitStepCompleted, {
           step: "patient",
@@ -190,15 +189,15 @@ function NewPatientForm() {
         ?.value ?? form.dob;
 
     if (!form.clientId) {
-      setError("Please select an owner (client).");
+      setError(tr("pleaseSelectAnOwnerClient"));
       return;
     }
     if (!form.name.trim()) {
-      setError("Patient name is required.");
+      setError(tr("patientNameIsRequired"));
       return;
     }
     if (!canSubmit) {
-      setError("Check required fields and field lengths.");
+      setError(tr("checkRequiredFieldsAndFieldLengths"));
       return;
     }
 
@@ -238,14 +237,14 @@ function NewPatientForm() {
         className="mb-4"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Patients
+        {tr("backToPatients")}
       </Button>
 
-      <h2 className="font-heading text-xl font-semibold">New Patient</h2>
+      <h2 className="font-heading text-xl font-semibold">{tr("newPatient")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {firstClinicDay
-          ? "First clinic day, step 2 of 3: add this owner's pet. Booking is next."
-          : "Add a new patient record"}
+          ? tr("firstClinicDayStep2Of3")
+          : tr("addANewPatientRecord")}
       </p>
 
       {error && (
@@ -257,7 +256,7 @@ function NewPatientForm() {
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         {/* Client Search */}
         <div>
-          <label className="text-sm font-medium">Owner (Client) *</label>
+          <label className="text-sm font-medium">{tr("ownerClient")}</label>
           {selectedClientName ? (
             <div className="mt-1 flex items-center gap-2">
               <div className="flex h-10 flex-1 items-center rounded-md border border-input bg-muted/50 px-3 text-sm">
@@ -273,13 +272,13 @@ function NewPatientForm() {
                   setSelectedClientName("");
                 }}
               >
-                Change
+                {tr("change")}
               </Button>
             </div>
           ) : (
             <div className="relative mt-1">
               <Input
-                placeholder="Search clients by name or email..."
+                placeholder={tr("searchClientsByNameOrEmail")}
                 value={clientSearch}
                 maxLength={CLIENT_SEARCH_MAX_LENGTH}
                 onChange={(e) => {
@@ -297,12 +296,12 @@ function NewPatientForm() {
                   {clientSearchError || clientSearchMissing ? (
                     <div className="p-3 text-sm text-destructive">
                       {clientSearchError?.message ??
-                        "Unable to search clients. Please retry."}
+                        tr("unableToSearchClientsPleaseRetry")}
                     </div>
                   ) : isSearchingClients ? (
                     <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Searching clients...
+                      {tr("searchingClients")}
                     </div>
                   ) : clientResults && clientResults.length > 0 ? (
                     clientResults.map((client) => (
@@ -323,7 +322,7 @@ function NewPatientForm() {
                     ))
                   ) : (
                     <div className="p-3 text-center text-sm text-muted-foreground">
-                      No clients found
+                      {tr("noClientsFound")}
                     </div>
                   )}
                 </div>
@@ -334,13 +333,13 @@ function NewPatientForm() {
 
         <div>
           <label className="text-sm font-medium" htmlFor="name">
-            Patient Name *
+            {tr("patientName")}
           </label>
           <Input
             id="name"
             value={form.name}
             onChange={(e) => updateField("name", e.target.value)}
-            placeholder="Patient name"
+            placeholder={tr("patientName2")}
             className="mt-1"
             maxLength={PATIENT_NAME_MAX_LENGTH}
             required
@@ -350,7 +349,7 @@ function NewPatientForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="species">
-              Species *
+              {tr("species")}
             </label>
             <select
               id="species"
@@ -360,20 +359,20 @@ function NewPatientForm() {
             >
               {speciesOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {speciesLabel(opt.value)}
                 </option>
               ))}
             </select>
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="breed">
-              Breed
+              {tr("breed")}
             </label>
             <Input
               id="breed"
               value={form.breed}
               onChange={(e) => updateField("breed", e.target.value)}
-              placeholder="Breed"
+              placeholder={tr("breed")}
               className="mt-1"
               maxLength={PATIENT_BREED_MAX_LENGTH}
             />
@@ -383,7 +382,7 @@ function NewPatientForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="sex">
-              Sex
+              {tr("sex")}
             </label>
             <select
               id="sex"
@@ -391,17 +390,17 @@ function NewPatientForm() {
               onChange={(e) => updateField("sex", e.target.value)}
               className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="">Select sex...</option>
-              {sexOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              <option value="">{tr("selectSex")}</option>
+              {PATIENT_SEX_OPTIONS.map((value) => (
+                <option key={value} value={value}>
+                    {sexLabel(value)}
                 </option>
               ))}
             </select>
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="dob">
-              Date of Birth
+              {tr("dateOfBirth")}
             </label>
             <Input
               id="dob"
@@ -417,26 +416,26 @@ function NewPatientForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="color">
-              Color/Markings
+              {tr("colorMarkings")}
             </label>
             <Input
               id="color"
               value={form.color}
               onChange={(e) => updateField("color", e.target.value)}
-              placeholder="e.g., Black and white"
+              placeholder={tr("eGBlackAndWhite")}
               className="mt-1"
               maxLength={PATIENT_COLOR_MAX_LENGTH}
             />
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="microchipNumber">
-              Microchip Number
+              {tr("microchipNumber")}
             </label>
             <Input
               id="microchipNumber"
               value={form.microchipNumber}
               onChange={(e) => updateField("microchipNumber", e.target.value)}
-              placeholder="Microchip ID"
+              placeholder={tr("microchipID")}
               className="mt-1"
               maxLength={PATIENT_MICROCHIP_NUMBER_MAX_LENGTH}
             />
@@ -448,14 +447,14 @@ function NewPatientForm() {
             type="submit"
             disabled={!canSubmit || createPatient.isPending}
           >
-            {createPatient.isPending ? "Creating..." : "Create Patient"}
+            {createPatient.isPending ? tr("creating") : tr("createPatient")}
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => router.push("/patients")}
           >
-            Cancel
+            {tr("cancel")}
           </Button>
         </div>
       </form>

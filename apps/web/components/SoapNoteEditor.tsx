@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -25,6 +26,7 @@ export function SoapNoteEditor({
   editable = true,
   ariaLabel = "SOAP note section",
 }: SoapNoteEditorProps) {
+  const tr = useTranslations("soapNoteEditor");
   const [isEmpty, setIsEmpty] = useState(!value);
   const editor = useEditor({
     immediatelyRender: false,
@@ -101,7 +103,7 @@ export function SoapNoteEditor({
             size="sm"
             variant={editor.isActive("bold") ? "default" : "outline"}
             onClick={toggleBold}
-            title="Bold (Ctrl+B)"
+            title={tr("boldCtrlB")}
             className="h-8 w-8 p-0"
           >
             <Bold className="h-4 w-4" />
@@ -111,7 +113,7 @@ export function SoapNoteEditor({
             size="sm"
             variant={editor.isActive("italic") ? "default" : "outline"}
             onClick={toggleItalic}
-            title="Italic (Ctrl+I)"
+            title={tr("italicCtrlI")}
             className="h-8 w-8 p-0"
           >
             <Italic className="h-4 w-4" />
@@ -121,10 +123,10 @@ export function SoapNoteEditor({
             size="sm"
             variant={editor.isActive("underline") ? "default" : "outline"}
             onClick={toggleUnderline}
-            title="Underline (Ctrl+U)"
+            title={tr("underlineCtrlU")}
             className="h-8 w-8 p-0"
           >
-            <u className="text-sm font-bold">U</u>
+            <u className="text-sm font-bold">{tr("u")}</u>
           </Button>
         </div>
 
@@ -136,20 +138,20 @@ export function SoapNoteEditor({
             size="sm"
             variant="outline"
             onClick={() => editor.chain().focus().toggleBulletList().run()}
-            title="Bullet List"
+            title={tr("bulletList")}
             className="h-8 px-2 text-xs"
           >
-            • List
+            {tr("list")}
           </Button>
           <Button
             type="button"
             size="sm"
             variant="outline"
             onClick={() => editor.chain().focus().toggleOrderedList().run()}
-            title="Ordered List"
+            title={tr("orderedList")}
             className="h-8 px-2 text-xs"
           >
-            1. List
+            {tr("text1List")}
           </Button>
         </div>
 
@@ -160,7 +162,7 @@ export function SoapNoteEditor({
           size="sm"
           variant="outline"
           onClick={clearFormatting}
-          title="Clear Formatting"
+          title={tr("clearFormatting")}
           className="h-8 w-8 p-0"
         >
           <Trash2 className="h-4 w-4" />

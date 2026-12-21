@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmailPreferenceForm } from "./preference-form";
@@ -13,6 +14,7 @@ export default async function EmailPreferencesPage({
 }: {
   searchParams: Promise<{ token?: string | string[] }>;
 }) {
+  const tr = await getTranslations("appEmailPreferences");
   const params = await searchParams;
   const token = typeof params.token === "string" ? params.token : "";
 
@@ -27,20 +29,17 @@ export default async function EmailPreferencesPage({
         </Link>
         <div className="mt-8 space-y-3">
           <h1 className="font-heading text-2xl font-semibold">
-            Email preferences
+            {tr("emailPreferences")}
           </h1>
           <p className="text-sm leading-6 text-muted-foreground">
-            Stop optional OpenVPM product, trial, research, and feedback emails
-            with one click.
+            {tr("stopOptionalOpenVPMProductTrialResearchAnd")}
           </p>
         </div>
 
         <EmailPreferenceForm token={token} />
 
         <div className="mt-6 rounded-lg bg-muted/50 p-4 text-xs leading-5 text-muted-foreground">
-          This preference does not apply to important security alerts, billing
-          receipts, or service notices. It also does not affect messages your
-          clinic sends to pet owners. Optional emails stay off for this address.
+          {tr("thisPreferenceDoesNotApplyToImportant")}
         </div>
       </div>
     </main>

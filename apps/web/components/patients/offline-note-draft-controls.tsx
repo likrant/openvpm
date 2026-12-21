@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { useOfflineNoteDraft } from "@/lib/records/use-offline-note-draft";
@@ -11,6 +12,7 @@ export function OfflineNoteDraftControls({
   recovery: ReturnType<typeof useOfflineNoteDraft>;
   disabled?: boolean;
 }) {
+  const tr = useTranslations("patientsOfflineNoteDraftControls");
   const [passphrase, setPassphrase] = useState("");
   const [confirmPassphrase, setConfirmPassphrase] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -22,20 +24,18 @@ export function OfflineNoteDraftControls({
       {ready ? (
         <p role="status">
           {recovery.localStatus === "saved"
-            ? "Encrypted draft saved on this device. Not yet saved to the chart."
+            ? tr("encryptedDraftSavedOnThisDeviceNot")
             : recovery.localStatus === "saving"
-              ? "Saving encrypted device draft..."
+              ? tr("savingEncryptedDeviceDraft")
               : recovery.localStatus === "error"
-                ? "Device draft needs attention."
-                : "Device draft recovery is on for this chart."}
+                ? tr("deviceDraftNeedsAttention")
+                : tr("deviceDraftRecoveryIsOnForThis")}
         </p>
       ) : recovery.mode === "loading" ? (
-        <p role="status">Checking for a device draft...</p>
+        <p role="status">{tr("checkingForADeviceDraft")}</p>
       ) : recovery.mode === "bypassed" ? (
         <p role="status">
-          Your saved device draft is still locked. This new note stays in this
-          tab until saved to the chart. Reopen the chart to recover the earlier
-          draft.
+          {tr("yourSavedDeviceDraftIsStillLocked")}
         </p>
       ) : recovery.mode !== "unavailable" ? (
         <>
@@ -47,8 +47,8 @@ export function OfflineNoteDraftControls({
             aria-expanded={expanded}
           >
             {locked
-              ? "Unlock saved device draft"
-              : "Keep a draft on this device"}
+              ? tr("unlockSavedDeviceDraft")
+              : tr("keepADraftOnThisDevice")}
           </Button>
           {locked ? (
             <Button
@@ -57,27 +57,22 @@ export function OfflineNoteDraftControls({
               disabled={disabled || recovery.busy}
               onClick={recovery.startSeparateNote}
             >
-              Start a separate note
+              {tr("startASeparateNote")}
             </Button>
           ) : null}
           {expanded ? (
             <div className="space-y-3">
               <p className="text-muted-foreground">
-                Keep writing in this open chart if the connection drops. Your
-                draft is encrypted with a passphrase you choose. Reopen this
-                chart and enter it to recover your draft. A connection is needed
-                to open the chart and save to the practice record.
+                {tr("keepWritingInThisOpenChartIf")}
               </p>
               <p className="text-muted-foreground">
-                Use a trusted device and keep your passphrase safe. It cannot be
-                reset. Clearing browser data removes the device copy.
+                {tr("useATrustedDeviceAndKeepYour")}
               </p>
               <p id="draft-passphrase-help" className="text-muted-foreground">
-                Use at least 12 characters and a different passphrase from your
-                OpenVPM password.
+                {tr("useAtLeast12CharactersAndA")}
               </p>
               <label className="block font-medium">
-                Draft passphrase
+                {tr("draftPassphrase")}
                 <input
                   type="password"
                   autoComplete="off"
@@ -91,7 +86,7 @@ export function OfflineNoteDraftControls({
               </label>
               {!locked ? (
                 <label className="block font-medium">
-                  Confirm draft passphrase
+                  {tr("confirmDraftPassphrase")}
                   <input
                     type="password"
                     autoComplete="off"
@@ -120,10 +115,10 @@ export function OfflineNoteDraftControls({
                 }}
               >
                 {recovery.busy
-                  ? "Opening device draft..."
+                  ? tr("openingDeviceDraft")
                   : locked
-                    ? "Recover draft"
-                    : "Enable draft recovery"}
+                    ? tr("recoverDraft")
+                    : tr("enableDraftRecovery")}
               </Button>
             </div>
           ) : null}

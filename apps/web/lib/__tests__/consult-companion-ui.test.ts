@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -7,26 +7,26 @@ import { describe, expect, it } from "vitest";
  */
 
 describe("consult companion UI states", () => {
-  const patientPage = readFileSync(
+  const patientPage = readEnglishSource(
     "app/(dashboard)/patients/[id]/page.tsx",
     "utf8",
   );
-  const soapPage = readFileSync(
+  const soapPage = readEnglishSource(
     "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
     "utf8",
   );
-  const capturePage = readFileSync("app/capture/[token]/page.tsx", "utf8");
-  const captureClient = readFileSync(
+  const capturePage = readEnglishSource("app/capture/[token]/page.tsx", "utf8");
+  const captureClient = readEnglishSource(
     "app/capture/[token]/capture-client.tsx",
     "utf8",
   );
-  const captureLayout = readFileSync("app/capture/layout.tsx", "utf8");
-  const captureModal = readFileSync(
+  const captureLayout = readEnglishSource("app/capture/layout.tsx", "utf8");
+  const captureModal = readEnglishSource(
     "components/records/capture-photos.tsx",
     "utf8",
   );
-  const middleware = readFileSync("middleware.ts", "utf8");
-  const recordsRouter = readFileSync("server/routers/records.ts", "utf8");
+  const middleware = readEnglishSource("middleware.ts", "utf8");
+  const recordsRouter = readEnglishSource("server/routers/records.ts", "utf8");
 
   it("gates the capture button on the patient page behind patient management", () => {
     expect(patientPage).toContain(
@@ -134,19 +134,19 @@ describe("consult companion UI states", () => {
 });
 
 describe("e-sign consent UI states", () => {
-  const patientPage = readFileSync(
+  const patientPage = readEnglishSource(
     "app/(dashboard)/patients/[id]/page.tsx",
     "utf8",
   );
-  const signPage = readFileSync("app/sign/[token]/page.tsx", "utf8");
-  const signClient = readFileSync("app/sign/[token]/sign-client.tsx", "utf8");
-  const signLayout = readFileSync("app/sign/layout.tsx", "utf8");
-  const consentModal = readFileSync(
+  const signPage = readEnglishSource("app/sign/[token]/page.tsx", "utf8");
+  const signClient = readEnglishSource("app/sign/[token]/sign-client.tsx", "utf8");
+  const signLayout = readEnglishSource("app/sign/layout.tsx", "utf8");
+  const consentModal = readEnglishSource(
     "components/records/consent-sign.tsx",
     "utf8",
   );
-  const middleware = readFileSync("middleware.ts", "utf8");
-  const recordsRouter = readFileSync("server/routers/records.ts", "utf8");
+  const middleware = readEnglishSource("middleware.ts", "utf8");
+  const recordsRouter = readEnglishSource("server/routers/records.ts", "utf8");
 
   it("gates the signature button behind patient management", () => {
     expect(patientPage).toContain(

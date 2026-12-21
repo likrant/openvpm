@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 
@@ -44,6 +45,7 @@ function money(value: string, currency: string): string {
 }
 
 export function TreatmentPlanDecisionClient({ token }: { token: string }) {
+  const tr = useTranslations("appTreatmentPlanTokenTreatmentPlanDecision");
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -107,7 +109,7 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
   if (state.kind === "loading") {
     return (
       <div className="flex items-center justify-center gap-2 py-20 text-sm text-gray-600">
-        <Loader2 className="h-5 w-5 animate-spin" /> Loading treatment plan…
+        <Loader2 className="h-5 w-5 animate-spin" /> {tr("loadingTreatmentPlan")}
       </div>
     );
   }
@@ -118,7 +120,7 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
         <AlertCircle className="h-8 w-8 text-amber-500" />
         <p className="text-sm text-gray-600">
           {state.kind === "expired"
-            ? "This link is no longer available. Ask the clinic for a new link."
+            ? tr("thisLinkIsNoLongerAvailableAsk")
             : state.message}
         </p>
       </div>
@@ -129,9 +131,9 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">
         <CheckCircle2 className="h-10 w-10 text-teal-600" />
-        <h1 className="text-lg font-semibold text-gray-900">Plan signed</h1>
+        <h1 className="text-lg font-semibold text-gray-900">{tr("planSigned")}</h1>
         <p className="text-sm text-gray-600">
-          The clinic has your decisions and signed document.
+          {tr("theClinicHasYourDecisionsAndSigned")}
         </p>
       </div>
     );
@@ -178,12 +180,12 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
         signUrl?: string;
       } | null;
       if (!response.ok || !data?.signUrl) {
-        setSubmitError(data?.error ?? "Decisions could not be saved.");
+        setSubmitError(data?.error ?? tr("decisionsCouldNotBeSaved"));
         return;
       }
       window.location.assign(data.signUrl);
     } catch {
-      setSubmitError("Decisions could not be saved. Check your connection.");
+      setSubmitError(tr("decisionsCouldNotBeSavedCheckYour"));
     } finally {
       setSubmitting(false);
     }
@@ -194,7 +196,7 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
       <div>
         <h1 className="text-xl font-semibold text-gray-950">{plan.title}</h1>
         <p className="mt-1 text-sm text-gray-600">
-          For {plan.patientName} · Revision {plan.revisionNumber}
+          {tr("for")} {plan.patientName} {tr("revision")} {plan.revisionNumber}
         </p>
       </div>
 
@@ -207,7 +209,7 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
               className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm"
             >
               <legend className="sr-only">
-                Decision for {line.description}
+                {tr("decisionFor")} {line.description}
               </legend>
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -249,13 +251,13 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
                       }))
                     }
                   >
-                    {decision === "accepted" ? "Accept" : "Decline"}
+                    {decision === "accepted" ? tr("accept") : tr("decline")}
                   </button>
                 ))}
               </div>
               {choice?.decision === "accepted" ? (
                 <label className="mt-3 block text-sm text-gray-700">
-                  Accepted quantity (maximum {line.offeredQuantity})
+                  {tr("acceptedQuantityMaximum")} {line.offeredQuantity})
                   <input
                     inputMode="decimal"
                     value={choice.acceptedQuantity}
@@ -274,7 +276,7 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
               ) : null}
               {choice?.decision === "declined" ? (
                 <label className="mt-3 block text-sm text-gray-700">
-                  Reason (optional)
+                  {tr("reasonOptional")}
                   <input
                     maxLength={2_000}
                     value={choice.declineReason}
@@ -299,15 +301,15 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
       <div className="rounded-xl border border-gray-200 bg-white p-4">
         <dl className="space-y-1 text-sm">
           <div className="flex justify-between">
-            <dt className="text-gray-600">Subtotal</dt>
+            <dt className="text-gray-600">{tr("subtotal")}</dt>
             <dd>{money(plan.subtotal, plan.currency)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-gray-600">Tax</dt>
+            <dt className="text-gray-600">{tr("tax")}</dt>
             <dd>{money(plan.tax, plan.currency)}</dd>
           </div>
           <div className="flex justify-between border-t pt-2 font-semibold">
-            <dt>Total offered</dt>
+            <dt>{tr("totalOffered")}</dt>
             <dd>{money(plan.total, plan.currency)}</dd>
           </div>
         </dl>
@@ -324,10 +326,10 @@ export function TreatmentPlanDecisionClient({ token }: { token: string }) {
         onClick={() => void continueToSignature()}
         className="w-full rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {submitting ? "Saving decisions…" : "Continue to signature"}
+        {submitting ? tr("savingDecisions") : tr("continueToSignature")}
       </button>
       <p className="text-center text-xs text-gray-500">
-        This step records your choices. It does not charge you or schedule care.
+        {tr("thisStepRecordsYourChoicesItDoes")}
       </p>
     </div>
   );

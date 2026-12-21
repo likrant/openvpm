@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 
-const migration = readFileSync(
+const migration = readEnglishSource(
   "../../packages/db/drizzle/0102_curved_guardian.sql",
   "utf8",
 );
-const finalizer = readFileSync(
+const finalizer = readEnglishSource(
   "lib/treatment-plan-presentations/finalize.ts",
   "utf8",
 );
-const signer = readFileSync("app/api/sign/[token]/route.ts", "utf8");
-const composer = readFileSync(
+const signer = readEnglishSource("app/api/sign/[token]/route.ts", "utf8");
+const composer = readEnglishSource(
   "components/encounters/treatment-plan-composer.tsx",
   "utf8",
 );
-const databaseContract = readFileSync(
+const databaseContract = readEnglishSource(
   "../../packages/db/test-treatment-plan-evidence.sql",
   "utf8",
 );
@@ -54,7 +54,7 @@ describe("treatment-plan client flow safety", () => {
 
   it("uses digest-only downstream signing credentials with form provenance", () => {
     expect(signer).toContain("eq(consentRequests.tokenHash");
-    const treatmentRoute = readFileSync(
+    const treatmentRoute = readEnglishSource(
       "app/api/treatment-plan/[token]/route.ts",
       "utf8",
     );

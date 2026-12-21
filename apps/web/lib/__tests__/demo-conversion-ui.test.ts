@@ -1,17 +1,17 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("demo conversion bridge UI", () => {
-  const login = readFileSync("components/demo/demo-login.tsx", "utf8");
-  const demoAccessRoute = readFileSync("app/api/demo-access/route.ts", "utf8");
-  const register = readFileSync("app/(auth)/register/register-form.tsx", "utf8");
-  const firstDayRecommendations = readFileSync(
+  const login = readEnglishSource("components/demo/demo-login.tsx", "utf8");
+  const demoAccessRoute = readEnglishSource("app/api/demo-access/route.ts", "utf8");
+  const register = readEnglishSource("app/(auth)/register/register-form.tsx", "utf8");
+  const firstDayRecommendations = readEnglishSource(
     "components/onboarding/first-day-recommendations.tsx",
     "utf8",
   );
-  const layout = readFileSync("app/(dashboard)/layout.tsx", "utf8");
-  const bar = readFileSync("components/demo/demo-conversion-bar.tsx", "utf8");
-  const tracker = readFileSync(
+  const layout = readEnglishSource("app/(dashboard)/layout.tsx", "utf8");
+  const bar = readEnglishSource("components/demo/demo-conversion-bar.tsx", "utf8");
+  const tracker = readEnglishSource(
     "components/demo/demo-funnel-tracker.tsx",
     "utf8",
   );

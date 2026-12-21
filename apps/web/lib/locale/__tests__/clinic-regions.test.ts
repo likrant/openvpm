@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   explicitJurisdictionState,
@@ -42,8 +42,8 @@ describe("clinic jurisdiction evidence", () => {
   });
 
   it("keeps registration low-friction while blocking silent jurisdiction defaults", () => {
-    const source = readFileSync("app/(auth)/register/register-form.tsx", "utf8");
-    const settingsSource = readFileSync(
+    const source = readEnglishSource("app/(auth)/register/register-form.tsx", "utf8");
+    const settingsSource = readEnglishSource(
       "app/(dashboard)/settings/page.tsx",
       "utf8",
     );
@@ -66,7 +66,7 @@ describe("clinic jurisdiction evidence", () => {
   it("shows the sample-data notice for non-US countries in the clinic builder signup", () => {
     // The builder signup offers every clinic region, so it must carry the
     // same rollout disclosure as standard registration.
-    const builderSource = readFileSync("components/build/build-flow.tsx", "utf8");
+    const builderSource = readEnglishSource("components/build/build-flow.tsx", "utf8");
     expect(builderSource).toContain("CLINIC_REGION_OPTIONS.map");
     expect(builderSource).toContain('country && country !== "US" ?');
     expect(builderSource).toContain("supported design-partner rollout");

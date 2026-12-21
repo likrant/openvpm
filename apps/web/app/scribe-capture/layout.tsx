@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
 import { PawMark } from "@/components/brand/paw-mark";
 
@@ -17,6 +18,7 @@ export default function ScribeCaptureLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const tr = useTranslations("appScribeCaptureLayout");
   return (
     <div className="min-h-screen bg-white">
       <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
@@ -25,7 +27,7 @@ export default function ScribeCaptureLayout({
             <PawMark className="h-4 w-4 text-white" />
           </div>
           <span className="text-sm font-semibold text-gray-900">OpenVPM</span>
-          <span className="text-sm font-medium text-teal-600">Record Visit</span>
+          <span className="text-sm font-medium text-teal-600">{tr("recordVisit")}</span>
         </div>
       </header>
       <main className="mx-auto max-w-lg px-4 py-6">{children}</main>

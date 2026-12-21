@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getPublicMessagingProgram } from "@/lib/messaging/public-program";
@@ -9,6 +10,7 @@ export default async function SmsOptInPage({
 }: {
   params: Promise<{ practiceId: string }>;
 }) {
+  const tr = await getTranslations("appSmsPracticeIdOptIn");
   const { practiceId } = await params;
   const program = await getPublicMessagingProgram(practiceId);
   if (!program) notFound();
@@ -18,30 +20,32 @@ export default async function SmsOptInPage({
     return (
       <>
         <p className="font-medium text-primary">{program.displayName}</p>
-        <h1>Staff SMS enrollment</h1>
-        <p>Only approved staff can participate.</p>
+        <h1>{tr("staffSMSEnrollment")}</h1>
+        <p>{tr("onlyApprovedStaffCanParticipate")}</p>
         {!program.enrollmentOpen && (
           <p>
-            <strong>Staff enrollment is closed.</strong>{" "}
+            <strong>{tr("staffEnrollmentIsClosed")}</strong>{" "}
             {program.senderE164
-              ? <>The dedicated pilot number is {program.senderE164}.</>
-              : "The dedicated pilot number is unavailable."}
+              ? <>{tr("theDedicatedPilotNumberIs")} {program.senderE164}.</>
+              : tr("theDedicatedPilotNumberIsUnavailable")}
           </p>
         )}
-        <h2>Consent disclosure</h2>
+        <h2>{tr("consentDisclosure")}</h2>
         <blockquote className="rounded-lg border border-border bg-card p-5">
           {staffPilotConsentDisclosure(program.displayName, program.senderE164).snapshot}
         </blockquote>
         {program.enrollmentOpen && program.senderE164 && (
           <p>
-            After reading the disclosure, text <strong>START</strong> to{" "}
-            <strong>{program.senderE164}</strong> from your designated mobile number to give consent.
+            {tr.rich("smsConsent", {
+              strong: (chunks) => <strong>{chunks}</strong>,
+              phone: program.senderE164,
+            })}
           </p>
         )}
         <p>
-          <Link href={root + "/terms"}>SMS terms and conditions</Link>
+          <Link href={root + "/terms"}>{tr("sMSTermsAndConditions")}</Link>
           {" · "}
-          <Link href={root + "/privacy"}>SMS privacy policy</Link>
+          <Link href={root + "/privacy"}>{tr("sMSPrivacyPolicy")}</Link>
         </p>
       </>
     );
@@ -50,27 +54,21 @@ export default async function SmsOptInPage({
   return (
     <>
       <p className="font-medium text-primary">{program.displayName}</p>
-      <h1>How SMS consent is collected</h1>
-      <p>Last updated: August 8, 2026</p>
+      <h1>{tr("howSMSConsentIsCollected")}</h1>
+      <p>{tr("lastUpdatedAugust82026")}</p>
 
       <p>
-        Clients may opt in during phone or in-person intake. Clinic staff read
-        or show the disclosure below, ask for an explicit choice, and record the
-        client&apos;s answer in OpenVPM. The consent control is optional and is
-        not selected by default. No text is sent until consent is recorded.
+        {tr("clientsMayOptInDuringPhoneOr")}
       </p>
 
-      <h2>Disclosure shown or read to clients</h2>
+      <h2>{tr("disclosureShownOrReadToClients")}</h2>
       <blockquote className="rounded-lg border border-border bg-card p-5 text-base leading-7 text-foreground shadow-sm">
         {SMS_CONSENT_DISCLOSURE.snapshot}
       </blockquote>
 
-      <h2>Evidence retained</h2>
+      <h2>{tr("evidenceRetained")}</h2>
       <p>
-        OpenVPM records the consent choice, date and time, mobile number,
-        disclosure text, and consent source. Replying STOP creates a suppression
-        that blocks further sends. Replying START, YES, or UNSTOP may
-        re-establish consent from the client&apos;s own phone.
+        {tr("openVPMRecordsTheConsentChoiceDateAnd")}
       </p>
     </>
   );

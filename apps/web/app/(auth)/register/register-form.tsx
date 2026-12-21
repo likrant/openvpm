@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -57,7 +58,6 @@ import {
   DEFAULT_CLINIC_MODEL,
   DEFAULT_FIRST_GOAL,
   FIRST_GOALS,
-  clinicModelOption,
   type ClinicModel,
   type FirstGoal,
 } from "@/lib/onboarding/clinic-profile";
@@ -106,6 +106,7 @@ export default function RegisterForm(props: RegisterFormProps) {
 
 /** Resolve browser-only attribution before mounting any registration UI or events. */
 function RegistrationEntry(props: RegisterFormProps) {
+  const tr = useTranslations("registerRegisterForm");
   const router = useRouter();
   const searchParams = useSearchParams();
   const [ready, setReady] = useState(false);
@@ -130,7 +131,7 @@ function RegistrationEntry(props: RegisterFormProps) {
     return (
       <div
         role="status"
-        aria-label="Opening clinic setup"
+        aria-label={tr("openingClinicSetup")}
         className="flex min-h-screen items-center justify-center bg-white"
       >
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -147,6 +148,9 @@ function RegisterPageInner({
   monthlyPriceUsd,
   previewPercent = 0,
 }: RegisterFormProps) {
+  const tr = useTranslations("registerRegisterForm");
+  const locale = useLocale();
+  const countryNames = new Intl.DisplayNames([locale], { type: "region" });
   const router = useRouter();
   const searchParams = useSearchParams();
   const cloudIntent = searchParams.get("intent") === "cloud";
@@ -154,6 +158,7 @@ function RegisterPageInner({
   const acquisition = acquisitionFromSearchParams(searchParams);
   const [stage, setStage] = useState<RegistrationStage>("profile");
   const [profileRestored, setProfileRestored] = useState(false);
+  const modelLabel = useTranslations("onboardingClinicIntentBuilder.models");
   const [clinicModel, setClinicModel] =
     useState<ClinicModel>(DEFAULT_CLINIC_MODEL);
   const [firstGoal, setFirstGoal] = useState<FirstGoal>(DEFAULT_FIRST_GOAL);
@@ -275,7 +280,7 @@ function RegisterPageInner({
       }
       if (data.checkoutUrl) {
         if (!isSafeCheckoutRedirectUrl(data.checkoutUrl)) {
-          toast.error("Hosted checkout is unavailable. Please try again.");
+          toast.error(tr("hostedCheckoutIsUnavailablePleaseTryAgain"));
           setLoading(false);
           return;
         }
@@ -298,7 +303,7 @@ function RegisterPageInner({
         // accounts to the login page right after signup.
         window.location.assign(nextPath);
       } else {
-        toast.success("Account created. Please sign in.");
+        toast.success(tr("accountCreatedPleaseSignIn"));
         router.push(`/login?next=${encodeURIComponent(nextPath)}`);
       }
     },
@@ -414,8 +419,8 @@ function RegisterPageInner({
     if (!canContinueFromWorkflow) {
       setError(
         practiceName.trim().length < 2
-          ? "Add your practice name to continue."
-          : "Add a valid work email.",
+          ? tr("addYourPracticeNameToContinue")
+          : tr("addAValidWorkEmail"),
       );
       return;
     }
@@ -453,7 +458,7 @@ function RegisterPageInner({
               OpenVPM
             </Link>
             <div className="flex items-center gap-2 text-xs font-medium text-slate-500 sm:gap-3 sm:text-sm">
-              <span className="whitespace-nowrap">Step 1 of 4</span>
+              <span className="whitespace-nowrap">{tr("step1Of4")}</span>
               <span className="flex gap-1" aria-hidden="true">
                 <span className="h-1.5 w-6 rounded-full bg-primary sm:w-10" />
                 <span className="h-1.5 w-6 rounded-full bg-slate-200 sm:w-10" />
@@ -466,11 +471,10 @@ function RegisterPageInner({
           <section className="flex-1 px-5 py-7 sm:px-9 sm:py-10 lg:px-12">
             <div className="mb-8 max-w-3xl">
               <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-                A platform truly built for your clinic.
+                {tr("aPlatformTrulyBuiltForYourClinic")}
               </h1>
               <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-                Tell us what your team needs first. We’ll shape a useful first
-                day before asking you to create the workspace.
+                {tr("tellUsWhatYourTeamNeedsFirst")}
               </p>
             </div>
 
@@ -490,7 +494,7 @@ function RegisterPageInner({
               onClick={continueToWorkflow}
               className="h-11 rounded-xl px-6 text-sm font-semibold shadow-[0_12px_28px_-16px_rgba(5,150,105,0.8)]"
             >
-              Show my workflows
+              {tr("showMyWorkflows")}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </footer>
@@ -514,7 +518,7 @@ function RegisterPageInner({
               OpenVPM
             </Link>
             <div className="flex items-center gap-2 text-xs font-medium text-slate-500 sm:gap-3 sm:text-sm">
-              <span className="whitespace-nowrap">Step 2 of 4</span>
+              <span className="whitespace-nowrap">{tr("step2Of4")}</span>
               <span className="flex gap-1" aria-hidden="true">
                 <span className="h-1.5 w-6 rounded-full bg-primary sm:w-10" />
                 <span className="h-1.5 w-6 rounded-full bg-primary sm:w-10" />
@@ -532,22 +536,21 @@ function RegisterPageInner({
               onFirstGoalChange={selectFirstGoal}
               intro={null}
               showClinicModel={false}
-              goalLegend="Choose your first useful workflow"
+              goalLegend={tr("chooseWorkflow")}
               beforeChoices={
                 <div className="max-w-3xl">
                   <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-                    What would you like to see?
+                    {tr("whatWouldYouLikeToSee")}
                   </h1>
                   <p className="mt-2 text-sm leading-6 text-slate-600 sm:text-base">
-                    Pick one useful workflow and we’ll shape your first day
-                    around it.
+                    {tr("pickOneUsefulWorkflowAndWellShape")}
                   </p>
                 </div>
               }
               afterChoices={
                 <div className="mt-5 border-t border-slate-100 pt-5">
                   <p className="text-sm font-semibold text-slate-950 sm:text-base">
-                    Start your workspace
+                    {tr("startYourWorkspace")}
                   </p>
 
                   {error ? (
@@ -557,7 +560,7 @@ function RegisterPageInner({
                   ) : null}
 
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <FormField label="Practice name" htmlFor="practiceName">
+                    <FormField label={tr("practiceName")} htmlFor="practiceName">
                       <Input
                         id="practiceName"
                         name="practiceName"
@@ -566,14 +569,14 @@ function RegisterPageInner({
                           setPracticeName(event.target.value);
                           setError("");
                         }}
-                        placeholder="Neighborhood Veterinary"
+                        placeholder={tr("neighborhoodVeterinary")}
                         autoComplete="organization"
                         autoFocus
                         maxLength={AUTH_PRACTICE_NAME_MAX_LENGTH}
                         required
                       />
                     </FormField>
-                    <FormField label="Work email" htmlFor="email">
+                    <FormField label={tr("workEmail")} htmlFor="email">
                       <Input
                         id="email"
                         name="email"
@@ -605,14 +608,14 @@ function RegisterPageInner({
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-primary"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back
+              {tr("back")}
             </button>
             <Button
               type="button"
               onClick={continueToPreview}
               className="h-11 rounded-xl px-6 text-sm font-semibold shadow-[0_12px_28px_-16px_rgba(5,150,105,0.8)]"
             >
-              See my first day
+              {tr("seeMyFirstDay")}
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </footer>
@@ -636,7 +639,7 @@ function RegisterPageInner({
               OpenVPM
             </Link>
             <div className="flex items-center gap-2 text-xs font-medium text-slate-500 sm:gap-3 sm:text-sm">
-              <span className="whitespace-nowrap">Step 3 of 4</span>
+              <span className="whitespace-nowrap">{tr("step3Of4")}</span>
               <span className="flex gap-1" aria-hidden="true">
                 <span className="h-1.5 w-6 rounded-full bg-primary sm:w-10" />
                 <span className="h-1.5 w-6 rounded-full bg-primary sm:w-10" />
@@ -649,11 +652,10 @@ function RegisterPageInner({
           <section className="flex-1 px-5 py-6 sm:px-9 sm:py-7 lg:px-10">
             <div className="mb-6 max-w-3xl">
               <h1 className="font-heading text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-                Your first day is ready.
+                {tr("yourFirstDayIsReady")}
               </h1>
               <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
-                Here’s a useful starting point for {practiceName.trim()}. You
-                can change any of it once you’re inside.
+                {tr("firstDayIntro", { practice: practiceName.trim() })}
               </p>
             </div>
 
@@ -667,18 +669,18 @@ function RegisterPageInner({
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-primary"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back
+              {tr("back")}
             </button>
             <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-4">
               <p className="text-center text-xs text-slate-500">
-                {previewFirst ? "No card needed to look around." : cardFirst ? "Card required. $0.99 for your first month, then $99/month per location." : hostedBilling ? "No card required." : "Free to self-host."}
+                {previewFirst ? tr("noCardNeededToLookAround") : cardFirst ? tr("cardRequiredOffer") : hostedBilling ? tr("noCardRequired") : tr("freeToSelfHost")}
               </p>
               <Button
                 type="button"
                 onClick={continueToAccount}
                 className="h-11 rounded-xl px-6 text-sm font-semibold shadow-[0_12px_28px_-16px_rgba(5,150,105,0.8)]"
               >
-                Secure my workspace
+                {tr("secureMyWorkspace")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
@@ -701,25 +703,25 @@ function RegisterPageInner({
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <PawMark className="h-4 w-4" />
               </span>
-              OpenVPM {cloudIntent ? "Cloud" : ""}
+              OpenVPM {cloudIntent ? tr("cloud") : ""}
             </Link>
             <span className="text-xs font-medium text-slate-500">
-              Step 4 of 4
+              {tr("step4Of4")}
             </span>
           </div>
 
           <h1 className="mt-8 font-heading text-3xl font-bold tracking-tight text-slate-950">
-            Secure your workspace.
+            {tr("secureYourWorkspace")}
           </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Choose your clinic country and create a password.
+            {tr("chooseYourClinicCountryAndCreateA")}
             {previewFirst
-              ? " Next, explore your workspace with sample data. Subscribe when you're ready."
+              ? tr("nextExploreYourWorkspaceWithSampleData")
               : cardFirst
-              ? " Next, pay $0.99 securely through Stripe for your first month."
+              ? tr("firstMonthStripe")
               : hostedBilling
-                ? " Your free trial starts immediately."
-                : " Your self-hosted workspace is free."}
+                ? tr("yourFreeTrialStartsImmediately")
+                : tr("yourSelfHostedWorkspaceIsFree")}
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 grid min-w-0 gap-4">
@@ -731,7 +733,7 @@ function RegisterPageInner({
 
             <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-4">
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                Your workspace
+                {tr("yourWorkspace")}
               </p>
               <p className="mt-1 truncate text-sm font-semibold text-slate-950">
                 {practiceName.trim()}
@@ -753,10 +755,10 @@ function RegisterPageInner({
             />
 
             <FormField
-              label="Clinic country"
+              label={tr("clinicCountry")}
               htmlFor="country"
               className="min-w-0"
-              description="This sets your currency, tax defaults, time zone, and rollout eligibility."
+              description={tr("thisSetsYourCurrencyTaxDefaultsTime")}
             >
               <select
                 id="country"
@@ -770,13 +772,13 @@ function RegisterPageInner({
                 }}
                 required
               >
-                <option value="">Choose your clinic country</option>
+                <option value="">{tr("chooseYourClinicCountry")}</option>
                 {CLINIC_REGION_OPTIONS.map((option) => (
                   <option key={option.code} value={option.code}>
-                    {option.label}
+                    {countryNames.of(option.code) ?? option.label}
                   </option>
                 ))}
-                <option value="OTHER">Another country</option>
+                <option value="OTHER">{tr("anotherCountry")}</option>
               </select>
             </FormField>
 
@@ -784,40 +786,29 @@ function RegisterPageInner({
               <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>
-                  OpenVPM can format this workspace for your region, but the
-                  supported design-partner rollout is currently limited to US
-                  clinics. Explore with sample data only; do not move live
-                  clinic work yet.
+                  {tr("openVPMCanFormatThisWorkspaceForYour")}
                 </p>
               </div>
             ) : null}
 
             {country === "OTHER" ? (
               <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700">
-                Hosted workspaces are not available in your country yet. You can
-                still{" "}
-                <a
-                  href="https://demo.openvpm.com"
-                  className="font-medium text-primary underline underline-offset-2"
-                >
-                  explore the immediate demo
-                </a>{" "}
-                or review the{" "}
-                <a
-                  href="https://github.com/evangauer/openvpm"
-                  className="font-medium text-primary underline underline-offset-2"
-                >
-                  self-hosted project
-                </a>
-                .
+                {tr.rich("hostingUnavailable", {
+                  demo: (chunks) => (
+                    <a href="https://demo.openvpm.com" className="font-medium text-primary underline underline-offset-2">{chunks}</a>
+                  ),
+                  project: (chunks) => (
+                    <a href="https://github.com/evangauer/openvpm" className="font-medium text-primary underline underline-offset-2">{chunks}</a>
+                  ),
+                })}
               </div>
             ) : null}
 
             <FormField
-              label="Password"
+              label={tr("password")}
               htmlFor="password"
               className="min-w-0"
-              description={`At least ${AUTH_PASSWORD_MIN_LENGTH} characters.`}
+              description={tr("atLeastCharacters", { aUTHPASSWORDMINLENGTH: String(AUTH_PASSWORD_MIN_LENGTH) })}
             >
               <Input
                 id="password"
@@ -825,7 +816,7 @@ function RegisterPageInner({
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create a password"
+                placeholder={tr("createAPassword")}
                 autoComplete="new-password"
                 minLength={AUTH_PASSWORD_MIN_LENGTH}
                 maxLength={AUTH_PASSWORD_MAX_LENGTH}
@@ -847,11 +838,11 @@ function RegisterPageInner({
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating your workspace
+                  {tr("creatingYourWorkspace")}
                 </>
               ) : (
                 <>
-                  {previewFirst ? "Build my workspace" : cardFirst ? "Continue to secure checkout" : hostedBilling ? "Start my free trial" : "Create my workspace"}
+                  {previewFirst ? tr("buildMyWorkspace") : cardFirst ? tr("continueToSecureCheckout") : hostedBilling ? tr("startMyFreeTrial") : tr("createMyWorkspace")}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </>
               )}
@@ -859,18 +850,17 @@ function RegisterPageInner({
 
             <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              {hostedBilling && !cardRequired ? `Free for ${trialDays} days.` : hostedBilling ? "" : "Free, open-source software."}
-              {previewFirst ? " No card needed to look around." : cardFirst ? " Card required. $0.99 for your first month, then $99/month per location." : hostedBilling ? " No credit card required." : ""}
+              {hostedBilling && !cardRequired ? tr("freeForDays", { trialDays }) : hostedBilling ? "" : tr("freeOpenSourceSoftware")}
+              {" "}
+              {previewFirst ? tr("noCardNeededToLookAround") : cardFirst ? tr("cardRequiredOffer") : hostedBilling ? tr("noCreditCardRequired") : ""}
             </p>
 
             {cardFirst && (
               <p className="text-center text-xs leading-5 text-slate-500">
-                After your first month, ${monthlyPriceUsd} USD/month per
-                active location, plus applicable taxes and usage overages.{" "}
-                <a href="https://openvpm.com/pricing" className="underline" target="_blank" rel="noreferrer">
-                  View allowances and overage rates
-                </a>. Billing starts automatically. Cancel in Settings → Plan &amp;
-                Billing before your next renewal.
+                {tr.rich("renewalPricing", {
+                  pricing: (chunks) => <a href="https://openvpm.com/pricing" className="underline" target="_blank" rel="noreferrer">{chunks}</a>,
+                  price: String(monthlyPriceUsd),
+                })}
               </p>
             )}
 
@@ -880,35 +870,24 @@ function RegisterPageInner({
               className="mx-auto inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-primary"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to my first day
+              {tr("backToMyFirstDay")}
             </button>
 
             <p className="text-center text-xs text-slate-400">
-              By creating a workspace you agree to the{" "}
-              <Link
-                href="/legal/terms"
-                className="underline underline-offset-2 hover:text-slate-600"
-              >
-                Terms of Service
-              </Link>{" "}
-              and{" "}
-              <Link
-                href="/legal/privacy"
-                className="underline underline-offset-2 hover:text-slate-600"
-              >
-                Privacy Policy
-              </Link>
-              .
+              {tr.rich("legalAgreement", {
+                terms: (chunks) => <Link href="/legal/terms" className="underline underline-offset-2 hover:text-slate-600">{chunks}</Link>,
+                privacy: (chunks) => <Link href="/legal/privacy" className="underline underline-offset-2 hover:text-slate-600">{chunks}</Link>,
+              })}
             </p>
           </form>
 
           <p className="mt-8 text-center text-sm text-slate-500">
-            Already have an account?{" "}
+            {tr("alreadyHaveAnAccount")}{" "}
             <Link
               href={`/login?next=${encodeURIComponent(nextPath)}`}
               className="font-medium text-primary hover:underline"
             >
-              Sign in
+              {tr("signIn")}
             </Link>
           </p>
         </div>
@@ -918,13 +897,10 @@ function RegisterPageInner({
       <div className="relative hidden overflow-hidden bg-[linear-gradient(135deg,#fff7ed_0%,#fdf2f8_45%,#ecfdf5_100%)] lg:block">
         <div className="relative z-10 px-12 pt-16">
           <h2 className="max-w-md font-heading text-3xl font-bold tracking-tight text-slate-950">
-            Your first day, already taking shape.
+            {tr("yourFirstDayAlreadyTakingShape")}
           </h2>
           <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
-            Built around{" "}
-            {clinicModelOption(clinicModel).shortLabel.toLowerCase()} care and
-            the first outcome you chose. You can change any of it once you’re
-            inside.
+            {tr("personalizedSetup", { model: modelLabel(clinicModel) })}
           </p>
         </div>
 
@@ -936,28 +912,37 @@ function RegisterPageInner({
   );
 }
 
-const NAV = [
-  { label: "Dashboard", icon: LayoutDashboard },
-  { label: "Patients", icon: PawPrint },
-  { label: "Schedule", icon: Calendar },
-  { label: "Records", icon: FileText },
-  { label: "Billing", icon: Receipt },
-  { label: "Inventory", icon: Package },
-];
+function getNavLabels(tr: ReturnType<typeof useTranslations<"registerRegisterForm">>) {
+  const NAV = [
+    { label: tr("dashboard"), icon: LayoutDashboard },
+    { label: tr("labelPatients"), icon: PawPrint },
+    { label: tr("labelSchedule"), icon: Calendar },
+    { label: tr("labelRecords"), icon: FileText },
+    { label: tr("labelBilling"), icon: Receipt },
+    { label: tr("labelInventory"), icon: Package },
+  ];
+  return NAV;
+}
 
-const KPIS = [
-  { label: "Today's visits", value: "8", icon: Calendar },
-  { label: "New patients", value: "3", icon: PawPrint },
-  { label: "Revenue", value: "$1,240", icon: Receipt },
-];
+function getKpisLabels(tr: ReturnType<typeof useTranslations<"registerRegisterForm">>) {
+  const KPIS = [
+    { label: tr("labelTodaySVisits"), value: "8", icon: Calendar },
+    { label: tr("labelNewPatients"), value: "3", icon: PawPrint },
+    { label: tr("labelRevenue"), value: "$1,240", icon: Receipt },
+  ];
+  return KPIS;
+}
 
 // Appointment colors mirror the real schedule.
-const APPTS = [
-  { time: "9:00", title: "Wellness exam", pet: "Biscuit", color: "#0d9488" },
-  { time: "10:30", title: "Vaccination", pet: "Luna", color: "#2563eb" },
-  { time: "1:15", title: "Dental cleaning", pet: "Mango", color: "#0891b2" },
-  { time: "3:00", title: "Sick visit", pet: "Olive", color: "#dc2626" },
-];
+function getApptsLabels(tr: ReturnType<typeof useTranslations<"registerRegisterForm">>) {
+  const APPTS = [
+    { time: "9:00", title: tr("labelWellnessExam"), pet: "Biscuit", color: "#0d9488" },
+    { time: "10:30", title: tr("labelVaccination"), pet: "Luna", color: "#2563eb" },
+    { time: "1:15", title: tr("labelDentalCleaning"), pet: "Mango", color: "#0891b2" },
+    { time: "3:00", title: tr("labelSickVisit"), pet: "Olive", color: "#dc2626" },
+  ];
+  return APPTS;
+}
 
 /**
  * A clean, value-first snapshot of the real app: the icon side nav, the
@@ -965,6 +950,10 @@ const APPTS = [
  * Ask AI card. Rendered flush to the bottom-right edge of the pane.
  */
 function PlatformPreview({ practiceName }: { practiceName: string }) {
+  const tr = useTranslations("registerRegisterForm");
+  const NAV = getNavLabels(tr);
+  const KPIS = getKpisLabels(tr);
+  const APPTS = getApptsLabels(tr);
   const clinic = practiceName.trim() || "Neighborhood Veterinary";
   return (
     <div className="h-full w-full overflow-hidden rounded-tl-2xl border-l border-t border-white/80 bg-white shadow-2xl shadow-rose-200/40">
@@ -997,7 +986,7 @@ function PlatformPreview({ practiceName }: { practiceName: string }) {
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
               DV
             </span>
-            <span className="truncate text-[11px] text-slate-500">Dr. Vet</span>
+            <span className="truncate text-[11px] text-slate-500">{tr("drVet")}</span>
           </div>
         </aside>
 
@@ -1005,10 +994,10 @@ function PlatformPreview({ practiceName }: { practiceName: string }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <p className="font-heading text-sm font-semibold text-slate-900">
-              Dashboard
+              {tr("dashboard")}
             </p>
             <span className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground">
-              New
+              {tr("new")}
             </span>
           </div>
 
@@ -1036,7 +1025,7 @@ function PlatformPreview({ practiceName }: { practiceName: string }) {
             {/* Today's schedule with appointment colors */}
             <div className="rounded-lg border border-slate-100 p-3">
               <p className="text-xs font-semibold text-slate-900">
-                Today's schedule
+                {tr("todaysSchedule")}
               </p>
               <div className="mt-2 space-y-1.5">
                 {APPTS.map((a) => (
@@ -1069,14 +1058,14 @@ function PlatformPreview({ practiceName }: { practiceName: string }) {
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                   <Bot className="h-3.5 w-3.5" />
                 </span>
-                <p className="text-xs font-semibold text-slate-900">Ask AI</p>
+                <p className="text-xs font-semibold text-slate-900">{tr("askAI")}</p>
               </div>
               <div className="mt-2 flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2">
                 <span className="truncate text-[11px] text-slate-500">
-                  Which pets are due for vaccines?
+                  {tr("whichPetsAreDueForVaccines")}
                 </span>
                 <span className="ml-auto rounded bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
-                  Ask
+                  {tr("ask")}
                 </span>
               </div>
             </div>

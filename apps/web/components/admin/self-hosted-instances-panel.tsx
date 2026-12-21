@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Server } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { countryLabel } from "./platform-activity-panel";
@@ -11,13 +12,14 @@ function CountTable({
   heading: string;
   rows: Array<{ label: string; instances: number }>;
 }) {
+  const tr = useTranslations("adminSelfHostedInstancesPanel");
   return (
     <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
             <th className="px-3 py-2 font-medium">{heading}</th>
-            <th className="px-3 py-2 text-right font-medium">Installations</th>
+            <th className="px-3 py-2 text-right font-medium">{tr("installations")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -40,6 +42,7 @@ function CountTable({
  * sent a ping in the last 30 days, by country and by version.
  */
 export function SelfHostedInstancesPanel() {
+  const tr = useTranslations("adminSelfHostedInstancesPanel");
   const { data, error } = trpc.platformActivity.selfHostedInstances.useQuery(
     undefined,
     { retry: false },
@@ -49,49 +52,47 @@ export function SelfHostedInstancesPanel() {
     <section className="mt-6 rounded-lg border border-border bg-card p-5">
       <div className="flex items-center gap-2 text-muted-foreground">
         <Server className="h-4 w-4" />
-        <h3 className="text-sm">Self-hosted installations</h3>
+        <h3 className="text-sm">{tr("selfHostedInstallations")}</h3>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Only installations whose administrator turned on anonymous usage
-        statistics. Each sends at most one ping a day with bucketed counts; no
-        names, addresses, or clinical data.
+        {tr("onlyInstallationsWhoseAdministratorTurnedOnAnonymous")}
       </p>
       {error ? (
         <p className="mt-3 text-sm text-red-700">
-          Could not load installations: {error.message}
+          {tr("couldNotLoadInstallations")} {error.message}
         </p>
       ) : !data ? (
-        <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+        <p className="mt-3 text-sm text-muted-foreground">{tr("loading")}</p>
       ) : (
         <>
           <p className="mt-3 text-sm">
             <span className="font-heading text-2xl font-bold">
               {data.active30d}
             </span>{" "}
-            active in the last 30 days
+            {tr("activeInTheLast30Days")}
             <span className="text-muted-foreground">
               {" "}
-              · {data.new30d} new · {data.total} ever seen
+              · {data.new30d} {tr("new")} {data.total} {tr("everSeen")}
             </span>
           </p>
           {data.active30d > 0 ? (
             <div className="mt-4 grid gap-4 lg:grid-cols-3">
               <CountTable
-                heading="Country"
+                heading={tr("country")}
                 rows={data.byCountry.map((row) => ({
                   label: countryLabel(row.country),
                   instances: row.instances,
                 }))}
               />
               <CountTable
-                heading="Version"
+                heading={tr("version")}
                 rows={data.byVersion.map((row) => ({
                   label: row.version,
                   instances: row.instances,
                 }))}
               />
               <CountTable
-                heading="In use"
+                heading={tr("inUse")}
                 rows={data.modules
                   .filter((row) => row.instances > 0)
                   .map((row) => ({ label: row.label, instances: row.instances }))}

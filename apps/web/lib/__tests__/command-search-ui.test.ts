@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("command search UI", () => {
-  const source = readFileSync("components/common/command-search.tsx", "utf8");
+  const source = readEnglishSource("components/common/command-search.tsx", "utf8");
 
   it("keeps navigation and quick actions role-aware", () => {
     expect(source).toContain('import { useSession } from "next-auth/react"');

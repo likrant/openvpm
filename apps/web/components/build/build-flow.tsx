@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   useCallback,
   useEffect,
@@ -289,34 +290,30 @@ function WelcomeText({
   previewDays: number;
   previewTools: boolean;
 }) {
+  const tr = useTranslations("buildBuildFlow");
   const steps = [
     {
-      title: "Make it yours",
-      detail: "Add your clinic's name and color. It takes a few seconds.",
+      title: tr("makeItYours"),
+      detail: tr("customizeClinic"),
     },
     {
-      title: "Watch a day play out",
-      detail: "A client books, gets a reminder, is seen, and pays.",
+      title: tr("watchADayPlayOut"),
+      detail: tr("sampleVisit"),
     },
     mode === "preview"
       ? {
-          title: "Open your clinic",
-          detail: previewTools
-            ? `Use it for ${previewDays} days with no card, AI assistant and online forms included. Add a card when you're ready to subscribe.`
-            : `Use it for ${previewDays} days with no card. Add one when you're ready to subscribe.`,
+          title: tr("openYourClinic"),
+          detail: tr(previewTools ? "previewIntroWithTools" : "previewIntro", { previewDays }),
         }
       : {
-          title: "Open your clinic",
-          detail:
-            mode === "noCard"
-              ? `${trialDays} days free, no card needed. Your clinic opens right away.`
-              : `$0.99 for your first month, then $99/month per location.`,
+          title: tr("openYourClinic"),
+          detail: mode === "noCard" ? tr("noCardIntro", { trialDays }) : tr("firstMonthOffer"),
         },
   ];
   return (
     <div>
-      <h1 className={HEADING}>See your clinic running on OpenVPM.</h1>
-      <p className={LEAD}>Here&apos;s what to expect. It takes about a minute.</p>
+      <h1 className={HEADING}>{tr("seeYourClinicRunningOnOpenVPM")}</h1>
+      <p className={LEAD}>{tr("heresWhatToExpectItTakesAbout")}</p>
       <ol className="mt-6 space-y-4 xl:mt-8 xl:space-y-5">
         {steps.map((step, i) => (
           <motion.li
@@ -402,6 +399,7 @@ function GateScene({
   onBack: () => void;
   children: ReactNode;
 }) {
+  const tr = useTranslations("buildBuildFlow");
   const { draft } = props;
   return (
     <div className="flex flex-1 flex-col bg-slate-50/70 lg:min-h-0 lg:overflow-y-auto">
@@ -422,18 +420,18 @@ function GateScene({
               className="-ml-2 inline-flex h-9 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back
+              {tr("back")}
             </button>
             <div className="mt-3 lg:mt-5 [@media(max-height:720px)]:lg:mt-2">
               <h1 className="font-heading text-[clamp(1.7rem,min(2.6vw,5.4vh),2.75rem)] font-semibold leading-[1.1] tracking-tight">
-                {brandName(draft)} is ready for you.
+                {brandName(draft)} {tr("isReadyForYou")}
               </h1>
               <p className="mt-3 text-[17px] leading-7 text-slate-600 [@media(max-height:720px)]:lg:mt-2 [@media(max-height:720px)]:lg:text-base">
                 {mode === "preview"
-                  ? `Open it now and use it for ${previewDays} days. No card needed yet.`
+                  ? tr("openItNowAndUseItFor", { previewDays: String(previewDays) })
                   : mode === "noCard"
-                    ? `Start your ${trialDays}-day free trial and open it today. No card needed.`
-                    : `Open it for $0.99 for your first month, then $99/month per location.`}
+                    ? tr("startYourDayFreeTrialAndOpen", { trialDays: String(trialDays) })
+                    : tr("firstMonthOffer")}
               </p>
             </div>
             {/* Stacked, what's included follows the form instead. */}
@@ -453,14 +451,14 @@ function GateScene({
   );
 }
 
-const NEXT_LABEL: Record<Exclude<BuildScene, "gate">, string> = {
-  welcome: "Get started",
-  brand: "See it in action",
-  story: "Choose my plan",
-};
+const NEXT_LABEL = {
+  welcome: "getStarted",
+  brand: "seeInAction",
+  story: "chooseMyPlan",
+} as const satisfies Record<Exclude<BuildScene, "gate">, string>;
 
-function nextLabel(scene: Exclude<BuildScene, "gate">, mode: GateMode): string {
-  return scene === "story" && mode === "preview" ? "Open my clinic" : NEXT_LABEL[scene];
+function nextLabel(scene: Exclude<BuildScene, "gate">, mode: GateMode) {
+  return scene === "story" && mode === "preview" ? "openMyClinic" : NEXT_LABEL[scene];
 }
 
 /**
@@ -493,6 +491,7 @@ export function BuildFlow({
   /** The preview includes a starter allowance of AI, forms, email, uploads. */
   previewTools?: boolean;
 }) {
+  const tr = useTranslations("buildBuildFlow");
   const searchParams = useSearchParams();
   const acquisition = useMemo(
     () => acquisitionFromSearchParams(searchParams),
@@ -564,8 +563,8 @@ export function BuildFlow({
         if (!response.ok) {
           setResumeError(
             response.status === 404
-              ? "This saved-progress link has expired or is no longer available. You can continue with this browser’s progress, or start building your clinic below."
-              : "We couldn’t load your saved progress. Try opening the link again, or continue below.",
+              ? tr("thisSavedProgressLinkHasExpiredOr")
+              : tr("weCouldntLoadYourSavedProgressTry"),
           );
           return null;
         }
@@ -578,7 +577,7 @@ export function BuildFlow({
         }
       })
       .catch(() => setResumeError(
-        "We couldn’t load your saved progress. Try opening the link again.",
+        tr("weCouldntLoadYourSavedProgressTry2"),
       ))
       .finally(() => setRestored(true));
   }, []);
@@ -693,9 +692,9 @@ export function BuildFlow({
       <Columns
         text={
           <div>
-            <h1 className={HEADING}>Make it yours.</h1>
+            <h1 className={HEADING}>{tr("makeItYours2")}</h1>
             <p className={cn(LEAD, "[@media(max-height:720px)]:lg:hidden")}>
-              Your name and color show up everywhere your clients do.
+              {tr("yourNameAndColorShowUpEverywhere")}
             </p>
             <div className="mt-6 [@media(max-height:720px)]:mt-4">
               <BrandControls {...props} />
@@ -766,7 +765,7 @@ export function BuildFlow({
             aria-valuemin={1}
             aria-valuemax={BUILD_SCENES.length}
             aria-valuenow={index + 1}
-            aria-label="Build progress"
+            aria-label={tr("buildProgress")}
           >
             {BUILD_SCENES.map((id, i) => (
               <span
@@ -777,7 +776,7 @@ export function BuildFlow({
             ))}
           </div>
           <span className="hidden whitespace-nowrap text-sm text-slate-500 sm:block">
-            {index + 1} of {BUILD_SCENES.length} · {BUILD_SCENE_LABELS[scene]}
+            {index + 1} {tr("of")} {BUILD_SCENES.length} · {BUILD_SCENE_LABELS[scene]}
           </span>
         </header>
 
@@ -814,15 +813,15 @@ export function BuildFlow({
               className="inline-flex h-11 items-center gap-2 rounded-lg px-3 text-[15px] font-medium text-slate-600 hover:bg-slate-50"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back
+              {tr("back")}
             </button>
           ) : (
             <Link
               href="/login"
               className="text-sm text-slate-500 hover:text-slate-800"
             >
-              <span className="hidden sm:inline">Already have an account? </span>
-              Sign in
+              <span className="hidden sm:inline">{tr("alreadyHaveAnAccount")} </span>
+              {tr("signIn")}
             </Link>
           )}
             <motion.button
@@ -832,7 +831,7 @@ export function BuildFlow({
               className="inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-xl px-6 text-base font-semibold text-white transition-[background] duration-500"
               style={{ background: "var(--b)" }}
             >
-              {nextLabel(scene, gateMode)}
+              {tr(nextLabel(scene, gateMode))}
               <ArrowRight className="h-[18px] w-[18px]" />
             </motion.button>
         </footer>
@@ -935,6 +934,7 @@ function GateForm({
   cadence: BillingCadence;
   setCadence: (value: BillingCadence) => void;
 }) {
+  const tr = useTranslations("buildBuildFlow");
   const [email, setEmail] = useState(savedEmail ?? "");
   const [password, setPassword] = useState("");
   const [country, setCountry] = useState<ClinicRegionCode | "">("");
@@ -965,8 +965,9 @@ function GateForm({
     [previewDays],
   );
   const then = annual
-    ? `$${annualPriceUsd.toLocaleString("en-US")}/year`
-    : `$${monthlyPriceUsd}/month`;
+    ? tr("yearlyRate", { amount: annualPriceUsd.toLocaleString("en-US") })
+    : tr("monthlyRate", { amount: monthlyPriceUsd });
+  const price = annual ? then : tr("introRate", { rate: then });
   const arm = experimentRunning
     ? mode === "preview"
       ? "preview"
@@ -981,7 +982,7 @@ function GateForm({
         arm,
       });
       if (data.checkoutUrl && !isSafeCheckoutRedirectUrl(data.checkoutUrl)) {
-        setError("Secure checkout is unavailable right now. Please try again.");
+        setError(tr("secureCheckoutIsUnavailableRightNowPlease"));
         return;
       }
       try {
@@ -1022,7 +1023,7 @@ function GateForm({
   const saveForLater = async () => {
     const value = email.trim().toLowerCase();
     if (!EMAIL_PATTERN.test(value)) {
-      setError("Enter your work email and we'll send you a link.");
+      setError(tr("enterYourWorkEmailAndWellSend"));
       emailRef.current?.focus();
       return;
     }
@@ -1039,19 +1040,19 @@ function GateForm({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (draft.clinicName.trim().length < 2) {
-      setError("Enter your clinic's name.");
+      setError(tr("enterYourClinicsName"));
       return;
     }
     if (!EMAIL_PATTERN.test(email.trim())) {
-      setError("Enter your work email.");
+      setError(tr("enterYourWorkEmail"));
       return;
     }
     if (password.length < 8) {
-      setError("Use at least 8 characters for your password.");
+      setError(tr("useAtLeast8CharactersForYour"));
       return;
     }
     if (!country) {
-      setError("Choose your clinic's country.");
+      setError(tr("chooseYourClinicsCountry"));
       return;
     }
     setError("");
@@ -1087,28 +1088,28 @@ function GateForm({
   return (
     <form onSubmit={submit} noValidate>
       {annualPriceUsd !== null ? (
-        <div role="radiogroup" aria-label="Plan" className="grid grid-cols-2 gap-2.5">
+        <div role="radiogroup" aria-label={tr("plan")} className="grid grid-cols-2 gap-2.5">
           <PlanOption
             selected={!annual}
             onSelect={() => setCadence("month")}
-            name="Monthly"
+            name={tr("monthly")}
             price={monthlyPriceUsd}
-            interval="/mo"
-            detail={mode === "noCard" ? "Cancel anytime" : "$0.99 first month"}
+            interval={tr("monthUnit")}
+            detail={mode === "noCard" ? tr("cancelAnytime") : tr("firstMonthPrice")}
           />
           <PlanOption
             selected={annual}
             onSelect={() => setCadence("year")}
-            name="Annual"
+            name={tr("annual")}
             price={annualPriceUsd}
-            interval="/yr"
-            detail={`About $${Math.round(annualPriceUsd / 12)}/mo, billed yearly`}
+            interval={tr("yearUnit")}
+            detail={tr("annualEquivalent", { amount: Math.round(annualPriceUsd / 12) })}
           />
         </div>
       ) : (
         <div className="flex items-baseline gap-1">
           <span className="font-heading text-2xl font-semibold">${monthlyPriceUsd}</span>
-          <span className="text-sm text-slate-500">/month per location</span>
+          <span className="text-sm text-slate-500">{tr("monthPerLocation")}</span>
         </div>
       )}
 
@@ -1126,12 +1127,12 @@ function GateForm({
             type="text"
             required
             autoComplete="organization"
-            placeholder="Clinic name"
+            placeholder={tr("clinicName")}
             maxLength={120}
             value={draft.clinicName}
             onChange={(event) => update({ clinicName: event.target.value })}
             className={cn(field, "sm:order-1")}
-            aria-label="Clinic name"
+            aria-label={tr("clinicName")}
           />
         ) : null}
         <input
@@ -1139,30 +1140,30 @@ function GateForm({
           type="email"
           required
           autoComplete="email"
-          placeholder="Work email"
+          placeholder={tr("workEmail")}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           className={cn(field, askName ? "sm:order-3" : "sm:col-span-2")}
-          aria-label="Work email"
+          aria-label={tr("workEmail")}
         />
         <input
           type="password"
           required
           autoComplete="new-password"
-          placeholder="Password (8+ characters)"
+          placeholder={tr("password8Characters")}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           className={cn(field, askName && "sm:order-4")}
-          aria-label="Password"
+          aria-label={tr("password")}
         />
         <select
           required
           value={country}
           onChange={(event) => setCountry(event.target.value as ClinicRegionCode)}
           className={cn(field, !country && "text-slate-400", askName && "sm:order-2")}
-          aria-label="Clinic country"
+          aria-label={tr("clinicCountry")}
         >
-          <option value="">Clinic country</option>
+          <option value="">{tr("clinicCountry")}</option>
           {CLINIC_REGION_OPTIONS.map((option) => (
             <option key={option.code} value={option.code} className="text-slate-900">
               {option.label}
@@ -1176,10 +1177,7 @@ function GateForm({
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
-              OpenVPM can format this workspace for your region, but the
-              supported design-partner rollout is currently limited to US
-              clinics. Explore with sample data only; do not move live clinic
-              work yet.
+              {tr("openVPMCanFormatThisWorkspaceForYour")}
             </p>
           </div>
         ) : null}
@@ -1194,13 +1192,13 @@ function GateForm({
               style={{ background: "var(--b)" }}
               aria-hidden="true"
             />
-            <span className="font-semibold text-slate-900">Today</span>
+            <span className="font-semibold text-slate-900">{tr("today")}</span>
             <span className="w-full pl-[18px] text-slate-500 sm:w-auto sm:pl-0">
               {mode === "preview"
-                ? "Your clinic opens, no card"
+                ? tr("yourClinicOpensNoCard")
                 : mode === "noCard"
-                  ? `${trialDays}-day free trial starts, no card`
-                  : annual ? "Annual subscription" : "First month"}
+                  ? tr("dayFreeTrialStartsNoCard", { trialDays: String(trialDays) })
+                  : annual ? tr("annualSubscription") : tr("firstMonth")}
             </span>
           </dt>
           <dd className="shrink-0 font-semibold tabular-nums text-slate-900">
@@ -1214,18 +1212,18 @@ function GateForm({
               aria-hidden="true"
             />
             <span className="whitespace-nowrap font-medium text-slate-700">
-              {mode === "preview" ? previewEnds : mode === "noCard" ? trialEnds : annual ? "Next year" : "Next month"}
+              {mode === "preview" ? previewEnds : mode === "noCard" ? trialEnds : annual ? tr("nextYear") : tr("nextMonth")}
             </span>
             <span className="w-full pl-[18px] text-slate-500 sm:w-auto sm:pl-0">
               {mode === "preview"
-                ? "subscribe to keep going"
+                ? tr("subscribeToContinue")
                 : mode === "noCard"
-                  ? "add a card to keep going"
-                  : "unless you cancel first"}
+                  ? tr("addACardToKeepGoing")
+                  : tr("unlessYouCancelFirst")}
             </span>
           </dt>
           <dd className="shrink-0 tabular-nums text-slate-600">
-            {mode === "preview" ? annual ? then : "$0.99 first month" : then}
+            {mode === "preview" ? annual ? then : tr("firstMonthPrice") : then}
           </dd>
         </div>
       </dl>
@@ -1239,11 +1237,11 @@ function GateForm({
         {register.isPending ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            {mode === "card" ? "Opening secure checkout" : "Opening your clinic"}
+            {mode === "card" ? tr("openingSecureCheckout") : tr("openingYourClinic")}
           </>
         ) : (
           <>
-            {mode === "preview" ? "Open my clinic" : mode === "card" ? "Continue to secure checkout" : "Start free trial"}
+            {mode === "preview" ? tr("openMyClinic") : mode === "card" ? tr("secureCheckout") : tr("startFreeTrial")}
             <ArrowRight className="h-4 w-4" />
           </>
         )}
@@ -1252,73 +1250,52 @@ function GateForm({
         {mode === "card" ? (
           <>
             <Lock className="h-3.5 w-3.5 shrink-0" />
-            Card details are collected securely by Stripe.
+            {tr("cardDetailsAreCollectedSecurelyByStripe")}
           </>
         ) : (
           <>
             <Check className="h-3.5 w-3.5 shrink-0" />
             {mode === "preview"
-              ? `No card needed for ${previewDays} days.`
-              : "No card needed to start."}
+              ? tr("noCardNeededForDays", { previewDays: String(previewDays) })
+              : tr("noCardNeededToStart")}
           </>
         )}
       </p>
       <p className="mt-2 text-[11px] leading-[17px] text-slate-400">
         {mode === "preview" ? (
           <>
-            {previewTools ? (
-              <>
-                Your clinic opens for {previewDays} days without a card, with a
-                starter allowance of the AI assistant, online forms, client
-                email, and uploads. Texting and card payments start when you subscribe.{" "}
-              </>
-            ) : (
-              <>
-                Your clinic opens for {previewDays} days without a card. Email
-                and texts to clients, the AI assistant, and card payments start
-                when you subscribe.{" "}
-              </>
-            )}
-            {!annual && "$0.99 for the first month, then "}{then} per active location, plus applicable taxes and usage overages.{" "}
+            {tr(previewTools ? "previewWithTools" : "previewWithoutTools", {
+              previewDays, price,
+            })}{" "}
           </>
         ) : mode === "noCard" ? (
           <>
-            Your {trialDays}-day trial starts without a card. To keep using
-            OpenVPM after it, add a card in Settings → Plan &amp; Billing:{" "}
-            {!annual && "$0.99 for the first month, then "}{then} per active location, plus applicable taxes and usage overages.{" "}
+            {tr("trialWithoutCard", { trialDays, price })}{" "}
           </>
         ) : (
           <>
-            {!annual && "$0.99 for the first month, then "}{then} per
-            active location, plus applicable taxes. Usage overages are billed
-            monthly.{" "}
-            <a href="https://openvpm.com/pricing" className="underline" target="_blank" rel="noreferrer">
-              View allowances and overage rates
-            </a>. Billing starts automatically.
-            Cancel in Settings → Plan &amp; Billing before your next renewal.{" "}
+            {tr.rich("subscriptionPricing", {
+              pricing: (chunks) => <a href="https://openvpm.com/pricing" className="underline" target="_blank" rel="noreferrer">{chunks}</a>,
+              price,
+            })}{" "}
           </>
         )}
-        By continuing you agree to the{" "}
-        <Link href="/legal/terms" className="underline">
-          Terms of Service
-        </Link>{" "}
-        and{" "}
-        <Link href="/legal/privacy" className="underline">
-          Privacy Policy
-        </Link>
-        .
+        {tr.rich("legalAgreement", {
+          terms: (chunks) => <Link href="/legal/terms" className="underline">{chunks}</Link>,
+          privacy: (chunks) => <Link href="/legal/privacy" className="underline">{chunks}</Link>,
+        })}
       </p>
       <div className="mt-4 border-t border-slate-100 pt-3.5 [@media(max-height:720px)]:lg:mt-2 [@media(max-height:720px)]:lg:border-0 [@media(max-height:720px)]:lg:pt-0">
         {savedEmail ? (
           <p role="status" className="flex items-center gap-2 text-sm text-slate-600">
             <Check className="h-4 w-4 shrink-0" style={{ color: "var(--b)" }} />
-            Saved. We&apos;ll email {savedEmail} a link to pick this up.
+            {tr("resumeLink", { email: savedEmail })}
           </p>
         ) : saveOpen ? (
           <div>
             <p className="text-[13px] leading-5 text-slate-600">
               {saving === "error"
-                ? "That didn't save. Check the address and try again."
+                ? tr("thatDidntSaveCheckTheAddressAnd")
                 : BUILD_SAVE_DISCLOSURE_TEXT}
             </p>
             <button
@@ -1330,7 +1307,7 @@ function GateForm({
               {saving === "saving" ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : null}
-              Email me my link
+              {tr("emailMeMyLink")}
             </button>
           </div>
         ) : (
@@ -1339,7 +1316,7 @@ function GateForm({
             onClick={() => setSaveOpen(true)}
             className="text-sm font-medium text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline"
           >
-            Not ready yet? Email me a link to finish later
+            {tr("notReadyYetEmailMeALink")}
           </button>
         )}
       </div>

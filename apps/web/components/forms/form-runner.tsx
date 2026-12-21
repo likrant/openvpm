@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Phone, Mail } from "lucide-react";
 import {
@@ -66,6 +67,7 @@ export function FormRunner({
   confirmOnSend?: boolean;
   onSubmit: (input: { id: string; answers: FormAnswers; elapsedMs: number; confirm: string }) => Promise<FormRunnerResult>;
 }) {
+  const tr = useTranslations("formsFormRunner");
   const idPrefix = useId().replace(/:/g, "");
   const [answers, setAnswers] = useState<FormAnswers>(initialAnswers ?? {});
   const uploads = useFormUploads(upload);
@@ -101,7 +103,7 @@ export function FormRunner({
     if (sending) return;
     if (Object.keys(issueMap).length) {
       setErrors(issueMap);
-      setMessage("Check the highlighted answers.");
+      setMessage(tr("checkTheHighlightedAnswers"));
       requestAnimationFrame(() => {
         const first = rootRef.current?.querySelector<HTMLElement>("[aria-invalid='true']");
         first?.focus();
@@ -171,8 +173,8 @@ export function FormRunner({
       <div ref={rootRef} style={formAccentStyle(accent)} className="space-y-6">
         {header}
         <div className="rounded-2xl border border-gray-200 bg-white p-6">
-          <h2 className="text-lg font-semibold text-gray-900">This form is closed</h2>
-          <p className="mt-1 text-gray-600">Please contact the clinic directly.</p>
+          <h2 className="text-lg font-semibold text-gray-900">{tr("thisFormIsClosed")}</h2>
+          <p className="mt-1 text-gray-600">{tr("pleaseContactTheClinicDirectly")}</p>
           <div className="mt-4">{contactLine}</div>
         </div>
       </div>
@@ -219,7 +221,7 @@ export function FormRunner({
         {/* People never see this; a script that fills every field does. */}
         <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
           <label>
-            Leave this empty
+            {tr("leaveThisEmpty")}
             <input tabIndex={-1} autoComplete="off" value={confirm} onChange={(event) => setConfirm(event.target.value)} />
           </label>
         </div>
@@ -235,7 +237,7 @@ export function FormRunner({
           className="w-full rounded-lg px-4 py-3 text-base font-semibold text-white shadow-sm disabled:opacity-60 sm:w-auto"
           style={{ backgroundColor: accent }}
         >
-          {sending ? "Sending…" : submitLabel}
+          {sending ? tr("sending") : submitLabel}
         </button>
       </form>
     </div>
