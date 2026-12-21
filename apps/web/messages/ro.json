@@ -1,4 +1,46 @@
 {
+  "consentTemplates": {
+    "treatment": {
+      "title": "Consimțământ pentru tratament",
+      "body": "Sunt proprietarul acestui animal sau am dreptul să iau decizii pentru el.\n\nPermit clinicii să îmi examineze și să îmi trateze animalul. Echipa mi-a explicat ce intenționează să facă și de ce. Înțeleg că îngrijirea medicală implică riscuri și că niciun rezultat nu este garantat.\n\nPot pune întrebări oricând. Dacă planul trebuie schimbat în timpul îngrijirii, echipa mă va contacta mai întâi, cu excepția urgențelor.\n\nSunt de acord să plătesc îngrijirile primite de animalul meu."
+    },
+    "surgery-anesthesia": {
+      "title": "Consimțământ pentru operație și anestezie",
+      "body": "Sunt proprietarul animalului sau am dreptul să iau decizii pentru el.\n\nProcedură: ____\n\nPermit clinicii să efectueze această procedură și să folosească anestezia. Echipa mi-a explicat ce va face și de ce. Am avut ocazia să pun întrebări.\n\nÎnțeleg că anestezia și operația implică riscuri, inclusiv, în cazuri rare, decesul. Echipa va supraveghea atent animalul pe tot parcursul.\n\nDacă apare ceva neașteptat, permit echipei să acționeze conform judecății clinice. Dacă se poate aștepta în siguranță, va încerca să mă contacteze mai întâi.\n\nAnimalul nu a mâncat în această dimineață, conform instrucțiunilor.\n\nNumărul meu de telefon pentru astăzi: ____\nDacă inima animalului se oprește, aleg (personalul va marca o opțiune): ____ resuscitare / fără resuscitare.\n\nAm văzut estimarea și sunt de acord să plătesc îngrijirile."
+    },
+    "dental": {
+      "title": "Consimțământ pentru curățare dentară și extracții",
+      "body": "Sunt proprietarul animalului sau am dreptul să iau decizii pentru el.\n\nPermit clinicii să curețe dinții animalului sub anestezie și să facă radiografii dentare.\n\nUnele probleme dentare se văd doar după anestezie și radiografii. Trezirea animalului pentru a mă suna și anestezierea lui din nou în altă zi cresc riscul și costurile.\n\nAleg o opțiune (personalul va marca): ____\n1. Echipa poate extrage dinții care necesită acest lucru, până la un total de $____.\n2. Sunați-mă înainte de orice extracție. Dacă nu mă puteți contacta, nu extrageți dinți.\n\nNumărul meu de telefon pentru astăzi: ____\n\nÎnțeleg riscurile anesteziei și sunt de acord să plătesc îngrijirile."
+    },
+    "euthanasia": {
+      "title": "Autorizare pentru eutanasie",
+      "body": "Confirm că sunt proprietarul animalului sau că am dreptul să iau această decizie.\n\nSolicit clinicii să efectueze eutanasia umană a animalului meu. Înțeleg că decizia este definitivă.\n\nDin câte știu, animalul nu a mușcat pe nimeni în ultimele 10 zile.\n\nÎngrijirea ulterioară (personalul va completa): ____\nOpțiuni obișnuite: cremarea individuală cu returnarea cenușii, cremarea comună sau înhumarea acasă, unde este permisă.\n\nSunt de acord să plătesc serviciul și opțiunile alese."
+    },
+    "estimate-approval": {
+      "title": "Aprobarea estimării",
+      "body": "Echipa mi-a explicat planul de îngrijire și mi-a oferit o estimare scrisă.\n\nCost estimat (personalul va completa): $____ – $____\n\nÎnțeleg că prețul este estimativ. Dacă sunt necesare îngrijiri suplimentare, echipa mă va contacta înainte de costuri mari, cu excepția urgențelor.\n\nDacă animalul rămâne internat, echipa mă va informa zilnic despre costuri.\n\nAprob planul și sunt de acord să plătesc îngrijirile."
+    },
+    "vaccine-declination": {
+      "title": "Refuzul vaccinării",
+      "body": "Echipa a recomandat aceste vaccinuri (personalul va completa): ____\n\nAleg să nu vaccinez animalul astăzi. Echipa mi-a explicat bolile prevenite și riscurile refuzului.\n\nÎnțeleg că animalul va fi considerat nevaccinat. Expunerea la aceste boli sau mușcarea unei persoane poate avea consecințe grave pentru animal.\n\nAccept riscurile și nu voi considera clinica responsabilă pentru bolile pe care aceste vaccinuri le-ar fi putut preveni."
+    },
+    "boarding": {
+      "title": "Acord de găzduire",
+      "body": "Sunt proprietarul animalului sau am dreptul să iau decizii pentru el.\n\nVaccinurile sunt la zi sau sunt de acord ca clinica să le actualizeze pe cheltuiala mea.\n\nDacă animalul se îmbolnăvește sau se rănește în timpul găzduirii, permit tratamentul până la $____. Echipa va încerca să mă contacteze. Dacă într-o urgență nu mă găsește în 4 ore, poate acționa conform judecății clinice.\n\nTelefonul meu în absență: ____\nPersoana care poate decide în locul meu: ____\n\nData preluării: ____. Înțeleg că, potrivit legii locale, animalul poate fi considerat abandonat după mai mult de 10 zile fără contact.\n\nSunt de acord să plătesc găzduirea și îngrijirile la preluare."
+    },
+    "telehealth": {
+      "title": "Consimțământ pentru consultație la distanță",
+      "body": "Sunt de acord cu o consultație video sau telefonică.\n\nÎnțeleg că echipa nu poate examina fizic animalul prin video. Unele probleme nu pot fi diagnosticate astfel și mi se poate cere să aduc animalul la clinică.\n\nConsultațiile la distanță nu sunt pentru urgențe. Dacă animalul este în pericol, voi merge imediat la o clinică sau la un spital de urgență.\n\nLocul meu în timpul consultației (oraș și regiune): ____\n\nSunt de acord să plătesc consultația."
+    },
+    "photo-release": {
+      "title": "Acord pentru fotografii și publicare",
+      "body": "Permit clinicii să fotografieze și să filmeze animalul și să publice materialele cu numele lui pe site și pe rețelele sociale.\n\nNu voi fi plătit. Pot retrage oricând acordul pentru postări viitoare, anunțând clinica.\n\nFotografiile din dosarul medical sunt separate și rămân în dosar în ambele situații."
+    },
+    "records-release": {
+      "title": "Acord pentru transmiterea dosarului medical",
+      "body": "Solicit clinicii să transmită dosarul medical al animalului.\n\nDestinatarul (personalul va completa): ____\n\nDocumente: istoricul complet sau (personalul va completa): ____\n\nSunt proprietarul animalului sau am dreptul să fac această solicitare."
+    }
+  },
   "communicationLogLabels": {
     "phone": "Telefon",
     "sms": "SMS",
@@ -894,14 +936,26 @@
     "bodyCondition": "BCS (1–{scale})"
   },
   "patientsPatientHistorySearch": {
+    "typeSoap": "SOAP",
+    "typeChartNote": "Note din fișă",
+    "typePrescription": "Medicamente",
+    "typeVaccination": "Vaccinări",
+    "typeLab": "Analize",
+    "typeProcedure": "Proceduri",
+    "typeProblem": "Probleme",
+    "typeVital": "Semne vitale",
+    "typeAllergy": "Alergii",
+    "stateAll": "Toate înregistrările",
+    "stateCurrent": "Curente",
+    "stateCorrected": "Corectate / păstrate",
     "toDateMustBeOnOrAfter": "Până în prezent trebuie să fie la sau după data.",
-    "findInPatientHistory": "Informații despre antecedentele pacienților",
-    "reduceALongChartToMatchingChart": "Reduceți o hartă lungă la note grafice de potrivire, SOAP, medicamente, laboratoare, și alte înregistrări clinice.",
-    "findInHistory": "Găsește în istorie",
+    "findInPatientHistory": "Căutare în istoricul pacientului",
+    "reduceALongChartToMatchingChart": "Găsește note, înregistrări SOAP, medicamente, rezultate de laborator și alte date clinice relevante într-un dosar voluminos.",
+    "findInHistory": "Caută în istoric",
     "exactTextOnlyPrivateStaffNotesAnd": "Doar textul exact. Notițele personalului privat și listele de lucru nu sunt niciodată percheziționate aici.",
     "closeHistoryFilters": "Închide filtrele de istorie",
     "searchMedicalHistory": "Caută în istoricul medical",
-    "tryCarprofenConditionOrProcedure": "Încercați carprofen, stare, sau procedura",
+    "tryCarprofenConditionOrProcedure": "De exemplu, carprofen, afecțiune sau procedură",
     "searching": "Caut…",
     "applyFilters": "Aplică filtre",
     "recordTypes": "Tipuri de înregistrări",
