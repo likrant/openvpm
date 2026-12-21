@@ -1722,6 +1722,27 @@
     "recordingConsent": "<span>Before you record.</span> Make sure everyone in the room knows the visit is being recorded and agrees to it. The recording is sent to the clinic's AI provider to be written up and is not kept by OpenVPM.",
     "cancel": "Cancel"
   },
+  "visitCorrection": {
+    "title": "Correct the note",
+    "description": "Describe or dictate a correction. The assistant prepares a proposal for your review.",
+    "instruction": "Correction",
+    "tooLong": "The correction is too long; a recorded part was not added. Shorten and complete the text before previewing.",
+    "recordingLeave": "Leave and discard the unfinished correction?",
+    "stop": "Stop recording",
+    "record": "Record correction",
+    "preparing": "Preparing…",
+    "prepare": "Preview correction",
+    "retry": "Retry transcription",
+    "transcribing": "Finishing transcription…",
+    "error": "Could not prepare the correction.",
+    "noChanges": "No change was proposed.",
+    "before": "Current",
+    "after": "Proposed",
+    "reviewNotice": "Review every change. Applying replaces the displayed sections as plain text and may remove their formatting. The draft is saved automatically; signing still requires confirmation.",
+    "stale": "The note changed. Prepare the correction again.",
+    "apply": "Apply to draft",
+    "discard": "Discard"
+  },
   "scribeVisitScribePanel": {
     "noteDraftedFromTheVisitCheckEvery": "Note drafted from the visit. Check every line before you finalize.",
     "replaceWhatIsInTheNoteWith": "Replace what is in the note with the Scribe draft?",

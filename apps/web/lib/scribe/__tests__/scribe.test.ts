@@ -83,6 +83,12 @@ describe("scribe availability", () => {
 });
 
 describe("scribe drafting", () => {
+  it("uses an example that satisfies the response schema", async () => {
+    const { SOAP_DRAFT_EXAMPLE, soapDraftSchema, parseSoapDraft } = await import("@/lib/ai/soap-draft");
+    expect(soapDraftSchema.parse(SOAP_DRAFT_EXAMPLE)).toEqual(SOAP_DRAFT_EXAMPLE);
+    expect(parseSoapDraft(JSON.stringify(SOAP_DRAFT_EXAMPLE))).toEqual(SOAP_DRAFT_EXAMPLE);
+    expect(buildScribePrompt({ transcript: "Synthetic transcript" })).toContain(JSON.stringify(SOAP_DRAFT_EXAMPLE));
+  });
   it("builds a prompt from the transcript and the optional patient details", () => {
     const prompt = buildScribePrompt({
       transcript: "  Owner says Biscuit has been limping for two days.  ",
@@ -162,6 +168,16 @@ describe("scribe drafting", () => {
     await expect(
       draftScribeNote({ transcript: "Limping." }),
     ).rejects.toMatchObject({ name: "SoapDraftUnavailableError" });
+  });
+
+  it("rejects responses with missing or unexpected fields", async () => {
+    for (const text of [
+      '{"subjective":"Cough"}',
+      '{"subjective":"Cough","objective":"","assessment":"","plan":"","extra":"ignored"}',
+    ]) {
+      mocks.generateText.mockResolvedValue({ text });
+      await expect(draftScribeNote({ transcript: "Cough." })).rejects.toMatchObject({ name: "SoapDraftUnavailableError" });
+    }
   });
 
   it("formats a copyable note and leaves out empty sections", () => {

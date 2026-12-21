@@ -648,7 +648,7 @@ export const protectedProcedure = t.procedure.use(
     if (
       type === "mutation" &&
       result.ok &&
-      !["assistant.prepare", "assistantChats.delete", "assistantChats.selectPatient", "assistantDocuments.preview", "assistantDocuments.confirm", "assistantDocuments.discard", "assistantRegistration.search", "assistantRegistration.preview", "assistantRegistration.confirm", "assistantRegistration.discard", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote"].includes(path) &&
+      !["assistant.prepare", "assistantChats.delete", "assistantChats.selectPatient", "assistantDocuments.preview", "assistantDocuments.confirm", "assistantDocuments.discard", "assistantRegistration.search", "assistantRegistration.preview", "assistantRegistration.confirm", "assistantRegistration.discard", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote", "scribe.proposeVisitCorrection"].includes(path) &&
       !path.startsWith("labReports.")
     ) {
       const rawInput = await getRawInput().catch(() => undefined);
