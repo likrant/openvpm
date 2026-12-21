@@ -2,6 +2,7 @@ import { allottedPreviewState, previewAllotmentsEnabled } from "@/lib/billing/pr
 import { readPreviewState, remainingPreviewAllotments } from "@/lib/billing/preview-reservations";
 import { isCheckoutReturnPath } from "@/lib/billing/checkout-return-path";
 import { z } from "zod";
+import { privateClinicPolicyEnabled } from "@/lib/billing/clinic-paid-features";
 import { and, eq, isNull } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { createRouter, protectedProcedure, requireRole } from "../trpc";
@@ -149,6 +150,8 @@ export const subscriptionRouter = createRouter({
       hasBillingAccount: !!practice.stripeCustomerId,
       hasSubscription: !!practice.stripeSubscriptionId,
       billingEnforced: enforced,
+      privateClinicPolicy: privateClinicPolicyEnabled(),
+      privatePaidFeatures: process.env.CLINIC_PAID_FEATURES_MODE?.trim() === "database" && practice.tier === "enterprise",
       hasFullAccess: hasHostedFullAccess(
         practice.tier,
         practice.billingStatus,

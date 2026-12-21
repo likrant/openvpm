@@ -695,6 +695,14 @@ describe("auth router input validation", () => {
     );
   });
 
+  it("registers a private clinic on Cloud without requiring Stripe", async () => {
+    vi.stubEnv("CLINIC_PAID_FEATURES_MODE", "database");
+    const { db, insertValues } = createRegistrationDb();
+    await callerWithDb(db).register({ email: "owner@example.com", password: "password123", practiceName: "Neighborhood Veterinary", country: "US" });
+    expect(insertValues.mock.calls[0]?.[0]).toMatchObject({ subscriptionTier: "cloud" });
+    expect(mocks.createSubscriptionCheckoutSession).not.toHaveBeenCalled();
+  });
+
   it("grants a card-free trial at signup without any Stripe checkout", async () => {
     vi.stubEnv("STRIPE_PRICE_CLOUD_LOCATION", "price_location");
     mocks.billingEnforced.mockReturnValue(true);

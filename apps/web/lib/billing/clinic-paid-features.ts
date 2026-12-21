@@ -12,9 +12,9 @@ export async function clinicPaidFeaturesAllowed(db: Database, practiceId: string
   const mode = process.env.CLINIC_PAID_FEATURES_MODE?.trim();
   if (!mode) return true;
   if (mode !== "database" || !practiceId.trim()) return false;
-  const [practice] = await db.select({ tier: practices.privateLicenseTier })
+  const [practice] = await db.select({ tier: practices.subscriptionTier })
     .from(practices).where(and(eq(practices.id, practiceId), isNull(practices.deletedAt))).limit(1);
-  return practice?.tier === 1;
+  return practice?.tier === "enterprise";
 }
 
 export const CLINIC_PAID_FEATURES_MESSAGE =

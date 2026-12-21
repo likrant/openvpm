@@ -1,38 +1,33 @@
-# Private multi-clinic paid features
+# Private multi-clinic plans
 
-For a private multi-clinic service, apply database migrations and configure each
-web and worker process before public signup:
+Set `CLINIC_PAID_FEATURES_MODE=database` in every web/worker process and leave
+`HOSTED_BILLING_ENABLED` unset. Apply migrations before starting the new code.
+Without the mode, upstream self-host behavior permits all paid features; an
+unknown nonempty mode denies AI and SMS. Do not enable public registration
+until the mode and provider boundaries are tested.
 
-```dotenv
-CLINIC_PAID_FEATURES_MODE=database
-```
+New practices receive the existing `subscription_tier=cloud`. In this private
+mode Cloud has normal clinic access but AI and SMS are blocked, regardless of
+upstream included allowances or overage pricing. Only `enterprise` permits AI
+and SMS, without a new usage cap (providers can have their own limits). Existing
+`free`, legacy, unknown, and missing tiers fail closed for those providers.
+This does not create a subscription or payment mechanism.
 
-With this mode, new and existing clinics default to Free: AI and SMS are denied.
-The operator can grant Pro through an administrator-controlled database session:
+Grant or revoke access only using an operator-controlled database session:
 
 ```sql
-SELECT id, name, private_license_tier FROM practices WHERE deleted_at IS NULL;
-UPDATE practices SET private_license_tier = 1 WHERE id = 'CLINIC-UUID';
+SELECT id, name, subscription_tier FROM practices WHERE deleted_at IS NULL;
+UPDATE practices SET subscription_tier = 'enterprise' WHERE id = 'CLINIC-UUID';
+-- To revoke: UPDATE practices SET subscription_tier = 'cloud' WHERE id = 'CLINIC-UUID';
 ```
 
-Identify the clinic carefully and replace the placeholder with its UUID. Set the
-field to `0` to revoke access. `0` means Free, `1` means Pro; all other values
-are denied until explicitly supported. The clinic settings API does not expose a way
-to modify this operator-owned field. Do not grant untrusted users direct database
-write access. Changes take effect on subsequent provider calls without a restart.
+Verify the clinic UUID before changing it. The clinic settings API rejects
+attempts to update the tier. Do not give clinic users direct DB write access.
+Changes take effect on subsequent provider calls without a restart. Outgoing
+email is disabled for all clinics in this mode, including invitations and email
+password recovery. AI and SMS still require provider credentials and settings.
 
-An invalid nonempty mode denies AI and SMS. An unset mode preserves upstream
-self-host behavior and allows AI and SMS for all clinics; verify the mode in
-every process before enabling registration. Keep hosted billing disabled if
-Free clinics should retain normal access to the application.
-
-All outgoing email is disabled for **every** clinic while this mode is active,
-including notifications, invitations, email verification and password reset.
-Self-host registration does not require email verification, but email-based
-password recovery and invitations will not work. Outgoing delivery reports a
-failure, never a false success. Review other enabled paid integrations separately.
-
-This is not a subscription, payment system or spending limit. Test with two
-synthetic clinics before launch, and review provider boundaries after upstream
-updates. AI checks cover Agent, Scribe, assistant and paper form reading; SMS
-checks cover dispatch and explicit retries.
+See [upgrade and migration procedure](private-clinic-migrations.md) before
+deploying or merging upstream. Stripe's existing subscription webhooks can
+change the same tier; do not connect subscription billing in this mode without
+a reviewed integration. Client invoice payments are a separate feature.
