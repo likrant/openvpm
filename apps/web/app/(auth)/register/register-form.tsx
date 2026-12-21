@@ -107,8 +107,6 @@ export default function RegisterForm(props: RegisterFormProps) {
 /** Resolve browser-only attribution before mounting any registration UI or events. */
 function RegistrationEntry(props: RegisterFormProps) {
   const tr = useTranslations("registerRegisterForm");
-  const locale = useLocale();
-  const countryNames = new Intl.DisplayNames([locale], { type: "region" });
   const router = useRouter();
   const searchParams = useSearchParams();
   const [ready, setReady] = useState(false);
@@ -151,6 +149,8 @@ function RegisterPageInner({
   previewPercent = 0,
 }: RegisterFormProps) {
   const tr = useTranslations("registerRegisterForm");
+  const locale = useLocale();
+  const countryNames = new Intl.DisplayNames([locale], { type: "region" });
   const router = useRouter();
   const searchParams = useSearchParams();
   const cloudIntent = searchParams.get("intent") === "cloud";
