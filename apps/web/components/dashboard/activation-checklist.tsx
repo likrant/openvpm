@@ -348,7 +348,7 @@ export function ActivationChecklist() {
 
   if (allDone && !guidedSetupIncomplete) {
     return (
-      <div className="relative z-20 w-full sm:fixed sm:bottom-4 sm:right-4 sm:z-[70] sm:w-[340px]">
+      <div className="relative z-20 w-full sm:fixed sm:bottom-4 sm:right-4 sm:z-[35] sm:w-[340px]">
         <div className="flex items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-zinc-50 shadow-2xl shadow-black/30">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-zinc-950">
             <PartyPopper className="h-4 w-4" />
@@ -376,7 +376,7 @@ export function ActivationChecklist() {
   // Docked launcher: a compact dark card pinned bottom-right, out of the way
   // of the day's real work but always one glance from the next setup win.
   return (
-    <div className="relative z-20 w-full sm:fixed sm:bottom-4 sm:right-4 sm:z-[70] sm:w-[340px]">
+    <div className="relative z-20 w-full sm:fixed sm:bottom-4 sm:right-4 sm:z-[35] sm:w-[340px]">
       <div className="relative rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-zinc-50 shadow-2xl shadow-black/30">
         <button
           type="button"
@@ -532,7 +532,7 @@ function ActivationChecklistError({
 }) {
   const tr = useTranslations("dashboardActivationChecklist");
   return (
-    <div className="relative z-20 w-full sm:fixed sm:bottom-4 sm:right-4 sm:z-[70] sm:w-[340px]">
+    <div className="relative z-20 w-full sm:fixed sm:bottom-4 sm:right-4 sm:z-[35] sm:w-[340px]">
       <div className="flex items-start gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-zinc-50 shadow-2xl shadow-black/30">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
         <div className="min-w-0 flex-1">

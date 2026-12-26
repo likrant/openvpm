@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { ImportedReports } from "@/components/assistant/imported-reports";
+import { useLocale, useTranslations } from "next-intl";
 import { browserUuid } from "@/lib/browser-uuid";
 
 import { ReconciliationReasonActions } from "@/components/records/reconciliation-reason-actions";
@@ -75,6 +76,9 @@ import {
 import { ServicePicker } from "@/components/billing/service-picker";
 import { CapturePhotos } from "@/components/records/capture-photos";
 import { RecordVisitButton } from "@/components/scribe/visit-scribe-panel";
+import { uniqueSignedVisitPlan } from "@/lib/records/soap-content";
+import { scribeLanguageForTag } from "@/lib/scribe/language";
+import { getAssistantDocumentPending, subscribeAssistantDocumentPending } from "@/lib/assistant/voice-handoff";
 import { ConsentSign } from "@/components/records/consent-sign";
 import { EncounterVitalsCard } from "@/components/records/encounter-vitals-card";
 import { AmbulatorySoapCard } from "@/components/records/ambulatory-soap-card";
@@ -475,6 +479,10 @@ export default function EncounterWorkspacePage() {
     { appointmentId },
     { enabled: Boolean(appointmentId) },
   );
+  const visitSoapNotes = trpc.records.listSoapNotes.useQuery(
+    { patientId: appointment?.patientId ?? "" },
+    { enabled: Boolean(appointment?.patientId) && (closeoutQuery.data?.linkedSoapCount ?? 0) > 0 },
+  );
   const recordsSettingsQuery = trpc.records.settings.useQuery(undefined, {
     staleTime: 5 * 60 * 1000,
   });
@@ -512,6 +520,7 @@ export default function EncounterWorkspacePage() {
 
   const role = session?.user?.role;
   const patient = patientQuery.data;
+  const finalizedSoapPlan = uniqueSignedVisitPlan(visitSoapNotes.data ?? [], appointmentId);
   const ambulatoryProfile = recordsSettingsQuery.data?.ambulatoryWorkspace;
   const isAmbulatoryWorkspace =
     appointment.origin === "field" && ambulatoryProfile?.enabled === true;
@@ -824,6 +833,7 @@ export default function EncounterWorkspacePage() {
                         </Link>
                       </Button>
                     ) : null}
+                    <ImportedReports patientId={appointment.patientId} appointmentId={appointmentId} />
                     {canRecordVisitWork(role) && visitOpenForClinicalEntry ? (
                       <>
                         {!isAmbulatoryWorkspace ? (
@@ -958,6 +968,7 @@ export default function EncounterWorkspacePage() {
               role={role}
               closeoutQuery={closeoutQuery}
               invoicesQuery={invoicesQuery}
+              soapPlan={finalizedSoapPlan}
             />
           ) : null}
 
@@ -1203,6 +1214,62 @@ function splitOwnerInstructions(value: string | null | undefined): string[] {
     .filter(Boolean);
 }
 
+function OwnerSummaryDraft({ appointmentId, patientId, instructions, onApply, onPendingChange }: {
+  appointmentId: string; patientId: string; instructions: string;
+  onApply: (value: string) => void; onPendingChange: (pending: boolean) => void;
+}) {
+  const tr = useTranslations("ownerSummary");
+  const locale = useLocale();
+  const utils = trpc.useUtils();
+  const availability = trpc.scribe.availability.useQuery(undefined, { retry: false });
+  const generate = trpc.scribe.proposeOwnerSummary.useMutation();
+  const [proposal, setProposal] = useState<{ text: string; uncertainty: string[]; sourcePlan: string; sourceId: string; originalInstructions: string } | null>(null);
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const instructionsRef = useRef(instructions); instructionsRef.current = instructions;
+  const pending = generate.isPending || checking || proposal !== null;
+  useEffect(() => { onPendingChange(pending); }, [onPendingChange, pending]);
+  useEffect(() => () => onPendingChange(false), [onPendingChange]);
+  useUnsavedChangesGuard(pending, tr("leave"));
+  if ((!availability.data?.enabled || !availability.data?.configured || !availability.data?.available) && !pending && !error) return null;
+  async function prepare() {
+    setError(""); setProposal(null);
+    const originalInstructions = instructionsRef.current;
+    try {
+      const result = await generate.mutateAsync({ appointmentId, patientId, language: scribeLanguageForTag(locale) });
+      setProposal({ ...result, originalInstructions });
+    } catch { setError(tr("error")); }
+  }
+  async function apply() {
+    if (!proposal || !proposal.text.trim() || checking) return;
+    setError(""); setChecking(true);
+    try {
+      await utils.records.listSoapNotes.invalidate({ patientId });
+      const notes = await utils.records.listSoapNotes.fetch({ patientId });
+      const current = notes.filter(note => note.appointmentId === appointmentId && note.status === "finalized" && !note.correctionAction);
+      if (current.length !== 1 || current[0]!.id !== proposal.sourceId || uniqueSignedVisitPlan(notes, appointmentId) !== proposal.sourcePlan || instructionsRef.current !== proposal.originalInstructions) {
+        setError(tr("stale")); return;
+      }
+      if (instructionsRef.current.trim() && !window.confirm(tr("replace"))) return;
+      onApply(proposal.text); setProposal(null);
+    } catch { setError(tr("error")); } finally { setChecking(false); }
+  }
+  return <section className="space-y-2 rounded-lg border p-4 text-sm" aria-label={tr("title")}>
+    <h3 className="font-semibold">{tr("title")}</h3><p>{tr("notice")}</p>
+    {!proposal && <Button type="button" variant="outline" disabled={generate.isPending || checking} onClick={() => void prepare()}>{generate.isPending ? tr("working") : tr("prepare")}</Button>}
+    {error && <p role="alert" className="text-destructive">{error}</p>}
+    {proposal && <div className="space-y-2">
+      <p className="font-medium">{tr("source")}</p><p className="whitespace-pre-wrap">{proposal.sourcePlan}</p>
+      <label className="block">{tr("draft")}<textarea className="min-h-28 w-full rounded border bg-background p-2" maxLength={8000} value={proposal.text} onChange={event => setProposal({ ...proposal, text: event.target.value })} /></label>
+      {proposal.uncertainty.map((item, index) => <p key={index}>{tr("uncertain")}: {item}</p>)}
+      <p>{tr("review")}</p>
+      {instructions !== proposal.originalInstructions && <p role="alert" className="text-destructive">{tr("stale")}</p>}
+      <Button type="button" disabled={!proposal.text.trim() || checking || instructions !== proposal.originalInstructions} onClick={() => void apply()}>{tr("apply")}</Button>
+      <Button type="button" variant="ghost" disabled={checking} onClick={() => setProposal(null)}>{tr("discard")}</Button>
+    </div>}
+  </section>;
+}
+
 function VisitCloseout({
   appointment,
   appointmentId,
@@ -1241,6 +1308,16 @@ function VisitCloseout({
   const hydratedInvoice = useRef<string | null>(null);
   const [diagnosisSummary, setDiagnosisSummary] = useState("");
   const [dischargeInstructions, setDischargeInstructions] = useState("");
+  const assistantTr = useTranslations("floatingAssistant");
+  const [assistantDocumentPending, setAssistantDocumentPending] = useState(false);
+  useEffect(() => { const update = () => setAssistantDocumentPending(getAssistantDocumentPending()); update(); return subscribeAssistantDocumentPending(update); }, []);
+  const pdfLocale = useLocale();
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  useEffect(() => () => { if (pdfUrl) URL.revokeObjectURL(pdfUrl); }, [pdfUrl]);
+  useEffect(() => { setPdfUrl(null); }, [appointmentId, closeout?.revision]);
+  const [ownerSummaryPending, setOwnerSummaryPending] = useState(false);
+  const ownerSummaryPendingRef = useRef(false);
+  const onOwnerSummaryPendingChange = useCallback((pending: boolean) => { ownerSummaryPendingRef.current = pending; setOwnerSummaryPending(pending); }, []);
   const [warningSigns, setWarningSigns] = useState("");
   const [noInstructionsReason, setNoInstructionsReason] = useState("");
   const [prescriptionDisposition, setPrescriptionDisposition] = useState<
@@ -1624,12 +1701,13 @@ function VisitCloseout({
   );
 
   async function finalizeClinicalHandoff() {
+    if (ownerSummaryPendingRef.current) return;
     if (autosaveTimerRef.current !== null) {
       window.clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = null;
     }
     const saved = await persistCloseoutDraft();
-    if (!saved || conflictRef.current || !window.navigator.onLine) return;
+    if (!saved || conflictRef.current || ownerSummaryPendingRef.current || !window.navigator.onLine) return;
     const fields = { ...fieldsRef.current };
     finalizeClinical.mutate({
       appointmentId,
@@ -1719,27 +1797,28 @@ function VisitCloseout({
     .join(" ");
 
   async function downloadDischarge() {
-    if (!data || !signedClinical) return;
+    if (!data || !signedClinical || amendingClinical || ownerSummaryPendingRef.current) return;
     try {
-      const { generateDischargeInstructions } = await import("@/lib/pdf");
+      const current = await utils.encounters.getCloseout.fetch({ appointmentId }, { staleTime: 0 });
+      if (!current.closeout || current.closeout.revision !== closeout?.revision ||
+          current.closeout.amendmentDraft || current.closeout.status !== closeout.status) {
+        toast.error(tr("dischargeInstructionsCouldNotBeGenerated")); return;
+      }
+      const { ownerInstructionsPdf, loadMedicalSummaryFont } = await import("@/lib/pdf");
       const followUpDate = closeout?.followUpScheduledAt
-        ? new Date(closeout.followUpScheduledAt).toLocaleDateString("en-US", {
+        ? new Date(closeout.followUpScheduledAt).toLocaleDateString(pdfLocale, {
             year: "numeric",
             month: "long",
             day: "numeric",
             timeZone: data.practice.timezone ?? undefined,
           })
         : closeout?.followUpDisposition === "needed" && closeout.followUpDueDate
-          ? `Needed by ${formatClinicDate(closeout.followUpDueDate)}`
+          ? (pdfLocale === "uk" ? "До " : "Needed by ") + closeout.followUpDueDate
           : undefined;
       const instructions = closeout?.dischargeInstructions
         ? splitOwnerInstructions(closeout.dischargeInstructions)
-        : closeout?.noInstructionsReason
-          ? [
-              `No additional home-care instructions: ${closeout.noInstructionsReason}`,
-            ]
-          : [];
-      generateDischargeInstructions({
+        : [];
+      const pdf = ownerInstructionsPdf({
         practiceName: data.practice.name,
         practicePhone: data.practice.phone ?? undefined,
         patientName: appointment.patientName ?? "Patient",
@@ -1759,12 +1838,9 @@ function VisitCloseout({
         })),
         instructions,
         followUpDate,
-        followUpNotes: closeout?.followUpNotes ?? undefined,
         emergencyNotes: closeout?.warningSigns ?? undefined,
-      }).save(
-        `discharge_${(appointment.patientName ?? "patient").replace(/\s+/g, "_")}.pdf`,
-      );
-      toast.success(tr("dischargeInstructionsDownloaded"));
+      }, pdfLocale, await loadMedicalSummaryFont());
+      setPdfUrl(URL.createObjectURL(pdf.output("blob")));
     } catch {
       toast.error(tr("dischargeInstructionsCouldNotBeGenerated"));
     }
@@ -2020,12 +2096,15 @@ function VisitCloseout({
           />
         </div>
 
+        {assistantDocumentPending && <p role="status" className="rounded border border-amber-500 p-3 text-sm">{assistantTr("docPendingNotice")}</p>}
         {!clinicalLocked ? (
           appointment.status !== "in_exam" && !amendingClinical ? (
             <div className="rounded-md border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
               {tr("checkThePatientInAndStartThe")}
             </div>
           ) : canDraftClinical ? (
+            <>
+            {(role === "admin" || role === "veterinarian") && appointment.patientId && data.linkedSoapCount === 1 && <OwnerSummaryDraft appointmentId={appointmentId} patientId={appointment.patientId} instructions={dischargeInstructions} onPendingChange={onOwnerSummaryPendingChange} onApply={value => { setDischargeInstructions(value); setNoInstructionsReason(""); }} />}
             <ClinicalCloseoutForm
               patientName={appointment.patientName}
               onRefreshAppointments={() => {
@@ -2077,11 +2156,13 @@ function VisitCloseout({
               isSaving={saveDraft.isPending || finalizeClinical.isPending}
               isFinalizing={finalizeClinical.isPending}
               canFinalize={canFinalizeClinical}
+              pendingOwnerSummary={ownerSummaryPending}
               onSave={() => void persistCloseoutDraft()}
               onUseServer={() => void restoreServerCloseoutDraft()}
               onOverwrite={() => void overwriteServerCloseoutDraft()}
               onFinalize={() => void finalizeClinicalHandoff()}
             />
+            </>
           ) : (
             <div className="rounded-md border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
               {tr("yourRoleCannotPrepareClinicalCloseoutInstructions")}
@@ -2104,6 +2185,11 @@ function VisitCloseout({
                 {tr("downloadDischarge")}
               </Button>
             </div>
+            {pdfUrl && clinicalLocked && <div className="space-y-2">
+              <iframe className="h-[65vh] w-full" src={pdfUrl} title={tr("downloadDischarge")} />
+              <a className="underline" href={pdfUrl} download="discharge.pdf">PDF ↓</a>
+              <button type="button" className="ml-4" onClick={() => setPdfUrl(null)}>×</button>
+            </div>}
             <dl className="grid gap-3 rounded-md border border-border bg-background p-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -2492,6 +2578,7 @@ type ClinicalCloseoutFormProps = {
   isSaving: boolean;
   isFinalizing: boolean;
   canFinalize: boolean;
+  pendingOwnerSummary: boolean;
   onSave: () => void;
   onUseServer: () => void;
   onOverwrite: () => void;
@@ -2532,6 +2619,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
   ].filter((issue): issue is string => Boolean(issue));
   const canFinalizeNow =
     props.canFinalize &&
+    !props.pendingOwnerSummary &&
     props.isOnline &&
     props.saveState !== "conflict" &&
     finalizationIssues.length === 0 &&

@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
   reservePreviewAi: vi.fn(),
   recordAuditLog: vi.fn(async () => undefined),
   draftScribeNote: vi.fn(),
+  proposeVisitCorrection: vi.fn(),
+  proposeOwnerSummary: vi.fn(),
+  findScribeVisit: vi.fn(),
+  requireOpenVisit: vi.fn(),
   transcribeScribeSegment: vi.fn(),
   isScribeAudioConfigured: vi.fn(() => true),
   rateLimit: vi.fn(async () => ({ success: true })),
@@ -53,6 +57,11 @@ vi.mock("@/lib/audit", () => ({ recordAuditLog: mocks.recordAuditLog }));
 vi.mock("@/lib/scribe/draft", () => ({
   draftScribeNote: mocks.draftScribeNote,
 }));
+vi.mock("@/lib/scribe/visit-correction", () => ({ proposeVisitCorrection: mocks.proposeVisitCorrection, proposeOwnerSummary: mocks.proposeOwnerSummary }));
+vi.mock("@/lib/scribe/visit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/scribe/visit")>()),
+  requireOpenVisit: mocks.requireOpenVisit,
+}));
 vi.mock("@/lib/scribe/transcribe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scribe/transcribe")>()),
   transcribeScribeSegment: mocks.transcribeScribeSegment,
@@ -89,6 +98,7 @@ vi.mock("@/lib/scribe/recordings", async (importOriginal) => ({
 vi.mock("@/lib/scribe/visit-store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scribe/visit-store")>()),
   purgePracticeScribeData: mocks.purgePracticeScribeData,
+  findScribeVisit: mocks.findScribeVisit,
 }));
 
 const { scribeRouter } = await import("../routers/scribe");
@@ -115,6 +125,7 @@ function createDb(selectResults: unknown[][] = [], updatedRows: unknown[] = []) 
     const result = results.shift() ?? [];
     const builder = {
       from: vi.fn(() => builder),
+      leftJoin: vi.fn(() => builder),
       where: vi.fn(() => builder),
       limit: vi.fn(async () => result),
     };
@@ -158,6 +169,56 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+});
+
+describe("owner summary", () => {
+  const appointmentId = "11111111-1111-4111-8111-111111111111";
+  const patientId = "22222222-2222-4222-8222-222222222222";
+  const input = { appointmentId, patientId, language: "uk" as const };
+  const source = [{ id: "33333333-3333-4333-8333-333333333333", plan: "<p>Follow up in four days.</p>" }];
+  it("returns only a proposal from the unique signed visit plan and audits no clinical text", async () => {
+    mocks.findScribeVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    mocks.proposeOwnerSummary.mockResolvedValueOnce({ text: "Follow up in four days.", uncertainty: [] });
+    const { db, insertValues } = createDb([OPTED_IN, source, OPTED_IN, source]);
+    const result = await caller(db).proposeOwnerSummary(input);
+    expect(result.sourcePlan).toBe("Follow up in four days.");
+    expect(mocks.proposeOwnerSummary.mock.calls.at(-1)?.[0]).toBe("Follow up in four days.");
+    expect(JSON.stringify(insertValues.mock.calls)).not.toContain("Follow up");
+  });
+  it("rejects a wrong patient, ambiguous source, changed source, and unauthorized role", async () => {
+    mocks.findScribeVisit.mockResolvedValueOnce({ id: appointmentId, patientId: "another" });
+    await expect(caller(createDb([OPTED_IN]).db).proposeOwnerSummary(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    mocks.findScribeVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    await expect(caller(createDb([OPTED_IN, [...source, ...source]]).db).proposeOwnerSummary(input)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    mocks.findScribeVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    mocks.proposeOwnerSummary.mockResolvedValueOnce({ text: "Draft", uncertainty: [] });
+    await expect(caller(createDb([OPTED_IN, source, OPTED_IN, [{ ...source[0], plan: "Changed" }]]).db).proposeOwnerSummary(input)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(caller(createDb().db, "viewer").proposeOwnerSummary(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+describe("visit correction", () => {
+  const appointmentId = "11111111-1111-4111-8111-111111111111";
+  const patientId = "22222222-2222-4222-8222-222222222222";
+  const input = { appointmentId, patientId, note: DRAFT, instruction: "Four days", language: "uk" as const };
+
+  it("returns a proposal only for the selected patient's open visit and audits no content", async () => {
+    mocks.requireOpenVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    mocks.proposeVisitCorrection.mockResolvedValueOnce({ changes: [{ section: "subjective", text: "Four days" }], question: "" });
+    const { db, insertValues } = createDb([OPTED_IN]);
+    const result = await caller(db).proposeVisitCorrection(input);
+    expect(result.changes).toHaveLength(1);
+    expect(mocks.requireOpenVisit).toHaveBeenCalledWith(expect.anything(), appointmentId);
+    expect(JSON.stringify(insertValues.mock.calls)).not.toContain(input.instruction);
+    expect(mocks.recordUsage).toHaveBeenCalled();
+  });
+
+  it("refuses a different patient and unauthorized role before calling the model", async () => {
+    mocks.requireOpenVisit.mockResolvedValueOnce({ id: appointmentId, patientId: "33333333-3333-4333-8333-333333333333" });
+    await expect(caller(createDb().db).proposeVisitCorrection(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(caller(createDb().db, "viewer").proposeVisitCorrection(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.proposeVisitCorrection).not.toHaveBeenCalled();
+  });
 });
 
 describe("scribe availability", () => {
@@ -365,6 +426,7 @@ describe("scribe drafting", () => {
       "scribe.transcribeSegment",
       "scribe.transcribeVisitSegment",
       "scribe.draftVisitNote",
+      "scribe.correctionRecovery", "scribe.proposeVisitCorrection",
     ]) {
       expect(skipList).toContain(`"${path}"`);
     }

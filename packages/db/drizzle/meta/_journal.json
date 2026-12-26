@@ -876,6 +876,27 @@
       "when": 1796324503730,
       "tag": "0124_hosted_preview_allotments",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797708889700,
+      "tag": "0125_assistant_registration",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797717923191,
+      "tag": "0126_assistant_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1797755881383,
+      "tag": "0127_assistant_chats",
+      "breakpoints": true
     }
   ]
 }

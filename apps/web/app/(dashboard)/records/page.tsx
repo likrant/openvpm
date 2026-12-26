@@ -1,6 +1,10 @@
 "use client";
 
+import { reportAction } from "@/lib/assistant/action-progress";
+import { ImportedReports } from "@/components/assistant/imported-reports";
 import { useTranslations } from "next-intl";
+import { mergeVoiceFields, notifyAssistantPatientSelected, useVoiceCommand, useVoiceFormDirty, type VoiceHandoffCommand } from "@/lib/assistant/voice-handoff";
+import { isValidClinicalDateInput } from "@/lib/records/date-input";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -618,6 +622,7 @@ function RecordsPageContent() {
     clientLastName: string | null;
   } | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("soap");
+  const [pendingVoiceRecord, setPendingVoiceRecord] = useState<VoiceHandoffCommand | null>(null);
   const [expandedNoteId, setExpandedNoteId] = useState<string | null>(null);
   const [showVaccinationForm, setShowVaccinationForm] = useState(false);
   const [showProblemForm, setShowProblemForm] = useState(false);
@@ -769,6 +774,52 @@ function RecordsPageContent() {
     (showPrescriptionForm &&
       JSON.stringify(prescriptionForm) !==
         JSON.stringify(initialPrescriptionForm(recordsTimeZone)));
+  const assistantText = useTranslations("floatingAssistant");
+  useVoiceFormDirty(hasUnsavedRecordForm);
+  useVoiceCommand(["record_new", "record_fill"], command => {
+    if (!command.record) return;
+    if (command.kind === "record_new" && hasUnsavedRecordForm && !window.confirm(assistantText("voiceLeaveForm"))) return;
+    if (command.kind === "record_new") {
+      setVaccinationForm(initialVaccinationForm());
+      setProcedureForm(initialProcedureForm());
+      setPrescriptionForm(initialPrescriptionForm(recordsTimeZone));
+      setSelectedPrescriptionProduct(null);
+    }
+    if (command.kind === "record_new" && !command.contextPatientId) {
+      setSelectedPatient(null);
+      setSearchQuery("");
+    }
+    setPendingVoiceRecord(command);
+  });
+  useEffect(() => {
+    const command = pendingVoiceRecord;
+    const record = command?.record;
+    if (!command || !record || !selectedPatient) return;
+    const targetTab = record.type === "prescription" ? "prescriptions" : record.type === "vaccination" ? "vaccinations" : "procedures";
+    if (command.contextPatientId && (selectedPatient.id !== command.contextPatientId || (command.kind === "record_new" && (linkedPatientId !== command.contextPatientId || requestedTab !== targetTab || !shouldOpenNewRecord || appliedVisitLink.current !== visitContextKey)))) return;
+    if (command.kind === "record_new" && !command.contextPatientId && linkedPatientId) return;
+    if (command.kind === "record_fill" && ((record.type === "prescription" && !showPrescriptionForm) || (record.type === "vaccination" && !showVaccinationForm) || (record.type === "procedure" && !showProcedureForm))) { setPendingVoiceRecord(null); return; }
+    const confirmReplace = () => window.confirm(assistantText("voiceReplaceClinical"));
+    const date = (value: string | null) => value && isValidClinicalDateInput(value) ? value : undefined;
+    if (record.type === "prescription") {
+      const values = { medicationName: record.name ?? undefined, dosage: record.dosage ?? undefined, frequency: record.frequency ?? undefined, instructions: record.instructions ?? undefined, quantity: record.quantity ?? undefined, startDate: date(record.startDate), endDate: date(record.endDate) };
+      const next = mergeVoiceFields(prescriptionForm, values, confirmReplace);
+      if (next !== prescriptionForm) {
+        const changedMedication = !!record.name && record.name !== prescriptionForm.medicationName;
+        if (changedMedication && prescriptionForm.productId && !confirmReplace()) { setPendingVoiceRecord(null); return; }
+        setPrescriptionForm({ ...next, ...(changedMedication ? { productId: "", acknowledgeSafetyWarnings: false } : {}) });
+        if (changedMedication) setSelectedPrescriptionProduct(null);
+      }
+      setActiveTab("prescriptions"); setShowPrescriptionForm(true);
+    } else if (record.type === "vaccination") {
+      setVaccinationForm(mergeVoiceFields(vaccinationForm, { vaccineName: record.name ?? undefined, productName: record.productName ?? undefined, lotNumber: record.lotNumber ?? undefined, manufacturer: record.manufacturer ?? undefined, nextDueDate: date(record.nextDueDate) }, confirmReplace));
+      setActiveTab("vaccinations"); setShowVaccinationForm(true);
+    } else {
+      setProcedureForm(mergeVoiceFields(procedureForm, { name: record.name ?? undefined, description: record.description ?? undefined, anesthesiaUsed: record.anesthesiaUsed ?? undefined, durationMinutes: record.durationMinutes ?? undefined, notes: record.notes ?? undefined }, confirmReplace));
+      setActiveTab("procedures"); setShowProcedureForm(true);
+    }
+    setPendingVoiceRecord(null);
+  }, [pendingVoiceRecord, selectedPatient, linkedPatientId, visitContextKey, showPrescriptionForm, showVaccinationForm, showProcedureForm, prescriptionForm, vaccinationForm, procedureForm, assistantText]);
   useUnsavedChangesGuard(
     hasUnsavedRecordForm,
     "This clinical record has not been saved on the server. Leave and lose these values?"
@@ -1122,25 +1173,29 @@ function RecordsPageContent() {
     },
   });
   const createProcedure = trpc.records.createProcedure.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "procedures", "saved");
       toast.success(tr("procedureRecorded"));
       await Promise.all([refetchProcedures(), refreshLinkedVisit()]);
       setShowProcedureForm(false);
       setProcedureForm(initialProcedureForm());
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "procedures", "failed");
       toast.error(err.message);
     },
   });
   const createPrescription = trpc.records.createPrescription.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "prescriptions", "saved");
       toast.success(tr("prescriptionCreated"));
       await Promise.all([refetchPrescriptions(), refreshLinkedVisit()]);
       setShowPrescriptionForm(false);
       setPrescriptionForm(initialPrescriptionForm(recordsTimeZone));
       prescriptionOperationId.current = null;
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "prescriptions", "failed");
       toast.error(err.message);
     },
   });
@@ -1294,6 +1349,7 @@ function RecordsPageContent() {
                   key={patient.id}
                   onClick={() => {
                     setSelectedPatient(patient);
+                    notifyAssistantPatientSelected(patient.id);
                     setSearchQuery(patient.name);
                     setShowVaccinationForm(false);
                     setVaccinationForm(initialVaccinationForm());
@@ -2795,6 +2851,7 @@ function RecordsPageContent() {
             {/* Lab Results Tab */}
             {currentTab === "labResults" && (
               <div>
+                <ImportedReports patientId={patientId} />
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />

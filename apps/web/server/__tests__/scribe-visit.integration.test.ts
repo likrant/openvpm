@@ -21,6 +21,7 @@ import { withSystem, withTenant } from "@/lib/tenant-db";
 const mocks = vi.hoisted(() => ({
   transcribeScribeSegment: vi.fn(),
   draftScribeNote: vi.fn(),
+  proposeVisitCorrection: vi.fn(),
 }));
 vi.mock("@/lib/scribe/transcribe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scribe/transcribe")>()),
@@ -30,6 +31,7 @@ vi.mock("@/lib/scribe/transcribe", async (importOriginal) => ({
 vi.mock("@/lib/scribe/draft", () => ({
   draftScribeNote: mocks.draftScribeNote,
 }));
+vi.mock("@/lib/scribe/visit-correction", () => ({ proposeVisitCorrection: mocks.proposeVisitCorrection }));
 
 const AUDIO = bytesToBase64(
   encodeWav(new Int16Array(SCRIBE_SAMPLE_RATE).fill(900)),
@@ -119,7 +121,7 @@ integration("Scribe in a visit", () => {
       const visits = await db
         .insert(schema.appointments)
         .values(
-          [0, 1, 2].map(() => ({
+          [0, 1, 2, 3].map(() => ({
             practiceId: practice!.id,
             patientId: patient!.id,
             clientId: client!.id,
@@ -130,7 +132,7 @@ integration("Scribe in a visit", () => {
           })),
         )
         .returning();
-      const [visit, staleVisit, longVisit] = visits;
+      const [visit, staleVisit, longVisit, correctionVisit] = visits;
 
       const router = createRouter({
         scribe: scribeRouter,
@@ -311,6 +313,33 @@ integration("Scribe in a visit", () => {
         { allergen: "Penicillin", severity: "severe" },
       ]);
 
+      // Synthetic end-to-end correction: transcription, preview, save and sign.
+      mocks.transcribeScribeSegment.mockResolvedValueOnce("Cough for three days.");
+      await caller().scribe.transcribeVisitSegment({ appointmentId: correctionVisit!.id,
+        clientKey: randomUUID(), recordingKey: randomUUID(), audio: AUDIO });
+      const note = { subjective: "Cough for three days.", objective: "", assessment: "", plan: "" };
+      mocks.draftScribeNote.mockResolvedValueOnce(note);
+      expect(await caller().scribe.draftVisitNote({ appointmentId: correctionVisit!.id, language: "uk" })).toEqual(note);
+      const saved = await caller().records.saveSoapDraft({ patientId: patient!.id,
+        appointmentId: correctionVisit!.id, expectedRevision: 0, ...note });
+      if (saved.outcome !== "saved") throw new Error("Synthetic draft was not saved");
+      mocks.proposeVisitCorrection.mockResolvedValueOnce({ changes: [{ section: "subjective", text: "Cough for four days." }], question: "" });
+      const correctionInput = { appointmentId: correctionVisit!.id, patientId: patient!.id, note,
+        instruction: "Four days, not three", language: "uk" as const };
+      await expect(caller(outsider!).scribe.proposeVisitCorrection(correctionInput)).rejects.toThrow();
+      await expect(caller(frontDesk!).scribe.proposeVisitCorrection(correctionInput)).rejects.toThrow();
+      const proposed = await caller().scribe.proposeVisitCorrection(correctionInput);
+      expect(proposed.changes).toEqual([{ section: "subjective", text: "Cough for four days." }]);
+      expect((await caller().records.getSoapDraft({ patientId: patient!.id, appointmentId: correctionVisit!.id }))?.subjective).toBe(note.subjective);
+      const updated = await caller().records.saveSoapDraft({ patientId: patient!.id,
+        appointmentId: correctionVisit!.id, noteId: saved.draft.id, expectedRevision: saved.draft.revision,
+        ...note, subjective: proposed.changes[0]!.text });
+      if (updated.outcome !== "saved") throw new Error("Synthetic correction was not saved");
+      const finalized = await caller().records.finalizeSoapNote({ patientId: patient!.id,
+        appointmentId: correctionVisit!.id, noteId: updated.draft.id, expectedRevision: updated.draft.revision });
+      expect(finalized.outcome).toBe("finalized");
+      await expect(caller().scribe.proposeVisitCorrection(correctionInput)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+
       // --- The phone link ----------------------------------------------------
       const phone = await caller().scribe.startPhoneRecording({
         appointmentId: visit!.id,
@@ -374,7 +403,7 @@ integration("Scribe in a visit", () => {
           )
         ).status,
       ).toBe(413);
-      expect(mocks.transcribeScribeSegment).toHaveBeenCalledTimes(2);
+      expect(mocks.transcribeScribeSegment).toHaveBeenCalledTimes(3);
 
       // While the chart was recording a moment ago, the phone has to wait.
       const tooSoon = await phonePost(token!, {
@@ -495,7 +524,7 @@ integration("Scribe in a visit", () => {
           .from(schema.auditLog)
           .where(eq(schema.auditLog.practiceId, practice!.id)),
       );
-      for (const spoken of ["Bella", "maropitant", "Bland", "eaten"]) {
+      for (const spoken of ["Bella", "maropitant", "Bland", "eaten", "Cough", "Four days"]) {
         expect(trail).not.toContain(spoken);
       }
     } finally {

@@ -55,3 +55,15 @@ export function hasSoapContent(sections: {
     sections.plan,
   ].some((section) => Boolean(normalizeSoapSection(section)));
 }
+
+
+/** A handoff can use a plan only when one current signed note is unambiguous. */
+export function uniqueSignedVisitPlan(notes: ReadonlyArray<{
+  appointmentId: string | null;
+  status: string;
+  correctionAction: string | null;
+  plan: string | null;
+}>, appointmentId: string): string {
+  const current = notes.filter(note => note.appointmentId === appointmentId && note.status === "finalized" && !note.correctionAction);
+  return current.length === 1 ? soapSectionText(current[0]!.plan) : "";
+}

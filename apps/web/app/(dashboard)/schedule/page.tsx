@@ -1,9 +1,11 @@
 "use client";
 
+import { reportAction } from "@/lib/assistant/action-progress";
 import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useState, useRef, useEffect, useId, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
+import { useVoiceCommand } from "@/lib/assistant/voice-handoff";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -1849,6 +1851,7 @@ function BookingForm({
   defaultTime,
   defaultLocationId,
   defaultPatientSearch,
+  assistantPatientId,
   timeZone,
 }: {
   onClose: () => void;
@@ -1856,11 +1859,17 @@ function BookingForm({
   defaultTime?: string;
   defaultLocationId?: string;
   defaultPatientSearch?: string;
+  assistantPatientId?: string;
   timeZone?: string | null;
 }) {
   const locale = useLocale();
   const timeSlots = useTimeSlots(locale);
   const tr = useTranslations("schedule");
+  const assistantTr = useTranslations("floatingAssistant");
+  const suggestedPatient = trpc.patients.getById.useQuery(
+    { id: assistantPatientId ?? "00000000-0000-4000-8000-000000000000" },
+    { enabled: Boolean(assistantPatientId), retry: false },
+  );
   const modalRef = useRef<HTMLDivElement>(null);
   const utils = trpc.useUtils();
 
@@ -1959,8 +1968,14 @@ function BookingForm({
     Boolean(locationsQuery.error) ||
     locationsMissing;
 
+  const actionToken = useSearchParams().get("assistantAction");
+  const alternatives = trpc.appointments.availableSlots.useQuery({
+    date, durationMinutes: duration, doctorId: doctorId || undefined,
+    roomId: roomId || undefined, locationId: locationId || undefined, stepMinutes: 15,
+  }, { enabled: !!assistantPatientId && !!date && !!locationId && !isRecurring, retry: false });
   const createAppointment = trpc.appointments.create.useMutation({
     onSuccess: (appointment) => {
+      reportAction(actionToken, appointment.patientId, "schedule", "saved");
       if (
         new URLSearchParams(window.location.search).get("setup") ===
         "first-visit"
@@ -1979,7 +1994,9 @@ function BookingForm({
       void utils.appointments.list.invalidate();
       onClose();
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(actionToken, variables.patientId, "schedule", "failed");
+      if (assistantPatientId && err.data?.code === "CONFLICT") void alternatives.refetch();
       toast.error(err.message);
     },
   });
@@ -2004,6 +2021,7 @@ function BookingForm({
     hasValidDuration &&
     hasValidNotes &&
     hasRecurringPatient &&
+    (!assistantPatientId || Boolean(selectedPatient?.id)) &&
     (!isRecurring ||
       (hasValidRecurrenceInterval && hasValidRecurrenceOccurrences)) &&
     !createAppointment.isPending &&
@@ -2149,6 +2167,12 @@ function BookingForm({
           {/* Patient search */}
           <div>
             <label htmlFor="new-appointment-patient" className="text-xs font-medium text-muted-foreground">{tr("patient")}</label>
+            {!selectedPatient && assistantPatientId && <div className="mt-1 rounded border p-2 text-sm">
+              <p>{assistantTr("visitChoosePatient")}</p>
+              {suggestedPatient.isLoading && <p>{assistantTr("regLoading")}</p>}
+              {(suggestedPatient.error || (suggestedPatient.data && suggestedPatient.data.id !== assistantPatientId)) && <p role="alert">{assistantTr("contextPatientUnavailable")}</p>}
+              {suggestedPatient.data && suggestedPatient.data.id === assistantPatientId && <button type="button" className="mt-1 underline" onClick={() => { const p = suggestedPatient.data!; setSelectedPatient({ id: p.id, name: p.name, species: p.species, clientFirstName: p.clientFirstName, clientLastName: p.clientLastName }); setPatientSearch(""); }}>{assistantTr("regUsePatient")}: {suggestedPatient.data.name} · {[suggestedPatient.data.clientFirstName, suggestedPatient.data.clientLastName].filter(Boolean).join(" ")} · {suggestedPatient.data.species} {suggestedPatient.data.dob ?? ""} · {suggestedPatient.data.status === "active" ? assistantTr("regActive") : suggestedPatient.data.status === "inactive" ? assistantTr("regInactive") : assistantTr("regDeceased")}</button>}
+            </div>}
             {selectedPatient ? (
               <div className="mt-1 flex items-center gap-2 rounded-md border border-input bg-muted/50 px-3 py-2 text-sm">
                 <output id="new-appointment-patient" className="flex-1">
@@ -2361,6 +2385,19 @@ function BookingForm({
                 </option>
               ))}
             </select>
+            {assistantPatientId && !isRecurring && timeZone && <div className="mt-2 text-xs">
+              <p>{assistantTr("freeSlots")} · {timeZone}</p>
+              {alternatives.isFetching ? assistantTr("regLoading") : alternatives.error ?
+                <button type="button" onClick={() => void alternatives.refetch()}>{assistantTr("retry")}</button> :
+                <div className="flex max-h-24 flex-wrap gap-2 overflow-auto">
+                  {alternatives.data?.length === 0 && assistantTr("noSlots")}
+                  {alternatives.data?.map(slot => {
+                    const value = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(slot.start));
+                    return timeSlots.some(t => t.value === value) ?
+                      <button key={String(slot.start)} type="button" className="underline" onClick={() => setStartTime(value)}>{value}</button> : null;
+                  })}
+                </div>}
+            </div>}
           </div>
 
           {/* Duration */}
@@ -2523,6 +2560,11 @@ function SchedulePageContent() {
   );
   const [view, setView] = useState<CalendarView>("day");
   const [doctorFilter, setDoctorFilter] = useState<string>("all");
+  useVoiceCommand(["schedule"], command => {
+    setCurrentDate(startOfCalendarDay(new Date()));
+    if (command.scheduleScope === "all" && userRole === "admin") setDoctorFilter("all");
+    else if (command.scheduleScope === "mine" && session?.user?.id) setDoctorFilter(session.user.id);
+  });
   const [locationFilter, setLocationFilter] = useState<string>("all");
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [showBookingForm, setShowBookingForm] = useState(false);
@@ -2532,6 +2574,9 @@ function SchedulePageContent() {
   const [bookingDefaultTime, setBookingDefaultTime] = useState<string | undefined>(undefined);
   const setupBookingOpened = useRef(false);
   const firstClinicDay = searchParams.get("setup") === "first-visit";
+  const requestedAssistantPatient = searchParams.get("assistantPatientId") ?? "";
+  const assistantPatientId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedAssistantPatient) ? requestedAssistantPatient : undefined;
+  const assistantBookingOpened = useRef(false);
   const requestedPatientSearch = searchParams.get("patient")?.trim() ?? "";
   const setupPatientSearch = isAppointmentPatientSearchInputValid(
     requestedPatientSearch
@@ -2739,6 +2784,14 @@ function SchedulePageContent() {
     setShowBookingForm(true);
   }, [canUseScheduleInteractions, firstClinicDay]);
 
+  useEffect(() => {
+    if (!assistantPatientId || assistantBookingOpened.current || !canUseScheduleInteractions) return;
+    assistantBookingOpened.current = true;
+    setBookingDefaultDate(startOfCalendarDay(new Date()));
+    setBookingDefaultTime(undefined);
+    setShowBookingForm(true);
+  }, [assistantPatientId, canUseScheduleInteractions]);
+
   const goToday = () => setCurrentDate(startOfCalendarDay(new Date()));
   const goPrev = () =>
     setCurrentDate((d) =>
@@ -2906,6 +2959,7 @@ function SchedulePageContent() {
               className="h-11 w-full min-w-0 appearance-none rounded-md border border-input bg-background pl-8 pr-8 text-xs focus:outline-none focus:ring-2 focus:ring-ring sm:h-9 sm:w-auto"
             >
               <option value="all">{tr("allDoctors")}</option>
+              {doctorFilter !== "all" && doctorFilter === session?.user?.id && !doctors?.some(doc => doc.id === doctorFilter) && <option value={doctorFilter}>{session.user.name}</option>}
               {doctors?.map((doc) => (
                 <option key={doc.id} value={doc.id}>
                   {providerDisplayName(doc.name)}
@@ -3089,6 +3143,7 @@ function SchedulePageContent() {
                   : undefined
             }
             defaultPatientSearch={setupPatientSearch || undefined}
+            assistantPatientId={assistantPatientId}
             timeZone={verifiedCalendarSettings.timezone}
           />
         )}

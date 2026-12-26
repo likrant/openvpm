@@ -105,13 +105,18 @@ function wordCount(text: string) {
 export function VisitScribePanel({
   appointmentId,
   noteHasText,
+  noteVersion,
   onDraft,
+  onCapturePending,
   disabled,
   startOpen,
 }: {
   appointmentId: string;
   /** The editor already holds text that a draft would replace. */
   noteHasText: boolean;
+  /** Changes whenever the clinician edits a section, including during generation. */
+  noteVersion: string;
+  onCapturePending?: (pending: boolean) => void;
   onDraft: (draft: SoapDraft) => void;
   disabled?: boolean;
   /** Opened from the visit page's "Record visit" button. */
@@ -123,6 +128,7 @@ export function VisitScribePanel({
   const plan = useScribePlanBlock();
   const [mode, setMode] = useState<Mode>(startOpen ? "consent" : "idle");
   const [showTranscript, setShowTranscript] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [draftWhenReady, setDraftWhenReady] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   // A draft that arrived after the clinician had started typing.
@@ -131,6 +137,8 @@ export function VisitScribePanel({
 
   const noteHasTextRef = useRef(noteHasText);
   noteHasTextRef.current = noteHasText;
+  const noteVersionRef = useRef(noteVersion);
+  noteVersionRef.current = noteVersion;
 
   const transcriptQuery = trpc.scribe.visitTranscript.useQuery(
     { appointmentId },
@@ -157,7 +165,7 @@ export function VisitScribePanel({
       // The server keeps the transcript and sends its own tail as context.
       async ({ previousTail: _previousTail, ...input }) => {
         try {
-          return await transcribeRef.current({ appointmentId, ...input });
+          return await transcribeRef.current({ appointmentId, ...input, language: scribeDocumentLanguage() });
         } catch (error) {
           return rethrowForRecorder(error);
         }
@@ -175,12 +183,12 @@ export function VisitScribePanel({
     "Scribe is still recording or writing down this visit. Leave and lose the part in progress?",
   );
 
-  // Whether the note was empty when the draft was asked for. A draft that
-  // comes back to find text there is held rather than typed over.
-  const draftStartedEmptyRef = useRef(true);
+  // Hold a returned draft if any section changed while the model was running.
+  const draftStartedVersionRef = useRef(noteVersion);
   const draftVisitNote = trpc.scribe.draftVisitNote.useMutation({
     onSuccess: (draft) => {
-      if (draftStartedEmptyRef.current && noteHasTextRef.current) {
+      setShowTranscript(true);
+      if (draftStartedVersionRef.current !== noteVersionRef.current) {
         setHeldDraft(draft);
         return;
       }
@@ -188,7 +196,7 @@ export function VisitScribePanel({
       showNote();
       toast.success(tr("noteDraftedFromTheVisitCheckEvery"));
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => { setShowTranscript(true); toast.error(error.message); },
   });
 
   const startPhone = trpc.scribe.startPhoneRecording.useMutation({
@@ -248,7 +256,7 @@ export function VisitScribePanel({
       ) {
         return;
       }
-      draftStartedEmptyRef.current = !noteHasTextRef.current;
+      draftStartedVersionRef.current = noteVersionRef.current;
       setHeldDraft(null);
       draftMutate({ appointmentId, language: scribeDocumentLanguage() });
     },
@@ -261,9 +269,10 @@ export function VisitScribePanel({
     if (!draftWhenReady || recorder.busy) return;
     setDraftWhenReady(false);
     if (recorder.failed || recorder.error) return;
+    setRefreshing(true);
     void invalidateTranscript().then(() => {
       if (!noteHasTextRef.current) writeNote(false);
-    });
+    }).finally(() => setRefreshing(false));
   }, [
     draftWhenReady,
     invalidateTranscript,
@@ -296,6 +305,15 @@ export function VisitScribePanel({
       recorderReset();
     }
   }, [recorderBusy, recorderReset, transcriptQuery.data]);
+
+  const capturePending = visitState === "open" && Boolean(
+    recorderBusy || recorder.failed || recorder.pendingSegments || phoneLive ||
+    startPhone.isPending || draftWhenReady || refreshing || draftPending || heldDraft
+  );
+  useEffect(() => {
+    onCapturePending?.(capturePending);
+  }, [capturePending, onCapturePending]);
+  useEffect(() => () => onCapturePending?.(false), [onCapturePending]);
 
   // The note was finalized, or the visit left the exam: nothing to offer.
   if (visitState === "finalized" || visitState === "not_found") return null;
@@ -332,7 +350,7 @@ export function VisitScribePanel({
           <Button
             size="sm"
             onClick={() => writeNote(true)}
-            disabled={locked || draftPending || recorder.busy}
+            disabled={locked || capturePending}
           >
             {draftPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -344,6 +362,8 @@ export function VisitScribePanel({
         ) : null}
       </div>
 
+      {draftVisitNote.isError && <p role="alert" className="text-sm text-destructive">{tr("reviewSource")}</p>}
+      {capturePending && <p role="status" className="text-xs text-muted-foreground">{tr("finishCapture")}</p>}
       {!inExam ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <AlertTriangle className="h-4 w-4 shrink-0" />
