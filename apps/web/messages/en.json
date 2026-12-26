@@ -1777,7 +1777,12 @@
     "cancel": "Cancel"
   },
   "visitCorrection": {
-    "recoveryNotice": "The SOAP draft saves separately. An unfinished correction and its preview are not restored after closing or reloading this page; enter them again.",
+    "retrySave": "Retry recovery",
+    "recoveryNotice": "Encrypted in this browser for 24 hours. Audio is not saved.",
+    "restored": "Correction restored. Review before applying.",
+    "stored": "Correction saved locally",
+    "saving": "Checking or saving…",
+    "storageError": "Recovery unavailable or changed in another tab. Keep this page open.",
     "clearPending": "Discard correction",
     "finishPending": "Apply or discard the correction before finalizing the note.",
     "title": "Correct the note",

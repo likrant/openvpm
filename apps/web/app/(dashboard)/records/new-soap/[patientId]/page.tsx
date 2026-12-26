@@ -973,6 +973,9 @@ export default function NewSoapNotePage() {
         ) : null}
         {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere ? (
           <VisitCorrectionPanel
+            key={JSON.stringify([session?.user.practiceId, session?.user.id, appointmentId, params.patientId])}
+            actor={session!.user.id}
+            saved={saveState === "saved" && !conflictDraft && soapDraftFingerprint(sectionsRef.current) === lastSavedFingerprintRef.current}
             onPendingChange={onPendingCorrectionChange}
             appointmentId={appointmentId}
             patientId={params.patientId}

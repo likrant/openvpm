@@ -1777,7 +1777,12 @@
     "cancel": "Cancelar"
   },
   "visitCorrection": {
-    "recoveryNotice": "El borrador SOAP se guarda por separado. Una corrección incompleta y su vista previa no se recuperan al cerrar o recargar la página; ingrésalas de nuevo.",
+    "retrySave": "Reintentar",
+    "recoveryNotice": "Cifrada en este navegador por 24 horas. No se guarda audio.",
+    "restored": "Corrección recuperada. Revisa antes de aplicar.",
+    "stored": "Corrección guardada localmente",
+    "saving": "Verificando o guardando…",
+    "storageError": "Recuperación no disponible o cambios en otra pestaña. Mantén abierta la página.",
     "clearPending": "Descartar corrección",
     "finishPending": "Aplica o descarta la corrección antes de finalizar la nota.",
     "title": "Corregir la nota",
