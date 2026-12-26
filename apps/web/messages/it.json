@@ -1777,7 +1777,12 @@
     "cancel": "Annulla"
   },
   "visitCorrection": {
-    "recoveryNotice": "La bozza SOAP viene salvata separatamente. Una correzione incompleta e la sua anteprima non vengono ripristinate dopo la chiusura o il ricaricamento; inseriscile di nuovo.",
+    "retrySave": "Riprova",
+    "recoveryNotice": "Cifrata in questo browser per 24 ore. Audio non salvato.",
+    "restored": "Correzione ripristinata. Verifica prima di applicare.",
+    "stored": "Correzione salvata localmente",
+    "saving": "Verifica o salvataggio…",
+    "storageError": "Recupero non disponibile o modifica in altra scheda. Tieni aperta la pagina.",
     "clearPending": "Elimina correzione",
     "finishPending": "Applica o elimina la correzione prima di finalizzare la nota.",
     "title": "Correggi la nota",
