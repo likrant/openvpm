@@ -4,12 +4,20 @@
  * `country` is ISO 3166-1 alpha-2 (e.g. "US", "GB"); `currency` ISO 4217.
  */
 
+// Display and accounting currencies. Card processing has a separate allowlist.
+export const CLINIC_CURRENCIES = [
+  "usd", "gbp", "eur", "cad", "aud", "jpy", "mxn", "uah", "ron", "mdl",
+] as const;
+
 const COUNTRY_LOCALE: Record<string, string> = {
   US: "en-US",
   GB: "en-GB",
   IE: "en-IE",
   CA: "en-CA",
   AU: "en-AU",
+  UA: "uk-UA",
+  RO: "ro-RO",
+  MD: "ro-MD",
   IT: "it-IT",
   JP: "ja-JP",
   MX: "es-MX",
@@ -62,6 +70,12 @@ export interface RegionDefaults {
 /** Defaults applied when a practice picks a country (onboarding / settings). */
 export function regionDefaults(country?: string | null): RegionDefaults {
   switch ((country ?? "US").toUpperCase()) {
+    case "UA":
+      return { currency: "uah", taxRatePercent: "20.00", timezone: "Europe/Kyiv" };
+    case "RO":
+      return { currency: "ron", taxRatePercent: "21.00", timezone: "Europe/Bucharest" };
+    case "MD":
+      return { currency: "mdl", taxRatePercent: "20.00", timezone: "Europe/Chisinau" };
     case "GB":
       return { currency: "gbp", taxRatePercent: "20.00", timezone: "Europe/London" };
     case "IE":
