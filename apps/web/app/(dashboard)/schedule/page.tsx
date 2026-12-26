@@ -1,5 +1,6 @@
 "use client";
 
+import { reportAction } from "@/lib/assistant/action-progress";
 import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useState, useRef, useEffect, useId, useMemo } from "react";
 import { useSession } from "next-auth/react";
@@ -1967,8 +1968,14 @@ function BookingForm({
     Boolean(locationsQuery.error) ||
     locationsMissing;
 
+  const actionToken = useSearchParams().get("assistantAction");
+  const alternatives = trpc.appointments.availableSlots.useQuery({
+    date, durationMinutes: duration, doctorId: doctorId || undefined,
+    roomId: roomId || undefined, locationId: locationId || undefined, stepMinutes: 15,
+  }, { enabled: !!assistantPatientId && !!date && !!locationId && !isRecurring, retry: false });
   const createAppointment = trpc.appointments.create.useMutation({
     onSuccess: (appointment) => {
+      reportAction(actionToken, appointment.patientId, "schedule", "saved");
       if (
         new URLSearchParams(window.location.search).get("setup") ===
         "first-visit"
@@ -1987,7 +1994,9 @@ function BookingForm({
       void utils.appointments.list.invalidate();
       onClose();
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(actionToken, variables.patientId, "schedule", "failed");
+      if (assistantPatientId && err.data?.code === "CONFLICT") void alternatives.refetch();
       toast.error(err.message);
     },
   });
@@ -2376,6 +2385,19 @@ function BookingForm({
                 </option>
               ))}
             </select>
+            {assistantPatientId && !isRecurring && timeZone && <div className="mt-2 text-xs">
+              <p>{assistantTr("freeSlots")} · {timeZone}</p>
+              {alternatives.isFetching ? assistantTr("regLoading") : alternatives.error ?
+                <button type="button" onClick={() => void alternatives.refetch()}>{assistantTr("retry")}</button> :
+                <div className="flex max-h-24 flex-wrap gap-2 overflow-auto">
+                  {alternatives.data?.length === 0 && assistantTr("noSlots")}
+                  {alternatives.data?.map(slot => {
+                    const value = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(slot.start));
+                    return timeSlots.some(t => t.value === value) ?
+                      <button key={String(slot.start)} type="button" className="underline" onClick={() => setStartTime(value)}>{value}</button> : null;
+                  })}
+                </div>}
+            </div>}
           </div>
 
           {/* Duration */}

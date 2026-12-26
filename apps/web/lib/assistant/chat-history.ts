@@ -6,6 +6,7 @@ export const assistantChatTurnSchema = z.object({
   text: z.string().max(12000),
   patientContextId: z.string().uuid().nullable().optional(),
   hadAttachments: z.boolean(),
+  sourceDigests: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(3).optional(),
   proposal: assistantProposalSchema,
   navigation: voiceCommandSchema.nullable(),
   identityReviewRequired: z.boolean(),

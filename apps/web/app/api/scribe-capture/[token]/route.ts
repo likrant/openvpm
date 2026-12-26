@@ -1,3 +1,4 @@
+import { SCRIBE_LANGUAGES } from "@/lib/scribe/language";
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, gt, isNull } from "drizzle-orm";
@@ -56,6 +57,7 @@ const bodySchema = z.union([
     .object({
       audio: z.string().min(1).max(SCRIBE_SEGMENT_MAX_BASE64_LENGTH),
       clientKey: z.string().uuid(),
+      language: z.enum(SCRIBE_LANGUAGES).optional(),
     })
     .strict(),
   z.object({ action: z.enum(["check", "finish"]) }).strict(),
@@ -231,6 +233,7 @@ export async function POST(
         {
           appointmentId,
           clientKey: body.clientKey,
+          language: body.language,
           // One link is one recording, whatever the phone says.
           recordingKey: link.id,
           wav,

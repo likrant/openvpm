@@ -3,6 +3,12 @@ import { z } from "zod";
 /** A clinician chooses one patient per source and approves these exact fields. */
 const documentImportBaseSchema = z.object({
   patientId: z.string().uuid(),
+  appointmentId: z.string().uuid().optional(),
+  original: z.object({
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+    mimeType: z.enum(["application/pdf", "image/jpeg", "image/png"]),
+    size: z.number().int().positive().max(3 * 1024 * 1024),
+  }).strict().optional(),
   language: z.enum(["en", "uk", "ro", "it", "es-419"]),
   destination: z.enum(["lab_results", "medical_record"]),
   title: z.string().trim().min(1).max(200),
@@ -34,4 +40,11 @@ export function documentChartText(plan: DocumentImportPlan): string {
     ...plan.findings.map(f => [f.label, f.value, f.unit, f.reference ? `${labels[2]}: ${f.reference}` : "", f.page ? `${labels[3]}: ${f.page}` : ""].filter(Boolean).join(" | ")),
     ...(plan.uncertainty ? [`${labels[4]}: ${plan.uncertainty}`] : []),
   ].join("\n");
+}
+
+/** Only propose a single unambiguous numeric replacement for the selected row. */
+export function replacementValue(text: string): string | null {
+  const phrase = text.trim().replace(/[.!?]$/, "");
+  const number = /^(-?\d+(?:[.,]\d+)?)(?:\s*[,;]?\s+(?:not|не|а не)\s+-?\d+(?:[.,]\d+)?)?$/iu.exec(phrase);
+  return number?.[1] ?? null;
 }

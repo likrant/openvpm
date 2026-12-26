@@ -50,6 +50,11 @@ afterEach(() => {
 });
 
 describe("scribe transcription", () => {
+  it("uses the interface language as a hint without translating the recording", () => {
+    expect(buildTranscriptionPrompt({ language: "uk" })).toContain("Ukrainian in Cyrillic");
+    expect(buildTranscriptionPrompt({ language: "en" })).toContain("Preserve the spoken language");
+    expect(buildTranscriptionPrompt({})).not.toContain("interface language");
+  });
   it("sends the audio as a WAV file part with the transcription rules", async () => {
     mocks.generateText.mockResolvedValue({
       text: " He has been limping. \n",

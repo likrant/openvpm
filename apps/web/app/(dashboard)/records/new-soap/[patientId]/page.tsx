@@ -153,6 +153,12 @@ export default function NewSoapNotePage() {
     ? `/encounters/${encodeURIComponent(appointmentId)}`
     : "/records";
 
+  const [capturePending, setCapturePending] = useState(false);
+  const captureRef = useRef(false);
+  const onCapturePending = useCallback((pending: boolean) => {
+    captureRef.current = pending;
+    setCapturePending(pending);
+  }, []);
   const [pendingCorrection, setPendingCorrection] = useState(false);
   const pendingCorrectionRef = useRef(false);
   const onPendingCorrectionChange = useCallback((pending: boolean) => { pendingCorrectionRef.current = pending; setPendingCorrection(pending); }, []);
@@ -171,7 +177,11 @@ export default function NewSoapNotePage() {
     assessment,
     plan,
   });
-  const canSubmit = canSave && !hasTemplatePrompts;
+  const reviewText = useTranslations("scribeVisitScribePanel");
+  const needsClarification = [subjective, objective, assessment, plan].some(
+    section => /\[(?:confirm|inaudible|unclear)\]/i.test(soapSectionText(section)),
+  );
+  const canSubmit = canSave && !hasTemplatePrompts && !needsClarification;
   const selectedTemplate = getSoapTemplateById(selectedTemplateId);
 
   const {
@@ -445,7 +455,7 @@ export default function NewSoapNotePage() {
   }
 
   async function handleFinalize() {
-    if (finalizedElsewhereRef.current || pendingCorrectionRef.current) return;
+    if (finalizedElsewhereRef.current || pendingCorrectionRef.current || captureRef.current) return;
     if (!appointmentId) {
       toast.error(tr("openAnActiveVisitBeforeFinalizingA"));
       return;
@@ -458,12 +468,13 @@ export default function NewSoapNotePage() {
       toast.error(tr("addAtLeastOneSOAPSectionBefore"));
       return;
     }
+    if (needsClarification) return;
     if (hasTemplatePrompts) {
       toast.error(tr("replaceOrDeleteEveryDraftPromptBefore"));
       return;
     }
     const saved = await persistDraft();
-    if (!saved || pendingCorrectionRef.current) return;
+    if (!saved || pendingCorrectionRef.current || captureRef.current) return;
     if (
       !window.confirm(
         tr("finalizeThisSOAPNoteTheSignedNote"),
@@ -471,7 +482,7 @@ export default function NewSoapNotePage() {
     ) {
       return;
     }
-    if (pendingCorrectionRef.current) return;
+    if (pendingCorrectionRef.current || captureRef.current) return;
     try {
       const result = await finalizeMutation.mutateAsync({
         patientId: params.patientId,
@@ -963,6 +974,7 @@ export default function NewSoapNotePage() {
       <div className="mt-6 space-y-6">
         {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere ? (
           <VisitScribePanel
+            onCapturePending={onCapturePending}
             appointmentId={appointmentId}
             noteHasText={canSave}
             noteVersion={JSON.stringify([subjective, objective, assessment, plan])}
@@ -1135,6 +1147,7 @@ export default function NewSoapNotePage() {
           </p>
         </div>
 
+        {needsClarification && <p role="alert" className="text-sm text-destructive">{reviewText("resolveMarkers")}</p>}
         {hasTemplatePrompts ? (
           <div
             role="alert"
@@ -1217,7 +1230,7 @@ export default function NewSoapNotePage() {
               saveState === "saving" ||
               saveState === "error" ||
               saveState === "conflict" ||
-              !canSubmit || pendingCorrection
+              !canSubmit || pendingCorrection || capturePending
             }
           >
             <Save className="mr-2 h-4 w-4" />

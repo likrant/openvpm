@@ -90,3 +90,21 @@ Private chat turns are stored per actor and practice in `assistant_chats`, inclu
 ## Model selection
 
 The floating assistant uses AI_COMMAND_MODEL for all attachment-free chats, including registration and text-only clinical requests. With the gemini-3.5-flash base it defaults to gemini-3.1-flash-lite. Other bases keep their existing model. Set AI_COMMAND_MODEL to the base ID to opt out. AI_DOCUMENT_MODEL defaults to the base and applies from the first attachment through the rest of that chat. Start a new chat to return to command mode. Dedicated SOAP, correction and owner-summary routes retain the base model. SCRIBE_TRANSCRIPTION_MODEL independently controls transcription. Model changes require a container restart with updated environment variables. Failed calls do not trigger a second paid request to another model.
+
+## Source review and visit selection
+
+The visit and standalone Scribe paths request references to numbered transcript sentences for every populated SOAP section. The server resolves them to original text and rejects invalid indices. The same Zod schema validates the response and types the example. Literal quotes establish provenance only. Checks for superseded values, ambiguous weights, withheld drops and unsupported terminology cover known regressions, not arbitrary clinical inferences. The editor displays the transcript after generation. Resolve [confirm], [inaudible] and [unclear] before signing. Recording and outstanding segments block signing in that editor. A different browser cannot know about an unsent local segment.
+
+The audio model receives the interface language as a hint. Test both capture routes with synthetic voices. Repeating the same client key must produce only one segment. Exercise the phone token API separately from physical device, microphone, consent and HTTPS tests. A synthetic Ukrainian stress test misrecognized decimal values, so compare every number with the source. Never use a draft as automatic authorization.
+
+For registration, select the owner and pet explicitly. A combined proposal opens review in chat. Multiple attachments disable combined prefill. Confirming rechecks identities and duplicate candidates. Existing records are selected, not silently updated. Date-of-birth prefill requires an explicit ISO birth date. Handwritten historical plans are quoted for review, never treated as present orders.
+
+The visit guide uses the selected patient and server-returned appointments. The visit guide stores only selection IDs in tab storage. The action cards track form progress by chat, turn, patient and item in the tab. Only native mutation callbacks mark a handoff as saved or failed. Restoring a chat never runs a navigation or save command. When the latest 20 visits cannot rule out an open encounter, use the full schedule.
+
+## Clinical actions and original reports
+
+Clinical cards quote the latest instruction. Cancelled or uncertain cards cannot open a record. Planned procedures and follow-ups go to the schedule. The native form remains responsible for authorization, conflicts and saving. Opening a form is not evidence that it was saved. No domain write occurs on chat restoration.
+
+Each report is separately reviewed. Choose the patient and optionally an open encounter. Confirming reserves a managed manifest, then verifies the original bytes and finalizes the patient file and chart changes in a transaction. The original does not enter chat history. After reload, reselect the same file to retry a pending upload. A completed retry returns the prior IDs. Check for an existing pending manifest before abandoning a failed import. Identical bytes are blocked within a practice. Matching results from a different photo require explicit review. Source dates and nonnumeric references remain verbatim. No schema migration is required.
+
+The signed discharge preview uses the existing Unicode font. It checks closeout revision and excludes internal follow-up notes. Review the PDF before choosing to download or print. Physical printing, arbitrary handwriting and clinical accuracy require human QA.

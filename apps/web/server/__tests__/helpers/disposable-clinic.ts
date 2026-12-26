@@ -42,7 +42,9 @@ export async function disposableClinic() {
       "db:drift",
       "db:migrations:conformance",
     ]) {
-      execFileSync("pnpm", ["--filter", "@openpims/db", command], {
+      const cli = process.env.OPENPIMS_TEST_PNPM_CLI;
+      const args = ["--filter", "@openpims/db", command];
+      execFileSync(cli ? process.execPath : "pnpm", cli ? [cli, ...args] : args, {
         cwd: resolve(process.cwd(), "../.."),
         env: {
           ...process.env,

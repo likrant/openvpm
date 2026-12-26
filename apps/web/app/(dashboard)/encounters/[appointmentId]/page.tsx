@@ -1,5 +1,6 @@
 "use client";
 
+import { ImportedReports } from "@/components/assistant/imported-reports";
 import { useLocale, useTranslations } from "next-intl";
 import { browserUuid } from "@/lib/browser-uuid";
 
@@ -832,6 +833,7 @@ export default function EncounterWorkspacePage() {
                         </Link>
                       </Button>
                     ) : null}
+                    <ImportedReports patientId={appointment.patientId} appointmentId={appointmentId} />
                     {canRecordVisitWork(role) && visitOpenForClinicalEntry ? (
                       <>
                         {!isAmbulatoryWorkspace ? (
@@ -1309,6 +1311,10 @@ function VisitCloseout({
   const assistantTr = useTranslations("floatingAssistant");
   const [assistantDocumentPending, setAssistantDocumentPending] = useState(false);
   useEffect(() => { const update = () => setAssistantDocumentPending(getAssistantDocumentPending()); update(); return subscribeAssistantDocumentPending(update); }, []);
+  const pdfLocale = useLocale();
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  useEffect(() => () => { if (pdfUrl) URL.revokeObjectURL(pdfUrl); }, [pdfUrl]);
+  useEffect(() => { setPdfUrl(null); }, [appointmentId, closeout?.revision]);
   const [ownerSummaryPending, setOwnerSummaryPending] = useState(false);
   const ownerSummaryPendingRef = useRef(false);
   const onOwnerSummaryPendingChange = useCallback((pending: boolean) => { ownerSummaryPendingRef.current = pending; setOwnerSummaryPending(pending); }, []);
@@ -1791,27 +1797,28 @@ function VisitCloseout({
     .join(" ");
 
   async function downloadDischarge() {
-    if (!data || !signedClinical) return;
+    if (!data || !signedClinical || amendingClinical || ownerSummaryPendingRef.current) return;
     try {
-      const { generateDischargeInstructions } = await import("@/lib/pdf");
+      const current = await utils.encounters.getCloseout.fetch({ appointmentId }, { staleTime: 0 });
+      if (!current.closeout || current.closeout.revision !== closeout?.revision ||
+          current.closeout.amendmentDraft || current.closeout.status !== closeout.status) {
+        toast.error(tr("dischargeInstructionsCouldNotBeGenerated")); return;
+      }
+      const { ownerInstructionsPdf, loadMedicalSummaryFont } = await import("@/lib/pdf");
       const followUpDate = closeout?.followUpScheduledAt
-        ? new Date(closeout.followUpScheduledAt).toLocaleDateString("en-US", {
+        ? new Date(closeout.followUpScheduledAt).toLocaleDateString(pdfLocale, {
             year: "numeric",
             month: "long",
             day: "numeric",
             timeZone: data.practice.timezone ?? undefined,
           })
         : closeout?.followUpDisposition === "needed" && closeout.followUpDueDate
-          ? `Needed by ${formatClinicDate(closeout.followUpDueDate)}`
+          ? (pdfLocale === "uk" ? "До " : "Needed by ") + closeout.followUpDueDate
           : undefined;
       const instructions = closeout?.dischargeInstructions
         ? splitOwnerInstructions(closeout.dischargeInstructions)
-        : closeout?.noInstructionsReason
-          ? [
-              `No additional home-care instructions: ${closeout.noInstructionsReason}`,
-            ]
-          : [];
-      generateDischargeInstructions({
+        : [];
+      const pdf = ownerInstructionsPdf({
         practiceName: data.practice.name,
         practicePhone: data.practice.phone ?? undefined,
         patientName: appointment.patientName ?? "Patient",
@@ -1831,12 +1838,9 @@ function VisitCloseout({
         })),
         instructions,
         followUpDate,
-        followUpNotes: closeout?.followUpNotes ?? undefined,
         emergencyNotes: closeout?.warningSigns ?? undefined,
-      }).save(
-        `discharge_${(appointment.patientName ?? "patient").replace(/\s+/g, "_")}.pdf`,
-      );
-      toast.success(tr("dischargeInstructionsDownloaded"));
+      }, pdfLocale, await loadMedicalSummaryFont());
+      setPdfUrl(URL.createObjectURL(pdf.output("blob")));
     } catch {
       toast.error(tr("dischargeInstructionsCouldNotBeGenerated"));
     }
@@ -2181,6 +2185,11 @@ function VisitCloseout({
                 {tr("downloadDischarge")}
               </Button>
             </div>
+            {pdfUrl && clinicalLocked && <div className="space-y-2">
+              <iframe className="h-[65vh] w-full" src={pdfUrl} title={tr("downloadDischarge")} />
+              <a className="underline" href={pdfUrl} download="discharge.pdf">PDF ↓</a>
+              <button type="button" className="ml-4" onClick={() => setPdfUrl(null)}>×</button>
+            </div>}
             <dl className="grid gap-3 rounded-md border border-border bg-background p-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

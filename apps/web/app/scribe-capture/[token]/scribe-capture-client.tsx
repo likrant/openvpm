@@ -1,5 +1,6 @@
 "use client";
 
+import { scribeDocumentLanguage } from "@/lib/scribe/language";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mic, Pause, Play, Square } from "lucide-react";
@@ -101,7 +102,7 @@ export function ScribeCaptureClient({ token }: { token: string }) {
     transcribe: useCallback(
       async ({ audio, clientKey }) => {
         try {
-          const result = await post(token, { audio, clientKey });
+          const result = await post(token, { audio, clientKey, language: scribeDocumentLanguage() });
           return { text: result.heardSpeech ? "speech" : "" };
         } catch (error) {
           if (error instanceof LinkClosedError) {

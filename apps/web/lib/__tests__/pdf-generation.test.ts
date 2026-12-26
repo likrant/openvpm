@@ -3,6 +3,7 @@ import { SUPPORTED_LANGUAGES } from "@/i18n/config";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  ownerInstructionsPdf,
   generateMedicalSummaryPdf,
   generateRabiesVaccinationCertificatePdf,
   generateVaccinationHistoryCertificatePdf,
@@ -276,4 +277,16 @@ describe("staff vaccination certificate PDFs", () => {
     );
     expect(source).toContain("Certificate ID: ${data.certificateId}");
   });
+});
+
+it.each(["uk", "en"])("paginates reviewed discharge instructions in %s", locale => {
+  const font = readFileSync("public/fonts/NotoSans-Regular.ttf").toString("base64");
+  const pdf = ownerInstructionsPdf({
+    practiceName: "Example", patientName: "Луна", species: "cat", clientName: "Example",
+    visitDate: "2026-03-02", medications: [{ name: "Test", dosage: "5.2", frequency: "daily" }],
+    instructions: Array(100).fill("Перевірити через 4 дні. Review in 4 days."),
+    followUpNotes: "Internal staff only",
+  }, locale, font);
+  expect(pdf.getNumberOfPages()).toBeGreaterThan(2);
+  expect(pdf.output("arraybuffer").byteLength).toBeGreaterThan(10000);
 });

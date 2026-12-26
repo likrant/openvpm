@@ -1,5 +1,7 @@
 "use client";
 
+import { reportAction } from "@/lib/assistant/action-progress";
+import { ImportedReports } from "@/components/assistant/imported-reports";
 import { useTranslations } from "next-intl";
 import { mergeVoiceFields, notifyAssistantPatientSelected, useVoiceCommand, useVoiceFormDirty, type VoiceHandoffCommand } from "@/lib/assistant/voice-handoff";
 import { isValidClinicalDateInput } from "@/lib/records/date-input";
@@ -1171,25 +1173,29 @@ function RecordsPageContent() {
     },
   });
   const createProcedure = trpc.records.createProcedure.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "procedures", "saved");
       toast.success(tr("procedureRecorded"));
       await Promise.all([refetchProcedures(), refreshLinkedVisit()]);
       setShowProcedureForm(false);
       setProcedureForm(initialProcedureForm());
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "procedures", "failed");
       toast.error(err.message);
     },
   });
   const createPrescription = trpc.records.createPrescription.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "prescriptions", "saved");
       toast.success(tr("prescriptionCreated"));
       await Promise.all([refetchPrescriptions(), refreshLinkedVisit()]);
       setShowPrescriptionForm(false);
       setPrescriptionForm(initialPrescriptionForm(recordsTimeZone));
       prescriptionOperationId.current = null;
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "prescriptions", "failed");
       toast.error(err.message);
     },
   });
@@ -2845,6 +2851,7 @@ function RecordsPageContent() {
             {/* Lab Results Tab */}
             {currentTab === "labResults" && (
               <div>
+                <ImportedReports patientId={patientId} />
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
