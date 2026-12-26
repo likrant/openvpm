@@ -14,6 +14,18 @@ export const clinicalActions = z.array(clinicalActionSchema).max(16);
 const key = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
 export function reviewActions(items: ClinicalAction[], text: string) {
+  // Recover a single explicit availability request omitted by extraction.
+  // Never synthesize a booking, a date or a patient from this text.
+  if (items.length < 16 && !items.some(a => a.kind === "followUp")) {
+    const requests = text.split(/(?<=[.!?;])\s+|\n+/u).filter(sentence =>
+      /^(?:check (?:availability|.*\bfor a follow[- ]up\b)|покажи (?:час|вільні години) на повторний прийом)/iu.test(sentence.trim()) &&
+      !/(?:cancel|don't|do not|скасу|не треба|не потрібно)/iu.test(sentence));
+    const quote = requests.length === 1 ? requests[0]!.trim() : "";
+    const name = quote.match(/\bfollow[- ]up\b|повторний прийом/iu)?.[0];
+    if (name && quote.length <= 1200) items = [...items, {
+      kind: "followUp", status: "planned", name, quote, dosage: null, frequency: null,
+    }];
+  }
   const source = key(text);
   const identity = (a: ClinicalAction) => key(a.name);
   const cancelled = new Set(items.filter(a => a.status === "cancelled").map(identity));

@@ -44,3 +44,12 @@ it("keeps the availability qualifier from the original sentence", () => {
   const text = followUp.quote + ", якщо вільно.";
   expect(reviewActions([followUp], text)[0]?.quote).toBe(text);
 });
+
+it.each(["Покажи час на повторний прийом у п’ятницю, якщо вільно.", "Check Friday afternoon for a follow-up only if free."])("keeps omitted requests for availability review: %s", quote => {
+  const cards = reviewActions([], quote);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({ kind: "followUp", status: "planned", quote });
+  expect(actionTarget(cards[0]!)).toBe("schedule");
+  expect(reviewActions([], quote + " " + quote)).toEqual([]);
+  expect(reviewActions([], "Cancel " + quote)).toEqual([]);
+});

@@ -23,7 +23,7 @@ const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(
 // A quote proves provenance, not clinical entailment. Reject known unsupported
 // additions even when the model returned a real but insufficient quotation.
 const drops = /\bdrops?\b|крапл|капл/u;
-const withheld = /\b(?:no|withhold|holding off|hold off|not|cancelled|canceled|defer|without)\b|не признач|не дава|не застос|поки без|відклад|скасован|утрим|не назнач/u;
+const withheld = /\b(?:no|withhold|withheld|deferred|holding off|hold off|not|cancelled|canceled|defer|without)\b|не признач|не будуть признач|не дава|не застос|поки без|відклад|скасован|утрим|не назнач/u;
 const protectedTerms = [
   drops,
   /\botitis\b|(?<!\p{L})отит/u,
@@ -109,4 +109,4 @@ export function reviewNote(raw: unknown, transcript: string) {
   return note;
 }
 
-export const sourceRules = `Never infer a diagnosis from symptoms, even as a possibility. A swab does not imply cytology. Do not infer catheter type, procedure site, administration route, treatment, clinical interpretation of a trend or future prescriptions. Preserve cancelled, withheld, planned, performed and conditional actions. Checking availability is never a booking. Keep the exact availability condition and time preference in the plan, never mark an appointment as booked from a request. Use "check availability" or "перевірити наявність вільного часу" for a request, never "scheduled" or "заплановано на". Separate owner observations from exam findings and exclude other patients. Use the final explicit correction. If a replacement value was not supplied, mark it [confirm] instead of reusing the obsolete value.`;
+export const sourceRules = `Never infer a diagnosis from symptoms, even as a possibility. A swab does not imply cytology. Do not infer catheter type, procedure site, administration route, treatment, clinical interpretation of a trend or future prescriptions. Include all stated lab results, pending results and requests to check availability. When drops are explicitly withheld, copy the exact negative phrase verbatim in the plan in the source language if it matches the output language, and cite that sentence. Do not add a reason or suggest starting drops later. Preserve cancelled, withheld, planned, performed and conditional actions. Checking availability is never a booking. Keep the exact availability condition and time preference in the plan, never mark an appointment as booked from a request. Use "check availability" or "перевірити наявність вільного часу" for a request, never "scheduled" or "заплановано на". Separate owner observations from exam findings and exclude other patients. Use the final explicit correction. If a replacement value was not supplied, mark it [confirm] instead of reusing the obsolete value.`;

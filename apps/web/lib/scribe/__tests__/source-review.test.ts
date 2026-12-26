@@ -56,3 +56,8 @@ it("resolves Ukrainian evidence from the original sentences and rejects absent i
   expect(reviewNote(result, transcript)).toEqual(result.note);
   expect(() => reviewNote(result, "Вага 4,2 кг.")).toThrow();
 });
+
+it("recognizes withheld therapy and rejects reversing the decision", () => {
+  expect(() => checkSource("Drops withheld.", "Holding off on drops.")).not.toThrow();
+  expect(() => checkSource("Give drops.", "Drops withheld.")).toThrow();
+});
