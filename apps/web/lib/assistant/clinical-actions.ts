@@ -14,10 +14,25 @@ export const clinicalActions = z.array(clinicalActionSchema).max(16);
 const key = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
 export function reviewActions(items: ClinicalAction[], text: string) {
+  const sentences = text.split(/(?<=[.!?;])\s+|\n+/u);
+  // A routine examination may be omitted when other procedures are present.
+  // Only surface a unique, standalone statement for native clinician review.
+  const exams = sentences.filter(line => /\bexam(?:ination)?\b|огляд/iu.test(line));
+  const exam = exams.length === 1 && exams[0]!.trim().match(
+    /^(?:we (?:performed|completed) (?:an?|the) (exam(?:ination)?)|(?:ми )?провели (огляд))[.!]?$/iu,
+  );
+  if (exam && items.length < 16 &&
+      !items.some(a => /\bexam(?:ination)?\b|огляд/iu.test(a.name)) &&
+      !/correction|mistake|actually|wrong patient|помил|виправ|іншого пацієнта/iu.test(text)) {
+    items = [...items, {
+      kind: "procedure", status: "performed", name: (exam[1] ?? exam[2])!, quote: exam[0],
+      dosage: null, frequency: null,
+    }];
+  }
   // Recover a single explicit availability request omitted by extraction.
   // Never synthesize a booking, a date or a patient from this text.
   if (items.length < 16 && !items.some(a => a.kind === "followUp")) {
-    const requests = text.split(/(?<=[.!?;])\s+|\n+/u).filter(sentence =>
+    const requests = sentences.filter(sentence =>
       /^(?:check (?:availability|.*\bfor a follow[- ]up\b)|покажи (?:час|вільні години) на повторний прийом)/iu.test(sentence.trim()) &&
       !/(?:cancel|don't|do not|скасу|не треба|не потрібно)/iu.test(sentence));
     const quote = requests.length === 1 ? requests[0]!.trim() : "";

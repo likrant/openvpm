@@ -53,3 +53,13 @@ it.each(["Покажи час на повторний прийом у п’ят�
   expect(reviewActions([], quote + " " + quote)).toEqual([]);
   expect(reviewActions([], "Cancel " + quote)).toEqual([]);
 });
+
+it.each(["We performed an exam.", "Провели огляд."])("keeps explicit completed exams missing from a mixed proposal: %s", quote => {
+  const text = quote + " " + clinicalExample.quote;
+  const cards = reviewActions([clinicalExample], text);
+  expect(cards.map(actionTarget)).toEqual(["schedule", "procedures"]);
+  expect(cards[1]?.quote).toBe(quote);
+  expect(reviewActions(cards, text)).toHaveLength(2);
+  expect(reviewActions([], quote + " Correction, wrong patient.")).toEqual([]);
+  expect(reviewActions([], "Plan: " + quote)).toEqual([]);
+});
