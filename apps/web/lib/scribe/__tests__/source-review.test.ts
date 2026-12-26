@@ -61,3 +61,13 @@ it("recognizes withheld therapy and rejects reversing the decision", () => {
   expect(() => checkSource("Drops withheld.", "Holding off on drops.")).not.toThrow();
   expect(() => checkSource("Give drops.", "Drops withheld.")).toThrow();
 });
+
+it("checks both index and wording of a copied transcript line", () => {
+  const transcript = "Weight checked. 4.7 kg";
+  const run = (quote: string) => reviewNote({ note, evidence: [{ section: "objective", quote }] }, transcript);
+  expect(run("[2] 4.7 kg")).toEqual(note);
+  expect(run("[2]")).toEqual(note);
+  expect(() => run("[1] 4.7 kg")).toThrow();
+  expect(() => run("[2] 4.2 kg")).toThrow();
+  expect(() => run("[3]")).toThrow();
+});
