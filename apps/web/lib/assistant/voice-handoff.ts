@@ -35,3 +35,17 @@ export function mergeVoiceFields<T extends object>(current: T, values: Partial<T
 export function notifyAssistantPatientSelected(patientId: string | null) {
   window.dispatchEvent(new CustomEvent("openvpm-assistant-patient", { detail: patientId }));
 }
+
+
+/** Local UI status only; it does not assert which patient a document belongs to. */
+let assistantDocumentPending = false;
+const documentPendingEvent = "openvpm-assistant-document-pending";
+export function setAssistantDocumentPending(pending: boolean) {
+  assistantDocumentPending = pending;
+  window.dispatchEvent(new Event(documentPendingEvent));
+}
+export function getAssistantDocumentPending() { return assistantDocumentPending; }
+export function subscribeAssistantDocumentPending(listener: () => void) {
+  window.addEventListener(documentPendingEvent, listener);
+  return () => window.removeEventListener(documentPendingEvent, listener);
+}

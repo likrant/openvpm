@@ -9,3 +9,16 @@ describe("document identity across turns", () => {
     expect(shouldSeparateDocumentIdentities(true, true, 0)).toBe(true);
   });
 });
+
+
+describe("unfinished document review", () => {
+  it("reports an editable or durable draft, but not a finished or expired one", async () => {
+    const { documentReviewNeedsAttention } = await import("../document-session");
+    expect(documentReviewNeedsAttention(false, null)).toBe(false);
+    expect(documentReviewNeedsAttention(true, null)).toBe(true);
+    expect(documentReviewNeedsAttention(false, "draft", undefined)).toBe(true);
+    expect(documentReviewNeedsAttention(false, "draft", "pending")).toBe(true);
+    expect(documentReviewNeedsAttention(true, "draft", "completed")).toBe(false);
+    expect(documentReviewNeedsAttention(true, "draft", "expired")).toBe(false);
+  });
+});
