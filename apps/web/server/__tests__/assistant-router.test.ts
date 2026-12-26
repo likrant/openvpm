@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   generate: vi.fn(), gate: vi.fn(async () => undefined), audit: vi.fn(async () => undefined), usage: vi.fn(async () => undefined),
 }));
 vi.mock("ai", async (original) => ({ ...(await original<typeof import("ai")>()), generateText: mocks.generate }));
-vi.mock("@/lib/agent/runner", () => ({ configuredModel: () => ({}), configuredModelId: () => "test", thinkingProviderOptions: () => undefined }));
+vi.mock("@/lib/agent/runner", () => ({ configuredModel: (id: string) => id, configuredModelId: () => process.env.AI_MODEL || "gemini-3.5-flash", thinkingProviderOptions: () => undefined }));
 vi.mock("@/lib/scribe/guards", () => ({ assertMayCallProvider: mocks.gate, recordScribeAudit: mocks.audit }));
 vi.mock("@/lib/ai/model-usage", () => ({ modelUsageFromSdk: () => null }));
 vi.mock("@/lib/billing/usage", () => ({ recordUsageEvent: mocks.usage }));
@@ -13,14 +13,38 @@ const { assistantRouter } = await import("../routers/assistant");
 
 const practiceId = "00000000-0000-0000-0000-0000000000aa";
 const output = { reply: "Review", intent: "registration", requestedActions: ["client.create", "patient.create"], owner: { name: null, firstName: null, lastName: null, phone: null }, patient: { name: "Мокс", species: "dog", breed: null, sex: null, age: null }, documents: [], missing: [], uncertainty: [] };
-function caller(role: string) {
-  const select = () => { const query = { from: () => query, where: () => query, for: () => query, limit: async () => [] }; return query; };
-  const db: Record<string, unknown> = { select, insert: () => ({ values: async () => undefined }), transaction: async (fn: (tx: unknown) => unknown) => fn(db), execute: vi.fn(async () => undefined) };
+function caller(role: string, withDocument = false) {
+  const select = (fields: Record<string, unknown>) => { const query = { from: () => query, where: () => query, for: () => query, limit: async () => withDocument && "turns" in fields ? [{ turns: [{ text: "Synthetic attachment", hadAttachments: true, proposal: output, navigation: null, identityReviewRequired: false, documentCoverageIncomplete: false }] }] : [] }; return query; };
+  const db: Record<string, unknown> = { select, update: () => ({ set: () => ({ where: async () => undefined }) }), insert: () => ({ values: async () => undefined }), transaction: async (fn: (tx: unknown) => unknown) => fn(db), execute: vi.fn(async () => undefined) };
   return assistantRouter.createCaller({ db, session: { user: { id: "00000000-0000-0000-0000-000000000001", email: "test@example.com", role, practiceId } } } as never);
 }
 const input = { text: "New pet", language: "uk" as const, history: [], files: [] };
 beforeEach(() => { vi.clearAllMocks(); mocks.generate.mockResolvedValue({ output, usage: {} }); });
 describe("assistant server authorization", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it.each([
+    ["", "", "gemini-3.1-flash-lite"],
+    ["custom-base", " ", "custom-base"],
+    ["custom-base", " small ", "small"],
+  ])("routes commands with base %s and override %s", async (base, command, expected) => {
+    vi.stubEnv("AI_MODEL", base);
+    vi.stubEnv("AI_COMMAND_MODEL", command);
+    await caller("admin").prepare(input);
+    expect(mocks.generate.mock.calls[0]![0].model).toBe(expected);
+  });
+  it("uses the base model for a new attachment without a document override", async () => {
+    vi.stubEnv("AI_DOCUMENT_MODEL", " ");
+    vi.stubEnv("AI_MODEL", "base");
+    vi.stubEnv("AI_COMMAND_MODEL", "small");
+    await caller("admin").prepare({ ...input, files: [{ mimeType: "application/pdf", data: Buffer.from("%PDF-1.7 synthetic").toString("base64") }] });
+    expect(mocks.generate.mock.calls[0]![0].model).toBe("base");
+  });
+  it("keeps a text follow-up in the document chat on its own model", async () => {
+    vi.stubEnv("AI_COMMAND_MODEL", "small");
+    vi.stubEnv("AI_DOCUMENT_MODEL", "document");
+    await caller("admin", true).prepare({ ...input, chatId: "00000000-0000-4000-8000-000000000001" });
+    expect(mocks.generate.mock.calls[0]![0].model).toBe("document");
+  });
   it.each(["technician", "front_desk", "viewer"])("blocks %s before the model is called", async role => {
     await expect(caller(role).prepare(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(mocks.generate).not.toHaveBeenCalled();
