@@ -55,10 +55,13 @@ export function reviewNote(raw: unknown, transcript: string) {
   const { note } = parsed.data;
   const spans = transcriptSpans(transcript);
   const evidence = parsed.data.evidence.map(item => {
-    const index = typeof item.quote === "number" ? item.quote :
-      /^\d+$/.test(item.quote) ? Number(item.quote) : null;
-    const quote = index === null ? String(item.quote) : spans[index - 1];
-    if (!quote) throw new SoapDraftUnavailableError();
+    // A provider can echo a numbered line verbatim. Validate both parts
+    // against the same immutable sentence before accepting that citation.
+    const ref = /^(?:\[(\d+)\](?:\s+([\s\S]+))?|(\d+))$/u.exec(String(item.quote));
+    const quote = ref ? spans[Number(ref[1] ?? ref[3]) - 1] : String(item.quote);
+    if (!quote || (ref?.[2] && normalize(ref[2]) !== normalize(quote))) {
+      throw new SoapDraftUnavailableError();
+    }
     return { section: item.section, quote };
   });
   const source = normalize(transcript);
