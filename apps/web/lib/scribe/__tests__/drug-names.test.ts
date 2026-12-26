@@ -41,7 +41,7 @@ describe("note drafting with drug names", () => {
     );
     // The list sits before the transcript, never inside it.
     expect(prompt.indexOf("Reference list")).toBeLessThan(prompt.indexOf("Transcript:"));
-    expect(SCRIBE_SYSTEM_PROMPT).toContain('"maropitant [confirm]"');
+    expect(SCRIBE_SYSTEM_PROMPT).toContain("Never substitute a similar sounding product");
     expect(SCRIBE_SYSTEM_PROMPT).toContain("never add a drug that was not said");
   });
 });

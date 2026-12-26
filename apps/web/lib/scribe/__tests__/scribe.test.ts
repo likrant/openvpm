@@ -147,9 +147,9 @@ describe("scribe drafting", () => {
 
   it("returns the parsed sections from the model response", async () => {
     mocks.generateText.mockResolvedValue({
-      text: '```json\n{"subjective":"Limping 2 days","objective":"","assessment":"","plan":"Rest"}\n```',
+      text: '```json\n{"note":{"subjective":"Limping 2 days","objective":"","assessment":"","plan":"Rest"},"evidence":[{"section":"subjective","quote":"Limping 2 days"},{"section":"plan","quote":"Rest"}]}\n```',
     });
-    await expect(draftScribeNote({ transcript: "Limping." })).resolves.toEqual({
+    await expect(draftScribeNote({ transcript: "Limping 2 days. Rest." })).resolves.toEqual({
       subjective: "Limping 2 days",
       objective: "",
       assessment: "",

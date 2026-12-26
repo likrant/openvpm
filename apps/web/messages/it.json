@@ -1808,6 +1808,9 @@
   "scribeVisitScribePanel": {
     "noteDraftedFromTheVisitCheckEvery": "Nota redatta dalla visita. Controllare ogni linea prima di finalizzare.",
     "replaceWhatIsInTheNoteWith": "Sostituisci cosa c'è nella nota con la bozza Scribe?",
+    "resolveMarkers": "Verifica i passaggi segnalati nella trascrizione e rimuovi i contrassegni dopo la correzione prima di firmare.",
+    "reviewSource": "Controlla la trascrizione e chiarisci i dati mancanti o incerti prima di riprovare. Puoi anche modificare la nota manualmente.",
+    "finishCapture": "Prima di firmare, termina la registrazione e controlla i segmenti o le modifiche in sospeso.",
     "recordTheVisitAndScribeDraftsThis": "Registrare la visita e Scribe bozzerà questa nota per voi da controllare. La trascrizione è conservata con la visita fino a quando la nota non viene completata.",
     "writingNote": "Nota di scrittura…",
     "writeNote": "Scrivi nota",
@@ -6512,6 +6515,8 @@
     "sourcePreviewWarning": "Seleziona e confronta personalmente la fonte; i numeri dei file e il contenuto estratto possono essere errati.",
     "sourcePreviewChoose": "File sorgente",
     "sourcePreviewMemory": "I file sorgente rimangono solo in questa sessione del browser e non vengono salvati nella cartella del paziente.",
+    "visitChoose": "Ci sono più visite attive. Scegli la visita corretta.",
+    "visitPrevious": "Ultima visita completata",
     "visitShow": "Mostra le visite del paziente",
     "visitLoadError": "Impossibile caricare le visite.",
     "visitNone": "Nessuna visita trovata.",

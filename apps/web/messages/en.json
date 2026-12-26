@@ -1808,6 +1808,9 @@
   "scribeVisitScribePanel": {
     "noteDraftedFromTheVisitCheckEvery": "Note drafted from the visit. Check every line before you finalize.",
     "replaceWhatIsInTheNoteWith": "Replace what is in the note with the Scribe draft?",
+    "resolveMarkers": "Check the marked passages against the transcript and remove the brackets after correcting them before signing.",
+    "reviewSource": "Check the transcript and clarify missing or unclear facts before retrying. You can also edit the note manually.",
+    "finishCapture": "Finish recording and review outstanding segments or changes before signing.",
     "recordTheVisitAndScribeDraftsThis": "Record the visit and Scribe drafts this note for you to check. The transcript is kept with the visit until the note is finalized.",
     "writingNote": "Writing note...",
     "writeNote": "Write note",
@@ -6512,6 +6515,8 @@
     "sourcePreviewWarning": "Select and compare the source yourself; file numbers and extracted content can be wrong.",
     "sourcePreviewChoose": "Source file",
     "sourcePreviewMemory": "Source files remain only in this browser session and are not saved to the patient chart.",
+    "visitChoose": "Several visits are active. Choose the correct visit below.",
+    "visitPrevious": "Previous completed visit",
     "visitShow": "Show patient visits",
     "visitLoadError": "Could not load visits.",
     "visitNone": "No visits found.",

@@ -210,6 +210,7 @@ export const scribeRouter = createRouter({
       z
         .object({
           audio: z.string().min(1).max(SCRIBE_SEGMENT_MAX_BASE64_LENGTH),
+          language: z.enum(SCRIBE_LANGUAGES).optional(),
           /** Names the recording this part belongs to (chosen by the page). */
           recordingKey: z.string().uuid(),
           previousTail: z
@@ -250,6 +251,7 @@ export const scribeRouter = createRouter({
         text = await transcribeScribeSegment(
           {
             wav,
+            language: input.language,
             previousTail: input.previousTail,
             patientName: input.patientName,
             species: input.species,
@@ -428,6 +430,7 @@ export const scribeRouter = createRouter({
         .object({
           appointmentId: z.string().guid(),
           clientKey: z.string().uuid(),
+          language: z.enum(SCRIBE_LANGUAGES).optional(),
           recordingKey: z.string().uuid(),
           audio: z.string().min(1).max(SCRIBE_SEGMENT_MAX_BASE64_LENGTH),
         })
@@ -438,6 +441,7 @@ export const scribeRouter = createRouter({
       return transcribeIntoVisit(ctx, {
         appointmentId: input.appointmentId,
         clientKey: input.clientKey,
+        language: input.language,
         recordingKey: input.recordingKey,
         wav,
         durationSeconds,
