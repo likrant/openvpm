@@ -37,7 +37,7 @@ export function VisitCorrectionPanel({ actor, saved, appointmentId, patientId, n
   transcribeRef.current = transcribe.mutateAsync;
   const recorder = useScribeRecorder({
     transcribe: useCallback(async ({ clientKey: _key, ...input }) => {
-      try { return await transcribeRef.current(input); } catch (problem) { rethrowForRecorder(problem); }
+      try { return await transcribeRef.current({ ...input, language: scribeDocumentLanguage() }); } catch (problem) { rethrowForRecorder(problem); }
     }, []),
     onText: useCallback((part: string) => {
       setProposal(null);

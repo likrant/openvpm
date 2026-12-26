@@ -234,6 +234,7 @@ export async function transcribeIntoVisit(
   input: {
     appointmentId: string;
     clientKey: string;
+    language?: ScribeLanguage;
     /** Names the recording this part belongs to. */
     recordingKey: string;
     wav: Uint8Array;
@@ -298,6 +299,7 @@ export async function transcribeIntoVisit(
     text = await transcribeScribeSegment(
       {
         wav: input.wav,
+        language: input.language,
         previousTail: transcript.slice(-SCRIBE_PREVIOUS_TAIL_LENGTH) || undefined,
         patientName: visit.patientName,
         species: visit.species,

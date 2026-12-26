@@ -20,16 +20,28 @@ export const voiceCommandSchema = z.object({
 }).strict();
 export type VoiceCommand = z.infer<typeof voiceCommandSchema>;
 
-export function authorizeVoiceCommand(command: VoiceCommand | null | undefined, role: string, context: string, hasAttachments: boolean): VoiceCommand | null {
+export function authorizeVoiceCommand(command: VoiceCommand | null | undefined, role: string, context: string, hasAttachments: boolean, source = ""): VoiceCommand | null {
   if (!command || command.kind === "none" || hasAttachments) return null;
   if (command.kind === "schedule" && command.scheduleScope === "all" && role !== "admin") return null;
   if (command.kind === "schedule" && !command.scheduleScope) return null;
   if (command.kind === "fill_client" && context !== "client_new") return null;
   if (command.kind === "fill_patient" && context !== "patient_new") return null;
   if ((command.kind === "record_new" || command.kind === "record_fill") && !command.record) return null;
+  if (command.kind === "record_new" || command.kind === "record_fill") {
+    if (/скас|відмін|отмен|cancel|withdraw|не признач|не дава|do not give|hold off/iu.test(source)) return null;
+    if (command.record?.type === "procedure" && /план|завтра|пізніше|наступн|tomorrow|plan|later|next week/iu.test(source)) return null;
+  }
   if (command.kind === "record_fill" && context !== "records") return null;
   if (command.kind === "client_search" && !command.query) return null;
   if (command.kind === "patient_search" && !command.query && !command.species && !command.sex) return null;
+  // An age or a date of service cannot establish a date of birth.
+  const dob = command.patient.dob;
+  if (dob) {
+    const written = source.match(/(?:born|birth|dob|народився|народилася|народження|nacimiento|nascita|nașterii)\s*[:=-]?\s*(\d{4}-\d{2}-\d{2})(?!\d)/iu);
+    if (written?.[1] !== dob || !z.iso.date().safeParse(dob).success) {
+      return { ...command, patient: { ...command.patient, dob: null } };
+    }
+  }
   return command;
 }
 

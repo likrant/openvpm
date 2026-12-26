@@ -1,3 +1,4 @@
+import { SCRIBE_LANGUAGE_NAMES, type ScribeLanguage } from "@/lib/scribe/language";
 import { generateText } from "ai";
 import {
   configuredModel,
@@ -123,6 +124,7 @@ const SPEECH_HINT_LIMITS = { maxTerms: 40, maxCharacters: 280 };
 const MODEL_HINT_LIMITS = { maxTerms: 300, maxCharacters: 4000 };
 
 export interface ScribeSegmentInput {
+  language?: ScribeLanguage;
   wav: Uint8Array;
   /**
    * The end of the transcript so far. Only a speech-to-text server reads it,
@@ -156,9 +158,14 @@ export function buildTranscriptionSystemPrompt(
  * model can write down are the ones in the audio.
  */
 export function buildTranscriptionPrompt(
-  input: Pick<ScribeSegmentInput, "patientName" | "species">,
+  input: Pick<ScribeSegmentInput, "patientName" | "species" | "language">,
 ): string {
   let prompt = "Transcribe this part of a veterinary visit recording.\n";
+  if (input.language) {
+    prompt += "The clinician's interface language is " + SCRIBE_LANGUAGE_NAMES[input.language] +
+      ". Use this as a speech recognition hint only. Preserve the spoken language and every self-correction. If unclear write [unclear], never guess numbers or names.\n";
+    if (input.language === "uk") prompt += "Expect Ukrainian in Cyrillic, not Polish or Slovak. Do not transliterate.\n";
+  }
   const patientName = input.patientName?.trim();
   const species = input.species?.trim();
   if (patientName || species) {
@@ -183,6 +190,7 @@ function onlyNonSpeechMarkers(text: string): boolean {
 /** Strip the no-speech marker and stray wrapping the model sometimes adds. */
 export function cleanSegmentText(text: string): string {
   const trimmed = text
+    .replace(/(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}\s*-->\s*(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}\s*/g, "")
     .replace(/^```[a-z]*\n?/i, "")
     .replace(/\n?```$/, "")
     .trim();
@@ -288,7 +296,13 @@ async function transcribeWithModel(
   if (!result.text.trim()) {
     throw new ScribeTranscriptionFailedError("empty answer");
   }
-  return cleanSegmentText(result.text);
+  const text = cleanSegmentText(result.text);
+  // A strongly conflicting script is unsafe to silently append to the chart.
+  if (input.language === "uk" && !/\p{Script=Cyrillic}/u.test(text) &&
+      /[ąćęłńśźżčďľňřšťž]/iu.test(text) && text.split(/\s+/).length >= 4) {
+    throw new Error("Unclear recording language. Retry or enter the words manually.");
+  }
+  return text;
 }
 
 /**

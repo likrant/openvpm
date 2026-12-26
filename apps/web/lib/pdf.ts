@@ -1606,6 +1606,52 @@ export interface DischargeInstructionsData {
   emergencyNotes?: string;
 }
 
+/** Render only owner-facing fields from a signed closeout. No printing or sending. */
+export function ownerInstructionsPdf(data: DischargeInstructionsData, locale: string, font: string) {
+  const uk = locale === "uk";
+  const doc = new jsPDF();
+  doc.addFileToVFS("NotoSans-Regular.ttf", font);
+  doc.addFont("NotoSans-Regular.ttf", "NotoSans", "normal", "Identity-H");
+  doc.setFont("NotoSans");
+  let y = PAGE_MARGIN;
+  function header() {
+    y = PAGE_MARGIN;
+    doc.setFontSize(11);
+    doc.setTextColor(COLOR_TEAL);
+    doc.text(data.patientName + " · " + data.visitDate, PAGE_MARGIN, y, { maxWidth: CONTENT_WIDTH });
+    y += 6 * doc.splitTextToSize(data.patientName + " · " + data.visitDate, CONTENT_WIDTH).length + 4;
+  }
+  function block(text?: string, heading = false) {
+    if (!text?.trim()) return;
+    doc.setFontSize(heading ? 13 : 11);
+    const lines: string[] = doc.splitTextToSize(text.trim(), CONTENT_WIDTH);
+    for (const line of lines) {
+      if (y > 297 - PAGE_MARGIN - (heading ? 10 : 0)) { doc.addPage(); header(); }
+      doc.setFontSize(heading ? 13 : 11);
+      doc.setTextColor(heading ? COLOR_TEAL : COLOR_DARK);
+      doc.text(line, PAGE_MARGIN, y);
+      y += 6;
+    }
+    y += 3;
+  }
+  header();
+  block(uk ? "Рекомендації для власника" : "Discharge instructions", true);
+  block([data.practiceName, data.practicePhone, data.doctorName].filter(Boolean).join(" · "));
+  block([data.clientName, data.species].filter(Boolean).join(" · "));
+  block(data.diagnosis);
+  if (data.medications.length) block(uk ? "Призначення" : "Medications", true);
+  for (const med of data.medications) block([med.name, med.dosage, med.frequency, med.instructions].filter(Boolean).join(" · "));
+  if (data.instructions.length) block(uk ? "Догляд удома" : "Home care", true);
+  for (const line of data.instructions) block(line);
+  if (data.followUpDate) { block(uk ? "Повторний прийом" : "Follow-up", true); block(data.followUpDate); }
+  if (data.emergencyNotes) { block(uk ? "Тривожні ознаки" : "Warning signs", true); block(data.emergencyNotes); }
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i); doc.setFontSize(9); doc.text(i + " / " + pages, 190, 286, { align: "right" });
+  }
+  return doc;
+}
+
 export function generateDischargeInstructions(
   data: DischargeInstructionsData,
 ): jsPDF {

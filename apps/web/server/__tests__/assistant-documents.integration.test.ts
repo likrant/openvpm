@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import postgres from "postgres";
@@ -63,6 +63,35 @@ integration("reviewed document import with isolated PostgreSQL", () => {
       expect(consultationResult.labIds).toEqual([]);
       expect(await ownerDb.select().from(schema.clinicalNotes).where(eq(schema.clinicalNotes.patientId, patient!.id))).toHaveLength(3);
       expect(await ownerDb.select().from(schema.labResults).where(eq(schema.labResults.patientId, patient!.id))).toHaveLength(2);
+      if (process.env.FILE_STORAGE_PROVIDER === "filesystem" && process.env.ASSISTANT_TEST_STORAGE === "1") {
+        const { readPrimaryObject } = await import("@/lib/s3");
+        const docs = caller().assistantDocuments;
+        const body = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+        const original = { mimeType: "image/png" as const, size: body.length, sha256: createHash("sha256").update(body).digest("hex") };
+        const report = { ...plan, original, findings: [{ ...plan.findings[0]!, label: "Glucose", value: "5.2", unit: "mmol/L", reference: "see appendix" }] };
+        const { id } = await docs.preview(report);
+        await expect(docs.confirm({ id, bytes: body.toString("base64") })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        expect(await docs.reserve({ id, acknowledgeRepeat: false })).toBe("reserved");
+        const wrong = Buffer.from(body);
+        wrong[20] = 123;
+        await expect(docs.confirm({ id, bytes: wrong.toString("base64") })).rejects.toMatchObject({ code: "CONFLICT" });
+        const send = () => docs.confirm({ id, bytes: body.toString("base64") });
+        const results = await Promise.all([send(), send()]);
+        expect(results.map(r => r.replay).sort()).toEqual([false, true]);
+        expect(results[0]!.labIds).toEqual(results[1]!.labIds);
+        const reports = await docs.reports({ patientId: plan.patientId });
+        expect(reports).toHaveLength(1);
+        expect(reports[0]?.references[0]?.reference).toBe("see appendix");
+        expect(await caller(outsider!).assistantDocuments.reports({ patientId: plan.patientId })).toEqual([]);
+        const [file] = await ownerDb.select().from(schema.files).where(eq(schema.files.idempotencyKey, id));
+        const stored = await readPrimaryObject(file!.fileKey, { maxBytes: 1024 });
+        expect(stored.status).toBe("available");
+        if (stored.status === "available") expect(Buffer.from(stored.body)).toEqual(body);
+        const again = await docs.preview(report);
+        expect(await docs.reserve({ id: again.id, acknowledgeRepeat: true })).toBe("duplicate");
+        const other = await docs.preview({ ...report, original: { ...original, sha256: createHash("sha256").update(wrong).digest("hex") } });
+        expect(await docs.reserve({ id: other.id, acknowledgeRepeat: false })).toBe("repeat");
+      }
       const stale = await caller().assistantDocuments.preview(plan);
       await ownerDb.update(schema.patients).set({ name: "Changed" }).where(eq(schema.patients.id, patient!.id));
       await expect(caller().assistantDocuments.confirm({ id: stale.id })).rejects.toMatchObject({ code: "CONFLICT" });

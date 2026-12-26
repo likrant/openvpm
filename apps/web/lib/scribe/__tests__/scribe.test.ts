@@ -98,7 +98,7 @@ describe("scribe drafting", () => {
     expect(prompt).toContain("Name: Biscuit\n");
     expect(prompt).toContain("Species: Dog\n");
     expect(prompt).toContain(
-      '"""\nOwner says Biscuit has been limping for two days.\n"""',
+      '"""\n[1] Owner says Biscuit has been limping for two days.\n"""',
     );
 
     const bare = buildScribePrompt({ transcript: "Limping." });
@@ -147,9 +147,9 @@ describe("scribe drafting", () => {
 
   it("returns the parsed sections from the model response", async () => {
     mocks.generateText.mockResolvedValue({
-      text: '```json\n{"subjective":"Limping 2 days","objective":"","assessment":"","plan":"Rest"}\n```',
+      text: '```json\n{"note":{"subjective":"Limping 2 days","objective":"","assessment":"","plan":"Rest"},"evidence":[{"section":"subjective","quote":"Limping 2 days"},{"section":"plan","quote":"Rest"}]}\n```',
     });
-    await expect(draftScribeNote({ transcript: "Limping." })).resolves.toEqual({
+    await expect(draftScribeNote({ transcript: "Limping 2 days. Rest." })).resolves.toEqual({
       subjective: "Limping 2 days",
       objective: "",
       assessment: "",

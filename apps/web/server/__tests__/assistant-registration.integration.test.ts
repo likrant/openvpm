@@ -124,6 +124,33 @@ integration("assistant registration with PostgreSQL and RLS", () => {
       const recovered = await caller().assistantRegistration.confirm({ id: rollback.id, acknowledgeMatches: false });
       expect(recovered.patientId).toBeTruthy();
 
+      const reg = caller().assistantRegistration;
+      const cats = [];
+      for (const firstName of ["Ada", "Eva"]) {
+        const plan = await reg.preview({
+          client: { kind: "new", firstName, lastName: "Example", phone: "+15550100555" },
+          patient: { kind: "new", name: "Barsik", species: "feline" },
+        });
+        cats.push(await reg.confirm({ id: plan.id, acknowledgeMatches: true }));
+      }
+      const matches = await reg.search({ query: "Barsik" });
+      expect(matches.patientMatches.map(row => row.id).sort()).toEqual(cats.map(cat => cat.patientId).sort());
+      const puppy = {
+        client: { kind: "existing" as const, id: cats[1]!.clientId },
+        patient: { kind: "new" as const, name: "PuppyExample", species: "canine" as const },
+      };
+      const cancelled = await reg.preview(puppy);
+      await reg.discard({ id: cancelled.id });
+      expect((await reg.search({ query: "PuppyExample" })).patientMatches).toHaveLength(0);
+      const stalePuppy = await reg.preview(puppy);
+      await db.update(schema.clients).set({ firstName: "Eva Updated" }).where(eq(schema.clients.id, puppy.client.id));
+      await expect(reg.confirm({ id: stalePuppy.id, acknowledgeMatches: true })).rejects.toMatchObject({ code: "CONFLICT" });
+      const fresh = await reg.preview(puppy);
+      const added = await reg.confirm({ id: fresh.id, acknowledgeMatches: true });
+      expect(added.clientId).toBe(puppy.client.id);
+      expect(added.patientId).not.toBe(cats[1]!.patientId);
+      expect((await reg.search({ query: "PuppyExample" })).patientMatches).toHaveLength(1);
+
       const expired = await caller().assistantRegistration.preview({ client: { kind: "new", firstName: "Expired", lastName: "Draft" }, patient: { kind: "none" } });
       await db.update(schema.assistantRegistrationDrafts).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.assistantRegistrationDrafts.id, expired.id));
       await expect(caller().assistantRegistration.confirm({ id: expired.id, acknowledgeMatches: false })).rejects.toMatchObject({ code: "CONFLICT" });

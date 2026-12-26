@@ -1,8 +1,10 @@
+import { clinicalActions } from "./clinical-actions";
 import { z } from "zod";
 import { voiceCommandSchema } from "./voice-command";
 
 /** Model output is a proposal only. It is never executed as a command. */
 export const assistantProposalSchema = z.object({
+  clinical: clinicalActions.optional(),
   navigation: voiceCommandSchema.nullable().optional(),
   reply: z.string().max(4000),
   intent: z.enum(["registration", "visit_note", "other"]),
@@ -24,6 +26,23 @@ export const assistantProposalSchema = z.object({
 }).strict();
 
 export type AssistantProposal = z.infer<typeof assistantProposalSchema>;
+export const handwrittenExample = {
+  clinical: [],
+  navigation: null,
+  reply: "Check the owner and pet matches before creating anything. Please clarify the illegible line.",
+  intent: "other",
+  requestedActions: ["client.find", "patient.find"],
+  owner: { name: "Example", firstName: null, lastName: "Example", phone: null },
+  patient: { name: "Sample", species: null, breed: null, sex: null, age: null },
+  documents: [{
+    fileNumber: 1, type: "consultation", title: "Historical visit",
+    ownerName: "Example", patientName: "Sample", sourceDate: null,
+    findings: [{ label: "Planned follow-up", value: "return Friday", unit: null, reference: null, page: 1 }],
+    uncertainty: ["Illegible line below follow-up"],
+  }],
+  missing: ["Owner phone"], uncertainty: [],
+} satisfies Required<AssistantProposal>;
+
 export const ASSISTANT_TEXT_MAX = 12000;
 export const ASSISTANT_FILE_MAX = 3 * 1024 * 1024;
 export const ASSISTANT_FILES_MAX = 3;
