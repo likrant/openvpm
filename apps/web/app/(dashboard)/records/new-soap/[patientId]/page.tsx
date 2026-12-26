@@ -153,6 +153,9 @@ export default function NewSoapNotePage() {
     ? `/encounters/${encodeURIComponent(appointmentId)}`
     : "/records";
 
+  const [pendingCorrection, setPendingCorrection] = useState(false);
+  const pendingCorrectionRef = useRef(false);
+  const onPendingCorrectionChange = useCallback((pending: boolean) => { pendingCorrectionRef.current = pending; setPendingCorrection(pending); }, []);
   const [subjective, setSubjective] = useState("");
   const [objective, setObjective] = useState("");
   const [assessment, setAssessment] = useState("");
@@ -442,7 +445,7 @@ export default function NewSoapNotePage() {
   }
 
   async function handleFinalize() {
-    if (finalizedElsewhereRef.current) return;
+    if (finalizedElsewhereRef.current || pendingCorrectionRef.current) return;
     if (!appointmentId) {
       toast.error(tr("openAnActiveVisitBeforeFinalizingA"));
       return;
@@ -460,7 +463,7 @@ export default function NewSoapNotePage() {
       return;
     }
     const saved = await persistDraft();
-    if (!saved) return;
+    if (!saved || pendingCorrectionRef.current) return;
     if (
       !window.confirm(
         tr("finalizeThisSOAPNoteTheSignedNote"),
@@ -468,6 +471,7 @@ export default function NewSoapNotePage() {
     ) {
       return;
     }
+    if (pendingCorrectionRef.current) return;
     try {
       const result = await finalizeMutation.mutateAsync({
         patientId: params.patientId,
@@ -969,6 +973,7 @@ export default function NewSoapNotePage() {
         ) : null}
         {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere ? (
           <VisitCorrectionPanel
+            onPendingChange={onPendingCorrectionChange}
             appointmentId={appointmentId}
             patientId={params.patientId}
             note={{ subjective: soapSectionText(subjective), objective: soapSectionText(objective), assessment: soapSectionText(assessment), plan: soapSectionText(plan) }}
@@ -1209,7 +1214,7 @@ export default function NewSoapNotePage() {
               saveState === "saving" ||
               saveState === "error" ||
               saveState === "conflict" ||
-              !canSubmit
+              !canSubmit || pendingCorrection
             }
           >
             <Save className="mr-2 h-4 w-4" />

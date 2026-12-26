@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ConsentNotice, RecordingStatus } from "@/components/scribe/recorder-parts";
@@ -12,13 +12,14 @@ import { useUnsavedChangesGuard } from "@/lib/use-unsaved-changes-guard";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
 import type { VisitCorrection } from "@/lib/scribe/visit-correction";
 
-export function VisitCorrectionPanel({ appointmentId, patientId, note, noteVersion, disabled, onApply }: {
+export function VisitCorrectionPanel({ appointmentId, patientId, note, noteVersion, disabled, onApply, onPendingChange }: {
   appointmentId: string;
   patientId: string;
   note: SoapDraft;
   noteVersion: string;
   disabled: boolean;
   onApply: (changes: VisitCorrection["changes"]) => void;
+  onPendingChange: (pending: boolean) => void;
 }) {
   const t = useTranslations("visitCorrection");
   const locale = useLocale();
@@ -47,6 +48,9 @@ export function VisitCorrectionPanel({ appointmentId, patientId, note, noteVersi
   });
   useUnsavedChangesGuard(recorder.busy || Boolean(instruction.trim()), t("recordingLeave"));
   const correction = trpc.scribe.proposeVisitCorrection.useMutation();
+  const pending = Boolean(instruction.trim()) || recorder.busy || correction.isPending || proposal !== null;
+  useEffect(() => { onPendingChange(pending); }, [onPendingChange, pending]);
+  useEffect(() => () => onPendingChange(false), [onPendingChange]);
   const labels = Object.fromEntries(scribeSections(scribeLanguageForTag(locale)).map((section) => [section.key, section.label]));
   const stale = snapshot !== null && snapshot.version !== noteVersion;
   async function prepare() {
@@ -65,6 +69,7 @@ export function VisitCorrectionPanel({ appointmentId, patientId, note, noteVersi
     <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-label={t("title")}>
       <h3 className="font-semibold">{t("title")}</h3>
       <p className="text-sm text-muted-foreground">{t("description")}</p>
+      <p className="text-sm text-muted-foreground">{t("recoveryNotice")}</p>
       <label className="block text-sm font-medium" htmlFor="visit-correction-instruction">{t("instruction")}</label>
       <textarea id="visit-correction-instruction" value={instruction} disabled={correction.isPending} maxLength={4000} onChange={(event) => { setInstruction(event.target.value); setOverflow(false); setError(""); setProposal(null); }} className="min-h-20 w-full rounded-md border bg-background p-2 text-sm" />
       {consent ? <ConsentNotice onAgree={() => { setConsent(false); void recorder.start(); }} onCancel={() => setConsent(false)} /> : null}
@@ -74,6 +79,8 @@ export function VisitCorrectionPanel({ appointmentId, patientId, note, noteVersi
         <Button type="button" disabled={disabled || overflow || recorder.busy || correction.isPending || !instruction.trim()} onClick={() => void prepare()}>{correction.isPending ? t("preparing") : t("prepare")}</Button>
         {recorder.failed ? <Button type="button" variant="outline" onClick={() => recorder.retry()}>{t("retry")}</Button> : null}
       </div>
+      {pending ? <p role="status" className="text-sm">{t("finishPending")}</p> : null}
+      {pending && (!recorder.busy || recorder.failed) && !correction.isPending ? <Button type="button" variant="ghost" onClick={() => { if (recorder.failed && !window.confirm(t("recordingLeave"))) return; if (recorder.failed) recorder.reset(); setInstruction(""); instructionRef.current = ""; setProposal(null); setSnapshot(null); setError(""); setOverflow(false); }}>{t("clearPending")}</Button> : null}
       {recorder.busy && recorder.status === "idle" ? <p role="status">{t("transcribing")}</p> : null}
       {recorder.error || error ? <p className="text-sm text-destructive" role="alert">{recorder.error || error}</p> : null}
       {proposal && snapshot ? <div className="space-y-3 rounded-md border p-3" aria-live="polite">
