@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { captureSessions, practices } from "@openpims/db";
+import { captureSessions, practices, soapNotes, clinicalRecordCorrections } from "@openpims/db";
 import {
   createRouter,
   protectedProcedure,
@@ -10,7 +10,8 @@ import {
 } from "../trpc";
 import { AgentNotConfiguredError, isAgentConfigured } from "@/lib/agent";
 import { SoapDraftUnavailableError, soapDraftSchema } from "@/lib/ai/soap-draft";
-import { proposeVisitCorrection } from "@/lib/scribe/visit-correction";
+import { proposeVisitCorrection, proposeOwnerSummary } from "@/lib/scribe/visit-correction";
+import { soapSectionText } from "@/lib/records/soap-content";
 import { readHostedAiAccess } from "@/lib/billing/ai-access";
 import type { ModelUsage } from "@/lib/ai/model-usage";
 import {
@@ -476,6 +477,38 @@ export const scribeRouter = createRouter({
       } catch {
         throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not prepare the correction. Try again." });
       }
+    }),
+
+  /** Suggest owner-facing wording from one current signed visit plan. */
+  proposeOwnerSummary: protectedProcedure
+    .use(requireRole("admin", "veterinarian"))
+    .use(requireFeature("agent"))
+    .input(z.object({ appointmentId: z.string().guid(), patientId: z.string().guid(), language: z.enum(SCRIBE_LANGUAGES) }).strict())
+    .mutation(async ({ ctx, input }) => {
+      await assertScribeOpen(ctx);
+      const visit = await findScribeVisit(ctx.db, ctx.practiceId, input.appointmentId);
+      if (!visit || visit.patientId !== input.patientId) throw new TRPCError({ code: "NOT_FOUND", message: "Visit not found for this patient." });
+      const loadPlan = async () => {
+        const rows = await ctx.db.select({ id: soapNotes.id, plan: soapNotes.plan }).from(soapNotes)
+          .leftJoin(clinicalRecordCorrections, and(eq(clinicalRecordCorrections.soapNoteId, soapNotes.id), eq(clinicalRecordCorrections.practiceId, ctx.practiceId)))
+          .where(and(eq(soapNotes.practiceId, ctx.practiceId), eq(soapNotes.patientId, input.patientId), eq(soapNotes.appointmentId, input.appointmentId), eq(soapNotes.status, "finalized"), isNull(soapNotes.deletedAt), isNull(clinicalRecordCorrections.id))).limit(2);
+        if (rows.length !== 1) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Select one current signed visit note before preparing instructions." });
+        const row = rows[0]!;
+        const plan = soapSectionText(row.plan);
+        if (!plan) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The signed visit note has no plan." });
+        return { id: row.id, plan };
+      };
+      const source = await loadPlan();
+      await assertMayCallProvider(ctx, { name: "scribe-owner-summary", perMinute: DRAFT_RATE_LIMIT, message: "Too many requests. Wait a minute and try again.", unit: "ai_action" });
+      let model: ModelUsage | null = null;
+      let proposal;
+      try { proposal = await proposeOwnerSummary(source.plan, input.language, { onUsage: usage => { model = usage; } }); }
+      catch { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not prepare owner instructions." }); }
+      await recordScribeDraftUsage(ctx, { fromRecording: false, model });
+      const latest = await loadPlan();
+      if (latest.id !== source.id || latest.plan !== source.plan) throw new TRPCError({ code: "CONFLICT", message: "The signed source changed. Prepare the instructions again." });
+      await recordScribeAudit(ctx, "drafted", { ownerSummary: 1 }, visit.id);
+      return { ...proposal, sourcePlan: source.plan, sourceId: source.id };
     }),
 
   /** Throw away the visit's transcript and stop any phone recording. */

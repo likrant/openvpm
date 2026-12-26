@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { clearVoiceCommand, dispatchVoiceCommand, hasUnsavedVoiceForm } from "@/lib/assistant/voice-handoff";
+import { clearVoiceCommand, dispatchVoiceCommand, hasUnsavedVoiceForm, setAssistantDocumentPending } from "@/lib/assistant/voice-handoff";
 import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { Camera, FilePlus2, MessageSquarePlus, Mic, Send, Sparkles, Square, X } from "lucide-react";
@@ -30,6 +30,29 @@ function fileBase64(file: File): Promise<string> {
   });
 }
 
+function DocumentSourcePreview({ files }: { files: File[] }) {
+  const t = useTranslations("floatingAssistant");
+  const [index, setIndex] = useState(0);
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
+  const selected = files[index] ?? files[0];
+  useEffect(() => {
+    if (!selected) { setPreview(null); return; }
+    const objectUrl = URL.createObjectURL(selected);
+    setPreview({ file: selected, url: objectUrl });
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [selected]);
+  if (!selected) return null;
+  const url = preview?.file === selected ? preview.url : null;
+  return <section className="space-y-2 rounded-lg border p-3 text-sm" aria-label={t("sourcePreviewTitle")}>
+    <h3 className="font-semibold">{t("sourcePreviewTitle")}</h3>
+    <p>{t("sourcePreviewWarning")}</p>
+    <label className="block">{t("sourcePreviewChoose")}<select className="block w-full rounded border bg-background p-1" value={String(files.indexOf(selected))} onChange={event => setIndex(Number(event.target.value))}>{files.map((file, i) => <option key={i} value={String(i)}>{i + 1} · {file.name}</option>)}</select></label>
+    {url && selected.type.startsWith("image/") ? <img src={url} alt={t("sourcePreviewTitle")} className="max-h-96 w-full object-contain" /> : null}
+    {url && selected.type === "application/pdf" ? <a href={url} target="_blank" rel="noopener noreferrer" className="underline">{t("sourcePreviewPdf")}</a> : null}
+    <p className="text-xs text-muted-foreground">{t("sourcePreviewMemory")}</p>
+  </section>;
+}
+
 export function FloatingAssistant() {
   const { data: session } = useSession();
   if (session?.user?.role !== "admin" && session?.user?.role !== "veterinarian") return null;
@@ -38,6 +61,7 @@ export function FloatingAssistant() {
 
 function AssistantPanel({ userId }: { userId: string }) {
   const t = useTranslations("floatingAssistant");
+  const appointmentStatus = useTranslations("schedule.status");
   const speciesLabel = useTranslations("species");
   const locale = useLocale();
   const pathname = usePathname();
@@ -49,11 +73,17 @@ function AssistantPanel({ userId }: { userId: string }) {
   const [registrationActive, setRegistrationActive] = useState(false);
   const [documentActive, setDocumentActive] = useState(false);
   const reviewActive = registrationActive || documentActive;
+  useEffect(() => { setAssistantDocumentPending(documentActive); return () => setAssistantDocumentPending(false); }, [documentActive]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
   const [patientContextId, setPatientContextId] = useState<string | null>(null);
   const selectChatPatient = trpc.assistantChats.selectPatient.useMutation();
   const selectedPatient = trpc.patients.getById.useQuery({ id: patientContextId ?? "00000000-0000-4000-8000-000000000000" }, { enabled: !!patientContextId, retry: false });
+  const [showVisits, setShowVisits] = useState(false);
+  const patientVisits = trpc.appointments.listByPatient.useQuery({ patientId: patientContextId ?? "00000000-0000-4000-8000-000000000000", limit: 20 }, { enabled: open && showVisits && !!patientContextId && !!selectedPatient.data, retry: false });
+  const [visitSearchOpen, setVisitSearchOpen] = useState(false);
+  const [visitSearchText, setVisitSearchText] = useState("");
+  const visitSearch = trpc.assistantRegistration.search.useMutation();
   const [showHistory, setShowHistory] = useState(false);
   const loadedChat = useRef<string | null>(null);
   const chatStorageKey = `assistant-chat:${userId}`;
@@ -62,7 +92,7 @@ function AssistantPanel({ userId }: { userId: string }) {
   const deleteChat = trpc.assistantChats.delete.useMutation();
   const chatUtils = trpc.useUtils();
   useEffect(() => { try { setChatId(sessionStorage.getItem(chatStorageKey)); } catch {} }, [chatStorageKey]);
-  function selectChat(id: string | null) { clearVoiceCommand(); loadedChat.current = null; setPatientContextId(null); setChatId(id); try { if (id) sessionStorage.setItem(chatStorageKey, id); else sessionStorage.removeItem(chatStorageKey); } catch {} }
+  function selectChat(id: string | null) { setDocumentSources([]); clearVoiceCommand(); loadedChat.current = null; setPatientContextId(null); setChatId(id); try { if (id) sessionStorage.setItem(chatStorageKey, id); else sessionStorage.removeItem(chatStorageKey); } catch {} }
   function canSwitch() { return !(text.trim() || files.length || hasUnsavedVoiceForm()) || window.confirm(t("chatDiscardInput")); }
   function newChat() {
     if (reviewActive || recorder.busy || prepare.isPending || !canSwitch()) return;
@@ -71,6 +101,7 @@ function AssistantPanel({ userId }: { userId: string }) {
   const [hasDocuments, setHasDocuments] = useState(false);
   const [identityReviewRequired, setIdentityReviewRequired] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const [documentSources, setDocumentSources] = useState<File[]>([]);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
@@ -162,6 +193,7 @@ function AssistantPanel({ userId }: { userId: string }) {
       const context = pathname === "/clients/new" ? "client_new" : pathname === "/patients/new" ? "patient_new" : pathname === "/records" ? "records" : "other";
       const result = await prepare.mutateAsync({ text: current, context, language: scribeLanguageForTag(locale), files: attachments, history, patientContextId, ...(chatId ? { chatId } : {}) });
       const p = result.proposal;
+      if (files.length > 0) setDocumentSources(files);
       setHasDocuments(value => value || files.length > 0);
       setIdentityReviewRequired(separateIdentities || result.identityReviewRequired);
       setProposal(p);
@@ -201,12 +233,36 @@ function AssistantPanel({ userId }: { userId: string }) {
         </div>
         <p className="text-xs text-muted-foreground">{t("chatNewHint")}</p>
       </div>
-      {patientContextId && <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs"><span>{t("contextPatient")}: {selectedPatient.data?.name ?? (selectedPatient.isLoading ? t("regLoading") : t("contextPatientUnavailable"))}</span><button type="button" className="underline" onClick={() => choosePatient(null)}>{t("contextPatientClear")}</button></div>}
-      {showHistory && <div className="max-h-44 overflow-y-auto border-b p-2 text-sm"><p>{t("chatRetention")}</p>{chatList.isLoading && <p>{t("regLoading")}</p>}{chatList.error && <p role="alert">{t("requestError")}</p>}{chatList.data?.map(item => <div key={item.id} className="flex gap-2 py-1"><button type="button" className="min-w-0 flex-1 truncate text-left underline" onClick={() => { if (!canSwitch()) return; setText(""); setFiles([]); setMessages([]); setProposal(null); selectChat(item.id); setShowHistory(false); }}>{item.title || t("documentSent")}</button><button type="button" className="underline" disabled={deleteChat.isPending} onClick={async () => { if (!window.confirm(t("chatDeleteConfirm"))) return; try { await deleteChat.mutateAsync({ id: item.id }); if (chatId === item.id) { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); } await chatList.refetch(); } catch { setError(t("requestError")); } }}>{t("remove")}</button></div>)}</div>}
+      {patientContextId && <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs"><span>{t("contextPatient")}: {selectedPatient.data?.name ?? (selectedPatient.isLoading ? t("regLoading") : t("contextPatientUnavailable"))}</span><button type="button" className="underline disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => choosePatient(null)}>{t("contextPatientClear")}</button></div>}
+      <div className="border-b px-3 py-2 text-sm">
+        <button type="button" className="underline" aria-expanded={visitSearchOpen} disabled={reviewActive} onClick={() => setVisitSearchOpen(value => !value)}>{t("regSearch")}</button>
+        {visitSearchOpen && <div className="space-y-2 pt-2">
+          <label className="block">{t("regSearch")}<input className="mt-1 w-full rounded border bg-background p-1" value={visitSearchText} maxLength={128} onChange={event => setVisitSearchText(event.target.value)} /></label>
+          <button type="button" className="rounded border px-2 py-1 disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending || visitSearchText.trim().length < 2 || visitSearch.isPending} onClick={() => visitSearch.mutate({ query: visitSearchText.trim() })}>{t("regSearch")}</button>
+          {visitSearch.isPending && <p role="status">{t("regSearching")}</p>}
+          {visitSearch.isError && <p role="alert">{t("requestError")}</p>}
+          <div className="max-h-40 space-y-1 overflow-y-auto">{visitSearch.variables?.query === visitSearchText.trim() && visitSearch.data?.patientMatches.map(patient => <button type="button" key={patient.id} className="block w-full rounded border p-2 text-left disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => { choosePatient(patient.id); setShowVisits(true); setVisitSearchOpen(false); setVisitSearchText(""); visitSearch.reset(); }}>{patient.name} · {patient.firstName} {patient.lastName} · {speciesLabel(patient.species)} {patient.breed} {patient.dob} · {patient.status}</button>)}</div>
+        </div>}
+      </div>
+      {patientContextId && selectedPatient.data && <div className="border-b px-3 py-2 text-sm">
+        <div className="flex flex-wrap gap-3"><button type="button" className="underline" aria-expanded={showVisits} onClick={() => setShowVisits(value => !value)}>{t("visitShow")}</button>
+          <a className="underline" href={`/schedule?assistantPatientId=${encodeURIComponent(patientContextId)}`} onClick={event => { if ((reviewActive || recorder.busy || prepare.isPending || text.trim() || files.length > 0) && !window.confirm(t("visitLeaveConfirm"))) event.preventDefault(); }}>{t("visitNew")}</a></div>
+        {showVisits && <div className="max-h-40 space-y-2 overflow-y-auto pt-2">
+          {patientVisits.isLoading && <p role="status">{t("regLoading")}</p>}
+          {patientVisits.error && <p role="alert">{t("visitLoadError")}</p>}
+          {patientVisits.data?.length === 0 && <p>{t("visitNone")}</p>}
+          {patientVisits.data?.map(visit => <a key={visit.id} className="block rounded border p-2 underline" href={`/encounters/${visit.id}`} onClick={event => {
+            if ((reviewActive || recorder.busy || prepare.isPending || text.trim() || files.length > 0) && !window.confirm(t("visitLeaveConfirm"))) event.preventDefault();
+          }}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(visit.startTime))} · {visit.typeName || t("visitDefault")} · {appointmentStatus(visit.status)}</a>)}
+          <p className="text-xs text-muted-foreground">{t("visitLimit")}</p>
+        </div>}
+      </div>}
+      {showHistory && <div className="max-h-44 overflow-y-auto border-b p-2 text-sm"><p>{t("chatRetention")}</p>{chatList.isLoading && <p>{t("regLoading")}</p>}{chatList.error && <p role="alert">{t("requestError")}</p>}{chatList.data?.map(item => <div key={item.id} className="flex gap-2 py-1"><button type="button" className="min-w-0 flex-1 truncate text-left underline disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => { if (reviewActive || recorder.busy || prepare.isPending || !canSwitch()) return; setText(""); setFiles([]); setMessages([]); setProposal(null); selectChat(item.id); setShowHistory(false); }}>{item.title || t("documentSent")}</button><button type="button" className="underline disabled:opacity-50" disabled={deleteChat.isPending || reviewActive || recorder.busy || prepare.isPending} onClick={async () => { if (reviewActive || recorder.busy || prepare.isPending || !window.confirm(t("chatDeleteConfirm"))) return; try { await deleteChat.mutateAsync({ id: item.id }); if (chatId === item.id) { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); } await chatList.refetch(); } catch { setError(t("requestError")); } }}>{t("remove")}</button></div>)}</div>}
       <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
         {messages.map((m, i) => <div key={i} className={`whitespace-pre-wrap rounded-lg p-3 text-sm ${m.role === "user" ? "ml-6 bg-primary text-primary-foreground" : "mr-6 bg-muted"}`}>{m.content}</div>)}
         {prepare.isPending && <p className="text-sm">{t("thinking")}</p>}
+        {documentSources.length > 0 && <DocumentSourcePreview files={documentSources} />}
         <DocumentReview proposal={proposal} userId={userId} onDraftActive={setDocumentActive} inputBusy={registrationActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
         <RegistrationReview recoveryOnly proposal={proposal} userId={userId} onDraftActive={setRegistrationActive} onStartNew={() => { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); }} inputBusy={documentActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
       </div>
@@ -223,13 +279,13 @@ function AssistantPanel({ userId }: { userId: string }) {
           <span aria-hidden="true" className="font-mono text-xs tabular-nums">{Math.floor(recorder.elapsedSeconds / 60)}:{String(recorder.elapsedSeconds % 60).padStart(2, "0")}</span>
         </div>}
         {!recording && recorder.busy && <p role="status" className="text-xs text-primary">{t("transcribing")}</p>}
-        <textarea disabled={reviewActive} value={text} onChange={event => setText(event.target.value)} maxLength={12000} rows={3} placeholder={t("placeholder")} className="w-full resize-none rounded-md border border-input bg-background p-2 text-sm" />
+        <textarea disabled={reviewActive || prepare.isPending} value={text} onChange={event => setText(event.target.value)} maxLength={12000} rows={3} placeholder={t("placeholder")} className="w-full resize-none rounded-md border border-input bg-background p-2 text-sm" />
         <div className="flex items-center gap-2">
           <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,application/pdf" multiple onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
           <input ref={cameraInput} hidden type="file" accept="image/jpeg,image/png" capture="environment" onChange={e => { addFiles(e.target.files); e.target.value = ""; }} />
-          <button type="button" aria-label={t("attach")} title={t("attach")} className="rounded-md border p-2 disabled:opacity-50" disabled={reviewActive} onClick={() => fileInput.current?.click()}><FilePlus2 className="h-5 w-5" /></button>
-          <button type="button" aria-label={t("camera")} title={t("camera")} className="rounded-md border p-2 disabled:opacity-50" disabled={reviewActive} onClick={() => cameraInput.current?.click()}><Camera className="h-5 w-5" /></button>
-          <button type="button" aria-label={recording ? t("stop") : t("start")} title={recording ? t("stop") : t("start")} className={`rounded-full p-3 text-primary-foreground disabled:opacity-50 ${recording ? "bg-red-600" : "bg-primary"}`} disabled={reviewActive || (!recording && (!availability.data?.enabled || !availability.data?.canRecord || recorder.busy))} onClick={() => { if (recording) { setAutoSend(true); recorder.stop(); } else { setAutoSend(false); void recorder.start(); } }}>{recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
+          <button type="button" aria-label={t("attach")} title={t("attach")} className="rounded-md border p-2 disabled:opacity-50" disabled={reviewActive || prepare.isPending} onClick={() => fileInput.current?.click()}><FilePlus2 className="h-5 w-5" /></button>
+          <button type="button" aria-label={t("camera")} title={t("camera")} className="rounded-md border p-2 disabled:opacity-50" disabled={reviewActive || prepare.isPending} onClick={() => cameraInput.current?.click()}><Camera className="h-5 w-5" /></button>
+          <button type="button" aria-label={recording ? t("stop") : t("start")} title={recording ? t("stop") : t("start")} className={`rounded-full p-3 text-primary-foreground disabled:opacity-50 ${recording ? "bg-red-600" : "bg-primary"}`} disabled={reviewActive || prepare.isPending || (!recording && (!availability.data?.enabled || !availability.data?.canRecord || recorder.busy))} onClick={() => { if (recording) { setAutoSend(true); recorder.stop(); } else { setAutoSend(false); void recorder.start(); } }}>{recording ? <Square className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
           <button type="button" aria-label={t("send")} className="ml-auto rounded-md bg-primary p-2 text-primary-foreground disabled:opacity-50" disabled={prepare.isPending || recorder.busy || reviewActive || (!!chatId && (chat.isLoading || !!chat.error)) || (!text.trim() && !files.length)} onClick={() => void send()}><Send className="h-5 w-5" /></button>
         </div>
       </div>

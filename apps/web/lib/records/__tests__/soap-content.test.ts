@@ -24,3 +24,16 @@ describe("SOAP content helpers", () => {
     ).toBe(true);
   });
 });
+
+
+describe("owner handoff source", () => {
+  it("uses only an unambiguous current finalized note from the selected visit", async () => {
+    const { uniqueSignedVisitPlan } = await import("../soap-content");
+    const note = { appointmentId: "visit-a", status: "finalized", correctionAction: null, plan: "<p>Rest &amp; review</p>" };
+    expect(uniqueSignedVisitPlan([note], "visit-a")).toBe("Rest & review");
+    expect(uniqueSignedVisitPlan([note], "visit-b")).toBe("");
+    expect(uniqueSignedVisitPlan([{ ...note, status: "draft" }], "visit-a")).toBe("");
+    expect(uniqueSignedVisitPlan([{ ...note, correctionAction: "void" }], "visit-a")).toBe("");
+    expect(uniqueSignedVisitPlan([note, { ...note, plan: "Different plan" }], "visit-a")).toBe("");
+  });
+});
