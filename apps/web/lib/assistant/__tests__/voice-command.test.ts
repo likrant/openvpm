@@ -3,6 +3,13 @@ import { authorizeVoiceCommand, voiceCommandSchema, voicePatientSexForForm } fro
 import { mergeVoiceFields } from "../voice-handoff";
 const command = { kind: "patient_search" as const, query: "Джек", species: "canine" as const, sex: "male" as const, scheduleScope: null, client: { firstName: null, lastName: null, phone: null, email: null, address: null, city: null }, patient: { name: null, breed: null, color: null, microchipNumber: null, dob: null } };
 describe("voice command boundaries", () => {
+  it("never derives a date of birth from age or the visit date", () => {
+    const fill = { ...command, kind: "patient_new" as const, patient: { ...command.patient, dob: "2024-01-02" } };
+    const date = (text: string) => authorizeVoiceCommand(fill, "admin", "other", false, text)?.patient.dob;
+    expect(date("Two years old")).toBeNull();
+    expect(date("Прийом 2024-01-02")).toBeNull();
+    expect(date("Дата народження: 2024-01-02")).toBe("2024-01-02");
+  });
   it("only accepts supported actions and patient filters", () => {
     expect(voiceCommandSchema.parse(command).query).toBe("Джек");
     expect(voiceCommandSchema.safeParse({ ...command, kind: "delete_patient" }).success).toBe(false);

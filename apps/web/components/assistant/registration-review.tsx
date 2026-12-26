@@ -54,7 +54,7 @@ export function RegistrationReview({ proposal, userId, onDraftActive, onStartNew
   useEffect(() => { const timer = window.setTimeout(() => setDebounced(query.trim()), 350); return () => window.clearTimeout(timer); }, [query]);
   useEffect(() => { onDraftActive(Boolean(draftId) && draft.data?.status !== "completed" && draft.data?.status !== "expired"); }, [draftId, draft.data?.status, onDraftActive]);
   useEffect(() => {
-    if (!proposal || draftId) return;
+    if (recoveryOnly || !proposal || draftId) return;
     const previous = previousSuggestions.current;
     const next = { firstName: proposal.owner.firstName ?? "", lastName: proposal.owner.lastName ?? "", phone: proposal.owner.phone ?? "", petName: proposal.patient.name ?? "", breed: proposal.patient.breed ?? "" };
     setFirstName(value => mergeSuggestion(value, previous.firstName, next.firstName));
@@ -64,7 +64,7 @@ export function RegistrationReview({ proposal, userId, onDraftActive, onStartNew
     setBreed(value => mergeSuggestion(value, previous.breed, next.breed));
     previousSuggestions.current = next;
     setQuery(value => value || proposal.owner.name || proposal.patient.name || "");
-  }, [proposal, draftId]);
+  }, [proposal, draftId, recoveryOnly]);
 
   function remember(id: string | null) {
     setDraftId(id);

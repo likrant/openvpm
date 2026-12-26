@@ -1,5 +1,7 @@
 "use client";
 
+import { visitGuide, wantsVisitReview } from "@/lib/assistant/visit-guide";
+import { scribeDocumentLanguage } from "@/lib/scribe/language";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { clearVoiceCommand, dispatchVoiceCommand, hasUnsavedVoiceForm, setAssistantDocumentPending } from "@/lib/assistant/voice-handoff";
@@ -81,6 +83,12 @@ function AssistantPanel({ userId }: { userId: string }) {
   const selectedPatient = trpc.patients.getById.useQuery({ id: patientContextId ?? "00000000-0000-4000-8000-000000000000" }, { enabled: !!patientContextId, retry: false });
   const [showVisits, setShowVisits] = useState(false);
   const patientVisits = trpc.appointments.listByPatient.useQuery({ patientId: patientContextId ?? "00000000-0000-4000-8000-000000000000", limit: 20 }, { enabled: open && showVisits && !!patientContextId && !!selectedPatient.data, retry: false });
+  const [visitId, setVisitId] = useState<string | null>(null);
+  const visitKey = JSON.stringify(["assistant-visit", userId, chatId, patientContextId]);
+  useEffect(() => {
+    try { setVisitId(sessionStorage.getItem(visitKey)); } catch { setVisitId(null); }
+  }, [visitKey]);
+  const guide = visitGuide(patientVisits.data, visitId, patientVisits.isFetching || patientVisits.isError);
   const [visitSearchOpen, setVisitSearchOpen] = useState(false);
   const [visitSearchText, setVisitSearchText] = useState("");
   const visitSearch = trpc.assistantRegistration.search.useMutation();
@@ -91,8 +99,13 @@ function AssistantPanel({ userId }: { userId: string }) {
   const chat = trpc.assistantChats.get.useQuery({ id: chatId ?? "00000000-0000-4000-8000-000000000000" }, { enabled: !!chatId, retry: false });
   const deleteChat = trpc.assistantChats.delete.useMutation();
   const chatUtils = trpc.useUtils();
-  useEffect(() => { try { setChatId(sessionStorage.getItem(chatStorageKey)); } catch {} }, [chatStorageKey]);
-  function selectChat(id: string | null) { setDocumentSources([]); clearVoiceCommand(); loadedChat.current = null; setPatientContextId(null); setChatId(id); try { if (id) sessionStorage.setItem(chatStorageKey, id); else sessionStorage.removeItem(chatStorageKey); } catch {} }
+  useEffect(() => { try { const restored = sessionStorage.getItem(chatStorageKey);
+    setChatId(restored);
+    if (!restored) {
+      const patient = sessionStorage.getItem(chatStorageKey + "-patient");
+      if (patient && /^[a-f0-9-]{36}$/i.test(patient)) { setPatientContextId(patient); setShowVisits(true); }
+    } } catch {} }, [chatStorageKey]);
+  function selectChat(id: string | null) { setDocumentSources([]); clearVoiceCommand(); loadedChat.current = null; setPatientContextId(null); setChatId(id); try { sessionStorage.removeItem(chatStorageKey + "-patient"); if (id) sessionStorage.setItem(chatStorageKey, id); else sessionStorage.removeItem(chatStorageKey); } catch {} }
   function canSwitch() { return !(text.trim() || files.length || hasUnsavedVoiceForm()) || window.confirm(t("chatDiscardInput")); }
   function newChat() {
     if (reviewActive || recorder.busy || prepare.isPending || !canSwitch()) return;
@@ -112,7 +125,7 @@ function AssistantPanel({ userId }: { userId: string }) {
   transcribeRef.current = transcribe.mutateAsync;
   const recorder = useScribeRecorder({
     transcribe: useCallback(async ({ clientKey: _key, ...input }) => {
-      try { return await transcribeRef.current(input); } catch (problem) { rethrowForRecorder(problem); }
+      try { return await transcribeRef.current({ ...input, language: scribeDocumentLanguage() }); } catch (problem) { rethrowForRecorder(problem); }
     }, []),
     onText: useCallback((part: string) => setText(current => [current, part].filter(Boolean).join(" ").slice(0, 12000)), []),
   });
@@ -120,6 +133,13 @@ function AssistantPanel({ userId }: { userId: string }) {
 
   function choosePatient(id: string | null) {
     setPatientContextId(id);
+    setShowVisits(Boolean(id));
+    if (!chatId) {
+      try {
+        if (id) sessionStorage.setItem(chatStorageKey + "-patient", id);
+        else sessionStorage.removeItem(chatStorageKey + "-patient");
+      } catch { /* No storage available. */ }
+    }
     if (chatId) selectChatPatient.mutate({ id: chatId, patientId: id }, { onError: () => setError(t("contextPatientError")) });
   }
   const choosePatientRef = useRef(choosePatient); choosePatientRef.current = choosePatient;
@@ -175,6 +195,7 @@ function AssistantPanel({ userId }: { userId: string }) {
     ]));
     setProposal(turns.at(-1)?.proposal ?? null);
     setPatientContextId(turns.at(-1)?.patientContextId ?? null);
+    setShowVisits(Boolean(turns.at(-1)?.patientContextId));
     setHasDocuments(turns.some(turn => turn.hadAttachments));
     setIdentityReviewRequired(turns.some(turn => turn.identityReviewRequired));
 
@@ -202,6 +223,17 @@ function AssistantPanel({ userId }: { userId: string }) {
       void chatUtils.assistantChats.list.invalidate();
       setMessages(previous => [...previous, { role: "user", content: [current, ...files.map(f => f.name)].filter(Boolean).join("\n"), history: current || t("documentSent") }, { role: "assistant", content: summary, history: JSON.stringify({ ...p, identityReviewRequired: result.identityReviewRequired }) }]);
       setText(""); setFiles([]);
+      // Registration and source review share this chat. Keep both reviews
+      // visible until the clinician explicitly chooses a destination.
+      if (files.length || separateIdentities || result.identityReviewRequired ||
+          (p.intent === "registration" && context === "other" && p.patient.name && (p.owner.name || p.owner.phone || p.owner.firstName))) return;
+      if (result.navigation?.kind === "patient_search" && result.navigation.query && wantsVisitReview(current)) {
+        const query = result.navigation.query.trim();
+        setVisitSearchText(query);
+        setVisitSearchOpen(true);
+        if (query.length >= 2) visitSearch.mutate({ query });
+        return;
+      }
       if (result.navigation) {
         const command = result.navigation;
         const recordTab = command.record?.type === "prescription" ? "prescriptions" : command.record?.type === "vaccination" ? "vaccinations" : "procedures";
@@ -233,7 +265,7 @@ function AssistantPanel({ userId }: { userId: string }) {
         </div>
         <p className="text-xs text-muted-foreground">{t("chatNewHint")}</p>
       </div>
-      {patientContextId && <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs"><span>{t("contextPatient")}: {selectedPatient.data?.name ?? (selectedPatient.isLoading ? t("regLoading") : t("contextPatientUnavailable"))}</span><button type="button" className="underline disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => choosePatient(null)}>{t("contextPatientClear")}</button></div>}
+      {patientContextId && <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs"><span>{t("contextPatient")}: {selectedPatient.data ? [selectedPatient.data.name, selectedPatient.data.clientFirstName, selectedPatient.data.clientLastName].filter(Boolean).join(" · ") : (selectedPatient.isLoading ? t("regLoading") : t("contextPatientUnavailable"))}</span><button type="button" className="underline disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => choosePatient(null)}>{t("contextPatientClear")}</button></div>}
       <div className="border-b px-3 py-2 text-sm">
         <button type="button" className="underline" aria-expanded={visitSearchOpen} disabled={reviewActive} onClick={() => setVisitSearchOpen(value => !value)}>{t("regSearch")}</button>
         {visitSearchOpen && <div className="space-y-2 pt-2">
@@ -246,13 +278,22 @@ function AssistantPanel({ userId }: { userId: string }) {
       </div>
       {patientContextId && selectedPatient.data && <div className="border-b px-3 py-2 text-sm">
         <div className="flex flex-wrap gap-3"><button type="button" className="underline" aria-expanded={showVisits} onClick={() => setShowVisits(value => !value)}>{t("visitShow")}</button>
-          <a className="underline" href={`/schedule?assistantPatientId=${encodeURIComponent(patientContextId)}`} onClick={event => { if ((reviewActive || recorder.busy || prepare.isPending || text.trim() || files.length > 0) && !window.confirm(t("visitLeaveConfirm"))) event.preventDefault(); }}>{t("visitNew")}</a></div>
+          {showVisits && guide.maySchedule && <a className="underline" href={`/schedule?assistantPatientId=${encodeURIComponent(patientContextId)}`} onClick={event => { if ((reviewActive || recorder.busy || prepare.isPending || text.trim() || files.length > 0) && !window.confirm(t("visitLeaveConfirm"))) event.preventDefault(); }}>{t("visitNew")}</a>}</div>
         {showVisits && <div className="max-h-40 space-y-2 overflow-y-auto pt-2">
+          {guide.needsChoice && <p role="status">{t("visitChoose")}</p>}
+          {guide.selected && <p className="font-semibold">{t("visitDefault")} · {new Date(guide.selected.startTime).toLocaleString(locale)} · {appointmentStatus(guide.selected.status)}</p>}
+          {guide.previous && <Link className="underline" href={"/encounters/" + guide.previous.id} onClick={event => {
+            if ((reviewActive || recorder.busy || prepare.isPending || text.trim() || files.length > 0) && !window.confirm(t("visitLeaveConfirm"))) event.preventDefault();
+          }}>{t("visitPrevious")}</Link>}
           {patientVisits.isLoading && <p role="status">{t("regLoading")}</p>}
           {patientVisits.error && <p role="alert">{t("visitLoadError")}</p>}
           {patientVisits.data?.length === 0 && <p>{t("visitNone")}</p>}
           {patientVisits.data?.map(visit => <a key={visit.id} className="block rounded border p-2 underline" href={`/encounters/${visit.id}`} onClick={event => {
             if ((reviewActive || recorder.busy || prepare.isPending || text.trim() || files.length > 0) && !window.confirm(t("visitLeaveConfirm"))) event.preventDefault();
+            if (!event.defaultPrevented) {
+              setVisitId(visit.id);
+              try { sessionStorage.setItem(visitKey, visit.id); } catch { /* Keep in memory. */ }
+            }
           }}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(visit.startTime))} · {visit.typeName || t("visitDefault")} · {appointmentStatus(visit.status)}</a>)}
           <p className="text-xs text-muted-foreground">{t("visitLimit")}</p>
         </div>}
@@ -264,7 +305,10 @@ function AssistantPanel({ userId }: { userId: string }) {
         {prepare.isPending && <p className="text-sm">{t("thinking")}</p>}
         {documentSources.length > 0 && <DocumentSourcePreview files={documentSources} />}
         <DocumentReview proposal={proposal} userId={userId} onDraftActive={setDocumentActive} inputBusy={registrationActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
-        <RegistrationReview recoveryOnly proposal={proposal} userId={userId} onDraftActive={setRegistrationActive} onStartNew={() => { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); }} inputBusy={documentActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
+        <RegistrationReview
+          key={JSON.stringify([chatId, identityReviewRequired])}
+          recoveryOnly={identityReviewRequired || !proposal || (proposal.intent !== "registration" && !proposal.documents.length)}
+          proposal={identityReviewRequired ? null : proposal} userId={userId} onDraftActive={setRegistrationActive} onStartNew={() => { selectChat(null); setMessages([]); setProposal(null); setHasDocuments(false); setIdentityReviewRequired(false); }} inputBusy={documentActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
       </div>
       <div className="space-y-2 border-t border-border p-3">
         <p className="text-xs text-muted-foreground">{reviewActive && `${t("regFinishFirst")} `}{t("previewOnly")} <Link href="/forms" className="underline" onClick={() => setOpen(false)}>{t("openForms")}</Link></p>

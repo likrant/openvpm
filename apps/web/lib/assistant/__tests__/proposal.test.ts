@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { assistantProposalSchema, decodeAssistantFile, ASSISTANT_FILE_MAX, proposedActions, documentDestination, multipleDocumentIdentities, clearCombinedIdentity, hasIncompleteDocumentCoverage } from "../proposal";
+import { handwrittenExample, assistantProposalSchema, decodeAssistantFile, ASSISTANT_FILE_MAX, proposedActions, documentDestination, multipleDocumentIdentities, clearCombinedIdentity, hasIncompleteDocumentCoverage } from "../proposal";
 
 describe("assistant proposal boundary", () => {
+  it("keeps historical instructions in the report, without executing registration", () => {
+    const parsed = assistantProposalSchema.parse(handwrittenExample);
+    expect(parsed.navigation).toBeNull();
+    expect(parsed.requestedActions).toEqual(["client.find", "patient.find"]);
+    expect(parsed.documents[0]?.uncertainty).toHaveLength(1);
+    expect(clearCombinedIdentity(parsed).patient.name).toBeNull();
+  });
   const proposal = { reply: "Review", intent: "registration", requestedActions: ["client.create", "patient.create"], owner: { name: null, firstName: null, lastName: null, phone: null }, patient: { name: "Мокс", species: "dog", breed: null, sex: null, age: "2 years" }, documents: [], missing: [], uncertainty: [] };
   it("accepts a bounded structured proposal with unknown values", () => {
     expect(assistantProposalSchema.parse(proposal).patient.age).toBe("2 years");
