@@ -1,11 +1,18 @@
 import { describe, it, expect } from "vitest";
 import {
+  CLINIC_CURRENCIES,
   formatCurrency,
   formatDate,
   regulatoryFramework,
   regionDefaults,
   localeForCountry,
 } from "../format";
+test("supports display currencies without enabling card payments", () => {
+  for (const currency of ["uah", "ron", "mdl"]) {
+    expect(CLINIC_CURRENCIES).toContain(currency);
+    expect(formatCurrency("1234.56", currency, "US")).toContain(currency.toUpperCase());
+  }
+});
 
 describe("formatCurrency", () => {
   it("formats USD with a dollar sign", () => {
@@ -46,6 +53,16 @@ describe("formatCurrency", () => {
     expect(formatCurrency(null)).toContain("0");
     expect(formatCurrency(undefined)).toContain("0");
     expect(formatCurrency("not-a-number")).toContain("0");
+  });
+});
+
+describe("new regional currency defaults", () => {
+  it.each([
+    ["UA", "uah", "Europe/Kyiv"],
+    ["RO", "ron", "Europe/Bucharest"],
+    ["MD", "mdl", "Europe/Chisinau"],
+  ])("%s selects %s", (country, currency, timezone) => {
+    expect(regionDefaults(country)).toMatchObject({ currency, timezone });
   });
 });
 

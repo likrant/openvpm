@@ -59,7 +59,7 @@ import {
 import { useWelcome } from "@/components/welcome/welcome-provider";
 import { cn, isValidEmail } from "@/lib/utils";
 import { toast } from "sonner";
-import { regionDefaults } from "@/lib/locale/format";
+import { CLINIC_CURRENCIES, regionDefaults } from "@/lib/locale/format";
 import {
   supportsInvoiceCardCurrency,
   UNSUPPORTED_INVOICE_CARD_CURRENCY_MESSAGE,
@@ -184,7 +184,6 @@ const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "billing", label: "Plan & Billing", icon: CreditCard },
 ];
 
-const CURRENCIES = ["usd", "gbp", "eur", "cad", "aud", "jpy", "mxn"];
 
 const PRESET_COLORS = [
   "#0d9488",
@@ -804,7 +803,7 @@ function PracticeInfoTab() {
                   value={current.currency}
                   onChange={(e) => handleChange("currency", e.target.value)}
                 >
-                  {CURRENCIES.map((c) => (
+                  {CLINIC_CURRENCIES.map((c) => (
                     <option key={c} value={c}>
                       {c.toUpperCase()}
                     </option>
