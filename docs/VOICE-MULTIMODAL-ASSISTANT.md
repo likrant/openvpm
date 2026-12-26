@@ -100,3 +100,11 @@ The audio model receives the interface language as a hint. Test both capture rou
 For registration, select the owner and pet explicitly. A combined proposal opens review in chat. Multiple attachments disable combined prefill. Confirming rechecks identities and duplicate candidates. Existing records are selected, not silently updated. Date-of-birth prefill requires an explicit ISO birth date. Handwritten historical plans are quoted for review, never treated as present orders.
 
 The visit guide uses the selected patient and server-returned appointments. The browser stores selection IDs only. Restoring a chat never runs a navigation or save command. When the latest 20 visits cannot rule out an open encounter, use the full schedule.
+
+## Clinical actions and original reports
+
+Clinical cards quote the latest instruction. Cancelled or uncertain cards cannot open a record. Planned procedures and follow-ups go to the schedule. The native form remains responsible for authorization, conflicts and saving. Opening a form is not evidence that it was saved. No domain write occurs on chat restoration.
+
+Each report is separately reviewed. Choose the patient and optionally an open encounter. Confirming reserves a managed manifest, then verifies the original bytes and finalizes the patient file and chart changes in a transaction. The original does not enter chat history. After reload, reselect the same file to retry a pending upload. A completed retry returns the prior IDs. Check for an existing pending manifest before abandoning a failed import. Identical bytes are blocked within a practice. Matching results from a different photo require explicit review. Source dates and nonnumeric references remain verbatim. No schema migration is required.
+
+The signed discharge preview uses the existing Unicode font. It checks closeout revision and excludes internal follow-up notes. Review the PDF before choosing to download or print. Physical printing, arbitrary handwriting and clinical accuracy require human QA.

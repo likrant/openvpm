@@ -1,5 +1,7 @@
 "use client";
 
+import { ClinicalReview } from "./clinical-review";
+import { actionTarget, recordCommand } from "@/lib/assistant/clinical-actions";
 import { visitGuide, wantsVisitReview } from "@/lib/assistant/visit-guide";
 import { scribeDocumentLanguage } from "@/lib/scribe/language";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,6 +13,7 @@ import { Camera, FilePlus2, MessageSquarePlus, Mic, Send, Sparkles, Square, X } 
 import Link from "next/link";
 import { trpc } from "@/lib/trpc";
 import { rethrowForRecorder, useScribeRecorder } from "@/lib/scribe/use-scribe-recorder";
+import { fileBase64, DocumentSourcePreview } from "./document-source";
 import { DocumentReview } from "@/components/assistant/document-review";
 import { RegistrationReview } from "@/components/assistant/registration-review";
 import { shouldSeparateDocumentIdentities } from "@/lib/assistant/document-session";
@@ -22,38 +25,6 @@ import { scribeLanguageForTag } from "@/lib/scribe/language";
 type Message = { role: "user" | "assistant"; content: string; history: string };
 const MAX_FILE = 3 * 1024 * 1024;
 const MAX_FILES = 3;
-
-function fileBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result.split(",")[1] ?? "") : reject(new Error("read"));
-    reader.onerror = () => reject(new Error("read"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function DocumentSourcePreview({ files }: { files: File[] }) {
-  const t = useTranslations("floatingAssistant");
-  const [index, setIndex] = useState(0);
-  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
-  const selected = files[index] ?? files[0];
-  useEffect(() => {
-    if (!selected) { setPreview(null); return; }
-    const objectUrl = URL.createObjectURL(selected);
-    setPreview({ file: selected, url: objectUrl });
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [selected]);
-  if (!selected) return null;
-  const url = preview?.file === selected ? preview.url : null;
-  return <section className="space-y-2 rounded-lg border p-3 text-sm" aria-label={t("sourcePreviewTitle")}>
-    <h3 className="font-semibold">{t("sourcePreviewTitle")}</h3>
-    <p>{t("sourcePreviewWarning")}</p>
-    <label className="block">{t("sourcePreviewChoose")}<select className="block w-full rounded border bg-background p-1" value={String(files.indexOf(selected))} onChange={event => setIndex(Number(event.target.value))}>{files.map((file, i) => <option key={i} value={String(i)}>{i + 1} · {file.name}</option>)}</select></label>
-    {url && selected.type.startsWith("image/") ? <img src={url} alt={t("sourcePreviewTitle")} className="max-h-96 w-full object-contain" /> : null}
-    {url && selected.type === "application/pdf" ? <a href={url} target="_blank" rel="noopener noreferrer" className="underline">{t("sourcePreviewPdf")}</a> : null}
-    <p className="text-xs text-muted-foreground">{t("sourcePreviewMemory")}</p>
-  </section>;
-}
 
 export function FloatingAssistant() {
   const { data: session } = useSession();
@@ -225,7 +196,7 @@ function AssistantPanel({ userId }: { userId: string }) {
       setText(""); setFiles([]);
       // Registration and source review share this chat. Keep both reviews
       // visible until the clinician explicitly chooses a destination.
-      if (files.length || separateIdentities || result.identityReviewRequired ||
+      if (p.clinical?.length || files.length || separateIdentities || result.identityReviewRequired ||
           (p.intent === "registration" && context === "other" && p.patient.name && (p.owner.name || p.owner.phone || p.owner.firstName))) return;
       if (result.navigation?.kind === "patient_search" && result.navigation.query && wantsVisitReview(current)) {
         const query = result.navigation.query.trim();
@@ -303,8 +274,28 @@ function AssistantPanel({ userId }: { userId: string }) {
         <p className="text-sm text-muted-foreground">{t("intro")}</p>
         {messages.map((m, i) => <div key={i} className={`whitespace-pre-wrap rounded-lg p-3 text-sm ${m.role === "user" ? "ml-6 bg-primary text-primary-foreground" : "mr-6 bg-muted"}`}>{m.content}</div>)}
         {prepare.isPending && <p className="text-sm">{t("thinking")}</p>}
-        {documentSources.length > 0 && <DocumentSourcePreview files={documentSources} />}
-        <DocumentReview proposal={proposal} userId={userId} onDraftActive={setDocumentActive} inputBusy={registrationActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
+        {!!proposal?.clinical?.length && !identityReviewRequired && <ClinicalReview
+          key={JSON.stringify([chatId, messages.length, patientContextId])}
+          items={proposal.clinical}
+          patient={selectedPatient.data?.id === patientContextId ? patientContextId : null}
+          busy={reviewActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0}
+          onOpen={action => {
+            const target = actionTarget(action);
+            if (!target || !patientContextId || selectedPatient.data?.id !== patientContextId) return false;
+            if (hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return false;
+            const id = encodeURIComponent(patientContextId);
+            if (target === "schedule") router.push("/schedule?assistantPatientId=" + id);
+            else {
+              const command = recordCommand(action);
+              if (!command) return false;
+              dispatchVoiceCommand({ ...command, contextPatientId: patientContextId });
+              router.push("/records?patientId=" + id + "&tab=" + target + "&new=1");
+            }
+            setOpen(false);
+            return true;
+          }} />}
+        {!documentActive && documentSources.length > 0 && <DocumentSourcePreview files={documentSources} />}
+        <DocumentReview sources={documentSources} proposal={proposal} userId={userId} onDraftActive={setDocumentActive} inputBusy={registrationActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
         <RegistrationReview
           key={JSON.stringify([chatId, identityReviewRequired])}
           recoveryOnly={identityReviewRequired || !proposal || (proposal.intent !== "registration" && !proposal.documents.length)}

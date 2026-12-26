@@ -13,7 +13,7 @@ export const sourcedExample = {
   evidence: soapDraftSchema.keyof().options.map(section => ({ section, quote: "<exact words in original language>" })),
 } satisfies z.infer<typeof sourcedNote>;
 
-const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/[’ʼ]/g, "'").replace(/(\d),(\d)/g, "$1.$2").replace(/\s+/g, " ").trim();
 // A quote proves provenance, not clinical entailment. Reject known unsupported
 // additions even when the model returned a real but insufficient quotation.
 const drops = /\bdrops?\b|крапл|капл/u;
@@ -48,8 +48,9 @@ export function reviewNote(raw: unknown, transcript: string) {
   if (!parsed.success) throw new SoapDraftUnavailableError();
   const { note, evidence } = parsed.data;
   const source = normalize(transcript);
+  const words = (value: string) => normalize(value).replace(/[.,;:!?](?=\s|$)/gu, "").trim();
   if (!Object.values(note).some(s => s.trim()) ||
-      evidence.some(item => !source.includes(normalize(item.quote)))) throw new SoapDraftUnavailableError();
+      evidence.some(item => !words(item.quote) || !words(source).includes(words(item.quote)))) throw new SoapDraftUnavailableError();
   for (const section of soapDraftSchema.keyof().options) {
     if (!note[section].trim()) continue;
     const quotes = evidence.filter(item => item.section === section);
@@ -65,10 +66,10 @@ export function reviewNote(raw: unknown, transcript: string) {
   }
   // Recognition can lose the word "sorry" or even the decimal point. Do
   // not decide between two weights without a clear correction in the source.
-  const weights = [...source.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:kg|кг|kilograms?|кілограм[аиів]*)(?![\p{L}])/gu)];
+  const weights = [...transcript.toLowerCase().matchAll(/(\d+(?:[.,]\d+)?)\s*(?:kg|кг|kilograms?|кілограм[аиів]*)(?![\p{L}])/gu)];
   if (new Set(weights.map(match => Number(match[1]!.replace(",", ".")))).size > 1) {
     const last = weights.at(-1)!;
-    const prefix = source.slice(0, last.index);
+    const prefix = transcript.slice(0, last.index).toLowerCase();
     if (!/(?:sorry|i mean|correction|вибачте|перепрошую|точніше|виправляю)\s*[,.:—-]?\s*$/u.test(prefix) ||
         !numbers.includes(Number(last[1]!.replace(",", ".")))) {
       const flagged = soapDraftSchema.safeParse({

@@ -1,5 +1,6 @@
 "use client";
 
+import { ImportedReports } from "@/components/assistant/imported-reports";
 import { useTranslations } from "next-intl";
 import { mergeVoiceFields, notifyAssistantPatientSelected, useVoiceCommand, useVoiceFormDirty, type VoiceHandoffCommand } from "@/lib/assistant/voice-handoff";
 import { isValidClinicalDateInput } from "@/lib/records/date-input";
@@ -2845,6 +2846,7 @@ function RecordsPageContent() {
             {/* Lab Results Tab */}
             {currentTab === "labResults" && (
               <div>
+                <ImportedReports patientId={patientId} />
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />

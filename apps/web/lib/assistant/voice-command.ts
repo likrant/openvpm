@@ -27,6 +27,10 @@ export function authorizeVoiceCommand(command: VoiceCommand | null | undefined, 
   if (command.kind === "fill_client" && context !== "client_new") return null;
   if (command.kind === "fill_patient" && context !== "patient_new") return null;
   if ((command.kind === "record_new" || command.kind === "record_fill") && !command.record) return null;
+  if (command.kind === "record_new" || command.kind === "record_fill") {
+    if (/скас|відмін|отмен|cancel|withdraw|не признач|не дава|do not give|hold off/iu.test(source)) return null;
+    if (command.record?.type === "procedure" && /план|завтра|пізніше|наступн|tomorrow|plan|later|next week/iu.test(source)) return null;
+  }
   if (command.kind === "record_fill" && context !== "records") return null;
   if (command.kind === "client_search" && !command.query) return null;
   if (command.kind === "patient_search" && !command.query && !command.species && !command.sex) return null;

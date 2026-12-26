@@ -1,8 +1,10 @@
+import { clinicalActions } from "./clinical-actions";
 import { z } from "zod";
 import { voiceCommandSchema } from "./voice-command";
 
 /** Model output is a proposal only. It is never executed as a command. */
 export const assistantProposalSchema = z.object({
+  clinical: clinicalActions.optional(),
   navigation: voiceCommandSchema.nullable().optional(),
   reply: z.string().max(4000),
   intent: z.enum(["registration", "visit_note", "other"]),
@@ -25,6 +27,7 @@ export const assistantProposalSchema = z.object({
 
 export type AssistantProposal = z.infer<typeof assistantProposalSchema>;
 export const handwrittenExample = {
+  clinical: [],
   navigation: null,
   reply: "Check the owner and pet matches before creating anything. Please clarify the illegible line.",
   intent: "other",
