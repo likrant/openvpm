@@ -15,12 +15,13 @@ import { documentReviewNeedsAttention } from "@/lib/assistant/document-session";
 
 type EditablePlan = Omit<DocumentImportPlan, "destination"> & { destination: DocumentImportPlan["destination"] | "" };
 
-export function DocumentReview({ sources, proposal, userId, onDraftActive, inputBusy }: { sources: File[]; proposal: AssistantProposal | null; userId: string; onDraftActive: (value: boolean) => void; inputBusy: boolean }) {
+export function DocumentReview({ digests, sources, proposal, userId, onDraftActive, inputBusy }: { digests: string[]; sources: File[]; proposal: AssistantProposal | null; userId: string; onDraftActive: (value: boolean) => void; inputBusy: boolean }) {
   const t = useTranslations("floatingAssistant");
   const locale = useLocale();
   const [draftId, setDraftId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [plan, setPlan] = useState<EditablePlan | null>(null);
+  const [sourceIndex, setSourceIndex] = useState<number | null>(null);
   const [source, setSource] = useState<File | null>(null);
   const [page, setPage] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
@@ -58,6 +59,8 @@ export function DocumentReview({ sources, proposal, userId, onDraftActive, input
   useUnsavedChangesGuard(editablePending, t("docLeave"));
   function remember(id: string | null) { setDraftId(id); try { if (id) localStorage.setItem(key, id); else localStorage.removeItem(key); } catch {} }
   function chooseDocument(doc: AssistantProposal["documents"][number]) {
+    if (plan && !window.confirm(t("docDiscardConfirm"))) return;
+    setSourceIndex(doc.fileNumber - 1);
     setSource(sources[doc.fileNumber - 1] ?? null);
     setPage(doc.findings[0]?.page ?? null);
     const destination = documentDestination(doc.type);
@@ -68,8 +71,12 @@ export function DocumentReview({ sources, proposal, userId, onDraftActive, input
     if (!source || !plan || sending) { setError(t("selectOriginal")); return; }
     setSending(true);
     try {
+    const digest = await fileFingerprint(source);
+    if (digest !== (plan.original?.sha256 ?? (sourceIndex === null ? undefined : digests[sourceIndex]))) {
+      setError(t("selectOriginal")); setSource(null); return;
+    }
     setError(""); const parsed = documentImportPlanSchema.safeParse({ ...plan,
-      original: { sha256: await fileFingerprint(source), mimeType: source.type, size: source.size },
+      original: { sha256: digest, mimeType: source.type, size: source.size },
     });
     if (!parsed.success) { setError(t("docInvalid")); return; }
     try { const result = await stage.mutateAsync(parsed.data); remember(result.id); await utils.assistantDocuments.active.invalidate(); }
@@ -111,8 +118,8 @@ export function DocumentReview({ sources, proposal, userId, onDraftActive, input
       {source && <DocumentSourcePreview files={[source]} page={page} />}
       {!source && <label>{t("selectOriginal")}<input type="file" accept="image/jpeg,image/png,application/pdf" onChange={async event => {
         const picked = event.target.files?.[0];
-        const expected = pending?.plan.original ?? plan?.original;
-        if (!picked || picked.size > 3*1024*1024 || (expected && await fileFingerprint(picked) !== expected.sha256)) {
+        const expected = pending?.plan.original?.sha256 ?? plan?.original?.sha256 ?? (sourceIndex === null ? undefined : digests[sourceIndex]);
+        if (!picked || picked.size > 3*1024*1024 || (!expected || await fileFingerprint(picked) !== expected)) {
           setError(t("selectOriginal")); return;
         }
         setSource(picked); setError("");
@@ -124,9 +131,10 @@ export function DocumentReview({ sources, proposal, userId, onDraftActive, input
     {done && <div><p>{t("docSaved")}</p><Link className="underline" href={`/patients/${done.result.patientId}`}>{t("regOpenPatient")}</Link><button type="button" className="ml-2 underline" onClick={() => { remember(null); setPlan(null); }}>{t("docNext")}</button></div>}
     {pending && <div className="space-y-2"><p className="font-semibold">{t("regReview")}</p><p>{t("regPatient")}: {pending.patient.name} · {pending.patient.firstName} {pending.patient.lastName} · {pending.patient.species} {pending.patient.breed} {pending.patient.dob} · {pending.patient.status}</p><p>{t("destination")}: {pending.plan.destination === "lab_results" ? t("labResults") : t("medicalRecord")}</p><p>{t("docCurrentDate")}</p><p>{pending.plan.original ? t("attachOriginal") : t("docOriginalNotSaved")}</p>
       {pending.plan.appointmentId && <a className="underline" target="_blank" rel="noopener noreferrer" href={"/encounters/" + pending.plan.appointmentId}>{t("visitDefault")}</a>}<pre className="whitespace-pre-wrap break-words">{documentChartText(pending.plan)}</pre><p className="font-medium">{t("docNoteAction")}</p>{pending.plan.destination === "lab_results" && <><p className="font-medium">{t("docLabActions")}</p><ul className="list-inside list-disc">{pending.plan.findings.filter(f => f.value).map((f, index) => <li key={index}>{pending.plan.title}: {f.label} — {f.value} {f.unit}</li>)}</ul><p>{t("docLabNote")}</p></>}{pending.changed && <p role="alert" className="text-destructive">{t("regChanged")}</p>}<button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" disabled={busy || inputBusy || pending.changed} onClick={() => void finish()}>{t("regConfirm")}</button><button type="button" className="ml-2 underline" disabled={busy} onClick={() => void edit()}>{t("regEdit")}</button><button type="button" className="ml-2 underline" disabled={busy} onClick={async () => { if (!draftId || !window.confirm(t("docDiscardConfirm"))) return; try { const result = await discard.mutateAsync({ id: draftId }); if (result.status === "completed") { await draft.refetch(); return; } remember(null); setPlan(null); setPatientLabel(""); setError(""); await utils.assistantDocuments.active.invalidate(); } catch { setError(t("docFailed")); } }}>{t("docDiscard")}</button></div>}
-    {!draftId && <div className="space-y-2"><p>{t("docPickOne")}</p>{proposal?.documents.map((doc, i) => <button key={i} type="button" className="block w-full rounded border p-2 text-left" disabled={busy} onClick={() => chooseDocument(doc)}>{t("documentNumber")} {doc.fileNumber}: {doc.title}{doc.patientName ? ` · ${doc.patientName}` : ""}</button>)}
+    {!draftId && <div className="space-y-2"><p>{t("docPickOne")}</p>{proposal?.documents.map((doc, i) => <button key={i} type="button" className="block w-full rounded border p-2 text-left" disabled={busy || !digests[doc.fileNumber - 1] || proposal.documents.filter(d => d.fileNumber === doc.fileNumber).length !== 1} onClick={() => chooseDocument(doc)}>{t("documentNumber")} {doc.fileNumber}: {doc.title}{doc.patientName ? ` · ${doc.patientName}` : ""}</button>)}
       {plan && <div className="space-y-2">
-        <p>{t("docVerifyOriginal")}</p><label className="block">{t("regSearch")}<input className="w-full rounded border bg-background p-1" value={query} onChange={e => setQuery(e.target.value)} /></label><button type="button" className="underline" disabled={query.trim().length < 2 || search.isPending} onClick={() => search.mutate({ query: query.trim() })}>{t("regSearch")}</button>
+        <p>{t("docVerifyOriginal")}</p>
+        <label className="block">{t("uncertain")}<textarea className="block w-full rounded border bg-background p-1" value={plan.uncertainty} onChange={e => setPlan({ ...plan, uncertainty: e.target.value })} /></label><label className="block">{t("regSearch")}<input className="w-full rounded border bg-background p-1" value={query} onChange={e => { setQuery(e.target.value); setPatientLabel(""); setPlan({ ...plan, patientId: "", appointmentId: undefined }); }} /></label><button type="button" className="underline" disabled={query.trim().length < 2 || search.isPending} onClick={() => search.mutate({ query: query.trim() })}>{t("regSearch")}</button>
         {search.variables?.query === query.trim() && search.data?.patientMatches.map(p => <button type="button" key={p.id} className="block w-full rounded border p-1 text-left" onClick={() => { setPlan({ ...plan, patientId: p.id, appointmentId: undefined }); setPatientLabel(`${p.name} · ${p.firstName} ${p.lastName}`); }}>{p.name} · {p.firstName} {p.lastName} · {p.species} {p.breed} {p.dob}</button>)}
         <p>{t("regPatient")}: {patientLabel || t("regNotChosen")}</p>
         {plan.patientId && <label className="block">{t("visitDefault")}
@@ -152,7 +160,7 @@ export function DocumentReview({ sources, proposal, userId, onDraftActive, input
             <button type="button" onClick={() => { recorder.reset(); setRow(null); setSpoken(""); }}>{t("docDiscard")}</button>
           </div>}
           {(["label", "value", "unit", "reference"] as const).map(field => <label key={field} className="block">{t(field === "label" ? "docLabel" : field === "value" ? "docValue" : field === "unit" ? "docUnit" : "docReference")}<input className="w-full rounded border bg-background p-1" value={f[field]} onChange={e => setPlan({ ...plan, findings: plan.findings.map((item, i) => i === index ? { ...item, [field]: e.target.value } : item) })} /></label>)}<button type="button" className="underline" disabled={busy} onClick={() => setPlan({ ...plan, findings: plan.findings.filter((_, i) => i !== index) })}>{t("remove")}</button></fieldset>)}
-        <button type="button" className="underline" disabled={busy} onClick={() => setPlan({ ...plan, findings: [...plan.findings, { label: "", value: "", unit: "", reference: "", page: null }] })}>{t("docAddFinding")}</button><label className="block">{t("uncertain")}<textarea className="w-full rounded border bg-background p-1" value={plan.uncertainty} onChange={e => setPlan({ ...plan, uncertainty: e.target.value })} /></label>
+        <button type="button" className="underline" disabled={busy} onClick={() => setPlan({ ...plan, findings: [...plan.findings, { label: "", value: "", unit: "", reference: "", page: null }] })}>{t("docAddFinding")}</button>
         <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" disabled={busy || inputBusy || !plan.patientId} onClick={() => void review()}>{t("regPreview")}</button>
         <button type="button" className="ml-2 underline" disabled={busy} onClick={() => { if (window.confirm(t("docDiscardConfirm"))) { setPlan(null); setPatientLabel(""); setQuery(""); setError(""); } }}>{t("docDiscard")}</button>
       </div>}

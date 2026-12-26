@@ -1,16 +1,22 @@
 import { z } from "zod";
 import { soapDraftSchema, SOAP_DRAFT_EXAMPLE, SoapDraftUnavailableError } from "@/lib/ai/soap-draft";
 
+// Index immutable transcript sentences. A reference can never resolve to chart
+// context, examples or vocabulary supplied elsewhere in the prompt.
+export function transcriptSpans(transcript: string) {
+  return transcript.trim().split(/(?:\r?\n)+|(?<=[.!?;])\s+/u).map(s => s.trim()).filter(Boolean);
+}
+
 export const sourcedNote = z.object({
   note: soapDraftSchema,
   evidence: z.array(z.object({
     section: soapDraftSchema.keyof(),
-    quote: z.string().trim().min(1).max(2000),
+    quote: z.union([z.number().int().positive(), z.string().trim().min(1).max(2000)]),
   }).strict()).max(80),
 }).strict();
 export const sourcedExample = {
   note: SOAP_DRAFT_EXAMPLE,
-  evidence: soapDraftSchema.keyof().options.map(section => ({ section, quote: "<exact words in original language>" })),
+  evidence: soapDraftSchema.keyof().options.map(section => ({ section, quote: 1 })),
 } satisfies z.infer<typeof sourcedNote>;
 
 const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/[’ʼ]/g, "'").replace(/(\d),(\d)/g, "$1.$2").replace(/\s+/g, " ").trim();
@@ -46,7 +52,15 @@ export function checkSource(text: string, source: string) {
 export function reviewNote(raw: unknown, transcript: string) {
   const parsed = sourcedNote.safeParse(raw);
   if (!parsed.success) throw new SoapDraftUnavailableError();
-  const { note, evidence } = parsed.data;
+  const { note } = parsed.data;
+  const spans = transcriptSpans(transcript);
+  const evidence = parsed.data.evidence.map(item => {
+    const index = typeof item.quote === "number" ? item.quote :
+      /^\d+$/.test(item.quote) ? Number(item.quote) : null;
+    const quote = index === null ? String(item.quote) : spans[index - 1];
+    if (!quote) throw new SoapDraftUnavailableError();
+    return { section: item.section, quote };
+  });
   const source = normalize(transcript);
   const words = (value: string) => normalize(value).replace(/[.,;:!?](?=\s|$)/gu, "").trim();
   if (!Object.values(note).some(s => s.trim()) ||

@@ -93,13 +93,13 @@ The floating assistant uses AI_COMMAND_MODEL for all attachment-free chats, incl
 
 ## Source review and visit selection
 
-The visit and standalone Scribe paths request original transcript evidence for every populated SOAP section. The same Zod schema validates the response and types the example. Literal quotes establish provenance only. Checks for superseded values, ambiguous weights, withheld drops and unsupported terminology cover known regressions, not arbitrary clinical inferences. The editor displays the transcript after generation. Resolve [confirm], [inaudible] and [unclear] before signing. Recording and outstanding segments block signing in that editor. A different browser cannot know about an unsent local segment.
+The visit and standalone Scribe paths request references to numbered transcript sentences for every populated SOAP section. The server resolves them to original text and rejects invalid indices. The same Zod schema validates the response and types the example. Literal quotes establish provenance only. Checks for superseded values, ambiguous weights, withheld drops and unsupported terminology cover known regressions, not arbitrary clinical inferences. The editor displays the transcript after generation. Resolve [confirm], [inaudible] and [unclear] before signing. Recording and outstanding segments block signing in that editor. A different browser cannot know about an unsent local segment.
 
 The audio model receives the interface language as a hint. Test both capture routes with synthetic voices. Repeating the same client key must produce only one segment. Exercise the phone token API separately from physical device, microphone, consent and HTTPS tests. A synthetic Ukrainian stress test misrecognized decimal values, so compare every number with the source. Never use a draft as automatic authorization.
 
 For registration, select the owner and pet explicitly. A combined proposal opens review in chat. Multiple attachments disable combined prefill. Confirming rechecks identities and duplicate candidates. Existing records are selected, not silently updated. Date-of-birth prefill requires an explicit ISO birth date. Handwritten historical plans are quoted for review, never treated as present orders.
 
-The visit guide uses the selected patient and server-returned appointments. The browser stores selection IDs only. Restoring a chat never runs a navigation or save command. When the latest 20 visits cannot rule out an open encounter, use the full schedule.
+The visit guide uses the selected patient and server-returned appointments. The visit guide stores only selection IDs in tab storage. The action cards track form progress by chat, turn, patient and item in the tab. Only native mutation callbacks mark a handoff as saved or failed. Restoring a chat never runs a navigation or save command. When the latest 20 visits cannot rule out an open encounter, use the full schedule.
 
 ## Clinical actions and original reports
 

@@ -28,3 +28,19 @@ it("keeps ambiguous or cancelled Ukrainian actions out of the chart", () => {
   expect(actionTarget(reviewActions([card], quote)[0]!)).toBeNull();
   expect(actionTarget(reviewActions([clinicalExample], quote)[0]!)).toBeNull();
 });
+
+it("limits cancellation to the named item in a mixed command", () => {
+  const quote = "Cancel Test-D. We performed an exam. Plan an ultrasound next week.";
+  const cards = reviewActions([
+    { ...clinicalExample, kind: "prescription", name: "Test-D", status: "cancelled", quote },
+    { ...clinicalExample, name: "exam", status: "performed", quote },
+    { ...clinicalExample, quote },
+  ], quote);
+  expect(cards.map(actionTarget)).toEqual([null, "procedures", "schedule"]);
+});
+
+it("keeps the availability qualifier from the original sentence", () => {
+  const followUp = { ...clinicalExample, kind: "followUp" as const, name: "повторний прийом", quote: "Покажи час на повторний прийом" };
+  const text = followUp.quote + ", якщо вільно.";
+  expect(reviewActions([followUp], text)[0]?.quote).toBe(text);
+});

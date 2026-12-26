@@ -98,7 +98,7 @@ describe("scribe drafting", () => {
     expect(prompt).toContain("Name: Biscuit\n");
     expect(prompt).toContain("Species: Dog\n");
     expect(prompt).toContain(
-      '"""\nOwner says Biscuit has been limping for two days.\n"""',
+      '"""\n[1] Owner says Biscuit has been limping for two days.\n"""',
     );
 
     const bare = buildScribePrompt({ transcript: "Limping." });

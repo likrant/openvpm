@@ -1,5 +1,6 @@
 "use client";
 
+import { reportAction } from "@/lib/assistant/action-progress";
 import { ImportedReports } from "@/components/assistant/imported-reports";
 import { useTranslations } from "next-intl";
 import { mergeVoiceFields, notifyAssistantPatientSelected, useVoiceCommand, useVoiceFormDirty, type VoiceHandoffCommand } from "@/lib/assistant/voice-handoff";
@@ -1172,25 +1173,29 @@ function RecordsPageContent() {
     },
   });
   const createProcedure = trpc.records.createProcedure.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "procedures", "saved");
       toast.success(tr("procedureRecorded"));
       await Promise.all([refetchProcedures(), refreshLinkedVisit()]);
       setShowProcedureForm(false);
       setProcedureForm(initialProcedureForm());
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "procedures", "failed");
       toast.error(err.message);
     },
   });
   const createPrescription = trpc.records.createPrescription.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (_result, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "prescriptions", "saved");
       toast.success(tr("prescriptionCreated"));
       await Promise.all([refetchPrescriptions(), refreshLinkedVisit()]);
       setShowPrescriptionForm(false);
       setPrescriptionForm(initialPrescriptionForm(recordsTimeZone));
       prescriptionOperationId.current = null;
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(searchParams.get("assistantAction"), variables.patientId, "prescriptions", "failed");
       toast.error(err.message);
     },
   });

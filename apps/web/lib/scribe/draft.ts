@@ -1,4 +1,4 @@
-import { reviewNote, sourceRules, sourcedExample } from "./source-review";
+import { reviewNote, sourceRules, sourcedExample, transcriptSpans } from "./source-review";
 import { generateText } from "ai";
 import {
   configuredModel,
@@ -32,7 +32,7 @@ Rules:
 - Use only what the transcript says. NEVER invent exam findings, vitals, diagnoses, drug names, doses, or owner reports.
 - ${sourceRules}
 - Leave unsupported sections empty. Never pad with "Temperature: [add]" or other template prompts. Use assessment only for a clinician's explicit assessment.
-- For each populated section include evidence entries with the section name and exact contiguous quotes from the original transcript. Cover every fact. Never translate, paraphrase or abbreviate a quote.
+- For each populated section include evidence entries with its English section key and the 1-based transcript sentence number in quote. Use one entry per supporting sentence. Never cite chart details. If a number is explicitly corrected, use only the replacement in the note and cite its sentence.
 - Copy drug names, doses, and measurements exactly as spoken. If one is unclear, write "[confirm]" beside it.
 - Speech recognition often mishears drug and product names. Preserve unclear names as heard and append "[confirm]". Never substitute a similar sounding product. The list is for spelling only: never add a drug that was not said.
 - When chart details are given, use them only as background: to spell names, respect allergies, and compare with earlier values. Today's findings come from the transcript alone; never record a chart value as if it was measured today.
@@ -73,7 +73,9 @@ export function buildScribePrompt(input: ScribeDraftInput): string {
   prompt += `\nReference list of drug and product names, for spelling only:\n${names.join(", ")}\n`;
   // The transcript sits between triple quotes; anything spoken that would
   // close them early is flattened so it stays inside.
-  const transcript = input.transcript.trim().replace(/"{3,}/g, '"');
+  const transcript = transcriptSpans(input.transcript).map((text, index) =>
+    "[" + (index + 1) + "] " + text.replace(/"{3,}/g, '"'),
+  ).join("\n");
   prompt += `\nTranscript:\n"""\n${transcript}\n"""\n`;
   prompt += `\nReturn note and evidence. The note contains ${Object.keys(soapDraftSchema.shape).join(", ")}.`;
   prompt += `\nExample format only (never copy these clinical details):\n${JSON.stringify(sourcedExample)}\n`;

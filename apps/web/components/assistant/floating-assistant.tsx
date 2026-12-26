@@ -1,5 +1,6 @@
 "use client";
 
+import { startAction } from "@/lib/assistant/action-progress";
 import { ClinicalReview } from "./clinical-review";
 import { actionTarget, recordCommand } from "@/lib/assistant/clinical-actions";
 import { visitGuide, wantsVisitReview } from "@/lib/assistant/visit-guide";
@@ -85,6 +86,7 @@ function AssistantPanel({ userId }: { userId: string }) {
   const [hasDocuments, setHasDocuments] = useState(false);
   const [identityReviewRequired, setIdentityReviewRequired] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const [sourceDigests, setSourceDigests] = useState<string[]>([]);
   const [documentSources, setDocumentSources] = useState<File[]>([]);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -164,6 +166,7 @@ function AssistantPanel({ userId }: { userId: string }) {
       { role: "user" as const, content: turn.text || t("documentSent"), history: turn.text || t("documentSent") },
       { role: "assistant" as const, content: formatTurn(turn), history: JSON.stringify({ ...turn.proposal, identityReviewRequired: turn.identityReviewRequired }) },
     ]));
+    setSourceDigests(turns.at(-1)?.sourceDigests ?? []);
     setProposal(turns.at(-1)?.proposal ?? null);
     setPatientContextId(turns.at(-1)?.patientContextId ?? null);
     setShowVisits(Boolean(turns.at(-1)?.patientContextId));
@@ -188,6 +191,7 @@ function AssistantPanel({ userId }: { userId: string }) {
       if (files.length > 0) setDocumentSources(files);
       setHasDocuments(value => value || files.length > 0);
       setIdentityReviewRequired(separateIdentities || result.identityReviewRequired);
+      setSourceDigests(result.sourceDigests ?? []);
       setProposal(p);
       const summary = formatTurn({ text: current, hadAttachments: files.length > 0, proposal: p, navigation: result.navigation, identityReviewRequired: result.identityReviewRequired, documentCoverageIncomplete: result.documentCoverageIncomplete });
       if (result.chatId && result.chatId !== chatId) { loadedChat.current = result.chatId; setChatId(result.chatId); try { sessionStorage.setItem(chatStorageKey, result.chatId); } catch {} }
@@ -276,26 +280,31 @@ function AssistantPanel({ userId }: { userId: string }) {
         {prepare.isPending && <p className="text-sm">{t("thinking")}</p>}
         {!!proposal?.clinical?.length && !identityReviewRequired && <ClinicalReview
           key={JSON.stringify([chatId, messages.length, patientContextId])}
+          scope={JSON.stringify([userId, chatId, messages.length, patientContextId])}
           items={proposal.clinical}
           patient={selectedPatient.data?.id === patientContextId ? patientContextId : null}
           busy={reviewActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0}
-          onOpen={action => {
+          onOpen={(action, key) => {
             const target = actionTarget(action);
             if (!target || !patientContextId || selectedPatient.data?.id !== patientContextId) return false;
             if (hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return false;
+            const token = startAction(key, patientContextId, target);
+            if (!token) return false;
             const id = encodeURIComponent(patientContextId);
-            if (target === "schedule") router.push("/schedule?assistantPatientId=" + id);
+            const tracking = "&assistantAction=" + token;
+            if (target === "schedule") router.push("/schedule?assistantPatientId=" + id + tracking);
             else {
               const command = recordCommand(action);
               if (!command) return false;
               dispatchVoiceCommand({ ...command, contextPatientId: patientContextId });
-              router.push("/records?patientId=" + id + "&tab=" + target + "&new=1");
+              const visit = guide.selected?.status === "in_exam" ? "&appointmentId=" + guide.selected.id : "";
+              router.push("/records?patientId=" + id + "&tab=" + target + "&new=1" + visit + tracking);
             }
             setOpen(false);
             return true;
           }} />}
         {!documentActive && documentSources.length > 0 && <DocumentSourcePreview files={documentSources} />}
-        <DocumentReview sources={documentSources} proposal={proposal} userId={userId} onDraftActive={setDocumentActive} inputBusy={registrationActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
+        <DocumentReview digests={sourceDigests} sources={documentSources} proposal={proposal} userId={userId} onDraftActive={setDocumentActive} inputBusy={registrationActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0} />
         <RegistrationReview
           key={JSON.stringify([chatId, identityReviewRequired])}
           recoveryOnly={identityReviewRequired || !proposal || (proposal.intent !== "registration" && !proposal.documents.length)}

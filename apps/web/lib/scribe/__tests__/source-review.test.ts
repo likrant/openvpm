@@ -48,3 +48,11 @@ it("marks ambiguous weights even when the draft discarded the second reading", (
   const result = reviewNote({ note: { ...note, objective: "44,30 кг" }, evidence: [{ section: "objective", quote }] }, quote);
   expect(result.objective).toContain("[confirm] 44,30 кг / 47 кг");
 });
+
+it("resolves Ukrainian evidence from the original sentences and rejects absent indices", () => {
+  const transcript = "Вага 4,2 кг.\nПерепрошую, 4,7 кг. Краплі поки не призначаю.";
+  const result = { note: { ...note, objective: "Вага 4,7 кг.", plan: "Краплі не призначені." },
+    evidence: [{ section: "objective", quote: 2 }, { section: "plan", quote: 3 }] };
+  expect(reviewNote(result, transcript)).toEqual(result.note);
+  expect(() => reviewNote(result, "Вага 4,2 кг.")).toThrow();
+});
