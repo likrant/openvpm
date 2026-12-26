@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { PawMark } from "@/components/brand/paw-mark";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { trpc } from "@/lib/trpc";
 import { hexToHslString, initials } from "@/lib/utils";
 import { DEFAULT_PORTAL_BRAND_COLOR } from "@/lib/portal/branding";
@@ -14,6 +16,7 @@ type PortalThemeStyle = CSSProperties & {
 };
 
 export function PortalShell({ children }: { children: ReactNode }) {
+  const tr = useTranslations("portalPortalShell");
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
   const isAccessExchange = pathname.startsWith("/portal/access/");
@@ -53,7 +56,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={practice.logoUrl}
-                alt={`${practiceName} logo`}
+                alt={tr("logo", { practiceName: String(practiceName) })}
                 className="h-10 w-10 shrink-0 rounded-lg border border-gray-200 bg-white object-contain p-0.5"
               />
             ) : practice ? (
@@ -75,19 +78,22 @@ export function PortalShell({ children }: { children: ReactNode }) {
               <p className="truncate text-sm font-semibold text-gray-900">
                 {practiceName}
               </p>
-              <p className="text-sm font-medium text-primary">Pet Portal</p>
+              <p className="text-sm font-medium text-primary">{tr("petPortal")}</p>
             </div>
           </div>
-          {client.data ? (
-            <button
-              type="button"
-              onClick={signOut}
-              disabled={signingOut}
-              className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-800 disabled:opacity-60"
-            >
-              {signingOut ? "Signing out…" : "Sign out"}
-            </button>
-          ) : null}
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <LanguageSwitcher compact scope="portal" />
+            {client.data ? (
+              <button
+                type="button"
+                onClick={signOut}
+                disabled={signingOut}
+                className="shrink-0 text-sm font-medium text-gray-500 hover:text-gray-800 disabled:opacity-60"
+              >
+                {signingOut ? tr("signingOut") : tr("signOut")}
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
       <main id="main-content" className="mx-auto max-w-4xl px-4 py-6">
@@ -95,7 +101,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       </main>
       <footer className="mt-12 border-t border-gray-100">
         <div className="mx-auto max-w-4xl px-4 py-6 text-center text-sm text-gray-400">
-          Powered by OpenVPM
+          {tr("poweredByOpenVPM")}
           <span className="mx-2" aria-hidden="true">
             ·
           </span>
@@ -103,7 +109,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             href="/legal/privacy"
             className="underline-offset-2 hover:text-gray-600 hover:underline"
           >
-            Privacy
+            {tr("privacy")}
           </a>
         </div>
       </footer>
