@@ -426,7 +426,7 @@ describe("scribe drafting", () => {
       "scribe.transcribeSegment",
       "scribe.transcribeVisitSegment",
       "scribe.draftVisitNote",
-      "scribe.proposeVisitCorrection",
+      "scribe.correctionRecovery", "scribe.proposeVisitCorrection",
     ]) {
       expect(skipList).toContain(`"${path}"`);
     }

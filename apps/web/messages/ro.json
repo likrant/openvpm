@@ -1777,7 +1777,12 @@
     "cancel": "Anulează"
   },
   "visitCorrection": {
-    "recoveryNotice": "Ciorna SOAP se salvează separat. O corecție neterminată și previzualizarea ei nu se restaurează după închiderea sau reîncărcarea paginii; introduceți-le din nou.",
+    "retrySave": "Reîncearcă",
+    "recoveryNotice": "Criptată în acest browser 24 de ore. Audio nu se păstrează.",
+    "restored": "Corecție restaurată. Verifică înainte de aplicare.",
+    "stored": "Corecție salvată local",
+    "saving": "Verificare sau salvare…",
+    "storageError": "Recuperare indisponibilă sau modificare în altă filă. Lasă pagina deschisă.",
     "clearPending": "Renunță la corecție",
     "finishPending": "Aplicați sau respingeți corecția înainte de finalizarea notei.",
     "title": "Corectează nota",

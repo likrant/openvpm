@@ -1,3 +1,5 @@
+import { nextAuthSecret } from "@/lib/auth-secret";
+import { recoveryInput, recoverCorrection } from "@/lib/scribe/correction-recovery";
 import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -449,6 +451,22 @@ export const scribeRouter = createRouter({
     .use(requireFeature("agent"))
     .input(z.object({ appointmentId: z.string().guid(), language: z.enum(SCRIBE_LANGUAGES).optional() }).strict())
     .mutation(async ({ ctx, input }) => draftVisitNote(ctx, input.appointmentId, input.language)),
+
+  correctionRecovery: protectedProcedure
+    .use(requireRole("admin", "veterinarian"))
+    .use(requireFeature("agent"))
+    .input(recoveryInput)
+    .mutation(async ({ ctx, input }) => {
+      const visit = await requireOpenVisit(ctx, input.appointmentId);
+      if (visit.patientId !== input.patientId) throw new TRPCError({ code: "NOT_FOUND" });
+      const secret = nextAuthSecret();
+      if (!secret) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+      try {
+        return recoverCorrection(input, ctx.practiceId, ctx.user.id, secret);
+      } catch {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Correction unavailable." });
+      }
+    }),
 
   /** A proposed correction only; the existing SOAP editor owns persistence. */
   proposeVisitCorrection: protectedProcedure
