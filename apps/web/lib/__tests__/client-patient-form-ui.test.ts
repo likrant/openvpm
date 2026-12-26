@@ -301,7 +301,7 @@ describe("client and patient form UI states", () => {
     }
 
     expect(newClient).toContain(
-      "disabled={!canSubmit || createClient.isPending}"
+      "disabled={!canSubmit || createClient.isPending || duplicateSearch.isPending}"
     );
     expect(editClient).toContain(
       "disabled={!canSubmit || updateClient.isPending}"
@@ -421,7 +421,7 @@ describe("client and patient form UI states", () => {
     expect(editPatient).toContain("utils.patients.getById.setData");
 
     expect(newPatient).toContain(
-      "disabled={!canSubmit || createPatient.isPending}"
+      "disabled={!canSubmit || createPatient.isPending || duplicateSearch.isPending}"
     );
     expect(editPatient).toContain(
       "disabled={!canSubmit || updatePatient.isPending}"
