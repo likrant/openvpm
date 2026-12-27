@@ -2,6 +2,7 @@
 
 import { startAction } from "@/lib/assistant/action-progress";
 import { ClinicalReview } from "./clinical-review";
+import { OrdinalPicker } from "./ordinal-picker";
 import { actionTarget, recordCommand, reviewActions } from "@/lib/assistant/clinical-actions";
 import { visitGuide, wantsVisitReview } from "@/lib/assistant/visit-guide";
 import { scribeDocumentLanguage } from "@/lib/scribe/language";
@@ -250,7 +251,16 @@ function AssistantPanel({ userId }: { userId: string }) {
           <button type="button" className="rounded border px-2 py-1 disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending || visitSearchText.trim().length < 2 || visitSearch.isPending} onClick={() => visitSearch.mutate({ query: visitSearchText.trim() })}>{t("regSearch")}</button>
           {visitSearch.isPending && <p role="status">{t("regSearching")}</p>}
           {visitSearch.isError && <p role="alert">{t("requestError")}</p>}
-          <div className="max-h-40 space-y-1 overflow-y-auto">{visitSearch.variables?.query === visitSearchText.trim() && visitSearch.data?.patientMatches.map(patient => <button type="button" key={patient.id} className="block w-full rounded border p-2 text-left disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => { choosePatient(patient.id); setShowVisits(true); setVisitSearchOpen(false); setVisitSearchText(""); visitSearch.reset(); }}>{patient.name} · {patient.firstName} {patient.lastName} · {speciesLabel(patient.species)} {patient.breed} {patient.dob} · {patient.status}</button>)}</div>
+          {open && visitSearch.variables?.query === visitSearchText.trim() && visitSearch.data && !visitSearch.isPending &&
+            <OrdinalPicker type="patient" key={JSON.stringify(visitSearch.data.patientMatches.map(p => p.id))}
+              disabled={reviewActive || recorder.busy || prepare.isPending}
+              labels={visitSearch.data.patientMatches.map(p => [p.name, p.firstName, p.lastName, p.breed, p.dob].filter(Boolean).join(" · "))}
+              choose={index => {
+                const p = visitSearch.data?.patientMatches[index];
+                if (!p) return;
+                choosePatient(p.id); setShowVisits(true); setVisitSearchOpen(false); setVisitSearchText(""); visitSearch.reset();
+              }} />}
+          <div className="max-h-40 space-y-1 overflow-y-auto">{visitSearch.variables?.query === visitSearchText.trim() && visitSearch.data?.patientMatches.map((patient, index) => <button type="button" key={patient.id} className="block w-full rounded border p-2 text-left disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => { choosePatient(patient.id); setShowVisits(true); setVisitSearchOpen(false); setVisitSearchText(""); visitSearch.reset(); }}>{index + 1}. {patient.name} · {patient.firstName} {patient.lastName} · {speciesLabel(patient.species)} {patient.breed} {patient.dob} · {patient.status}</button>)}</div>
         </div>}
       </div>
       {patientContextId && selectedPatient.data && <div className="border-b px-3 py-2 text-sm">

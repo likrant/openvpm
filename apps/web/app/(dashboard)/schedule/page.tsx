@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useState, useRef, useEffect, useId, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
+import { OrdinalPicker } from "@/components/assistant/ordinal-picker";
 import { useVoiceCommand } from "@/lib/assistant/voice-handoff";
 import Link from "next/link";
 import {
@@ -2391,11 +2392,19 @@ function BookingForm({
                 <button type="button" onClick={() => void alternatives.refetch()}>{assistantTr("retry")}</button> :
                 <div className="flex max-h-24 flex-wrap gap-2 overflow-auto">
                   {alternatives.data?.length === 0 && assistantTr("noSlots")}
-                  {alternatives.data?.map(slot => {
-                    const value = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(slot.start));
-                    return timeSlots.some(t => t.value === value) ?
-                      <button key={String(slot.start)} type="button" className="underline" onClick={() => setStartTime(value)}>{value}</button> : null;
-                  })}
+                  {(() => {
+                    const visible = (alternatives.data ?? []).map(slot => ({
+                      start: slot.start,
+                      value: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(slot.start)),
+                    })).filter(slot => timeSlots.some(t => t.value === slot.value));
+                    return <>
+                      <OrdinalPicker type="slot" key={JSON.stringify([date, duration, roomId, doctorId, locationId, selectedPatient?.id, visible])}
+                        labels={visible.map(slot => date + " · " + slot.value + " · " + timeZone)}
+                        choose={index => { const selected = visible[index]; if (selected) setStartTime(selected.value); }} />
+                      {visible.map(({ start, value }, i) => <button key={String(start)} type="button" className="underline"
+                        onClick={() => setStartTime(value)}>{i + 1}. {value}</button>)}
+                    </>;
+                  })()}
                 </div>}
             </div>}
           </div>

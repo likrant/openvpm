@@ -1806,6 +1806,9 @@
     "discard": "Відхилити"
   },
   "scribeVisitScribePanel": {
+    "sayNumber": "Назвіть номер",
+    "repeatChoice": "Виберіть вручну або повторіть номер.",
+    "confirmChoice": "Вибрати",
     "visitMismatch": "Візит і пацієнт не збігаються. Відкрийте потрібний візит.",
     "visitSummary": "Перевірка перед підписанням",
     "visitSaved": "Збережено для цього візиту",

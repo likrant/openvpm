@@ -1806,6 +1806,9 @@
     "discard": "Respinge"
   },
   "scribeVisitScribePanel": {
+    "sayNumber": "Spuneți numărul",
+    "repeatChoice": "Selectați manual sau repetați numărul.",
+    "confirmChoice": "Selectați",
     "visitMismatch": "Vizita și pacientul nu corespund. Redeschideți vizita corectă.",
     "visitSummary": "Verificare înainte de semnare",
     "visitSaved": "Înregistrat pentru această vizită",

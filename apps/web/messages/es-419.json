@@ -1806,6 +1806,9 @@
     "discard": "Descartar"
   },
   "scribeVisitScribePanel": {
+    "sayNumber": "Di el número",
+    "repeatChoice": "Selecciona manualmente o repite el número.",
+    "confirmChoice": "Seleccionar",
     "visitMismatch": "La consulta y el paciente no coinciden. Abre la consulta correcta.",
     "visitSummary": "Revisión antes de firmar",
     "visitSaved": "Registrado en esta consulta",
