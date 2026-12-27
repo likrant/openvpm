@@ -23,16 +23,32 @@ export type AssistantChatTurn = z.infer<typeof assistantChatTurnSchema>;
 
 /** A bounded prompt contains only previously stored text and model proposals. */
 export function chatPromptHistory(turns: AssistantChatTurn[]) {
-  return turns
-    .flatMap((turn) => [
+  return turns.slice(-5).flatMap((turn) => {
+    const content = JSON.stringify(turn.proposal);
+    // Drop an oversized pair rather than feed the model a partial JSON object.
+    if (content.length > ASSISTANT_TEXT_MAX) return [];
+    return [
       { role: "user" as const, content: turn.text || "Document attached" },
-      {
-        role: "assistant" as const,
-        content: JSON.stringify({ ...turn.proposal, identityReviewRequired: turn.identityReviewRequired }),
-      },
-    ])
-    .slice(-11)
-    .map((turn) => ({ ...turn, content: turn.content.slice(0, ASSISTANT_TEXT_MAX) }));
+      { role: "assistant" as const, content },
+    ];
+  });
+}
+
+/** Identity checks include the entire scoped history, even turns omitted from the prompt. */
+export function multipleDocumentIdentities(
+  files: number,
+  documents: AssistantChatTurn["proposal"]["documents"],
+  turns: AssistantChatTurn[],
+) {
+  return (
+    files > 1 ||
+    documents.length > 1 ||
+    turns.some(
+      (turn) =>
+        turn.identityReviewRequired ||
+        (files > 0 && (turn.hadAttachments || turn.proposal.documents.length > 0)),
+    )
+  );
 }
 
 type Context = { patientContextId: string | null; appointmentId: string | null };

@@ -147,29 +147,6 @@ export function documentDestination(type: AssistantProposal["documents"][number]
   return "unclassified" as const;
 }
 
-/** More than one source must never be treated as one identity automatically. */
-export function multipleDocumentIdentities(
-  files: number,
-  documents: AssistantProposal["documents"],
-  history: { role: string; content: string }[],
-): boolean {
-  if (files > 1 || documents.length > 1) return true;
-  let earlierWithDocuments = 0;
-  for (const turn of history) {
-    if (turn.role !== "assistant") continue;
-    try {
-      const value: unknown = JSON.parse(turn.content);
-      if (!value || typeof value !== "object") continue;
-      const record = value as Record<string, unknown>;
-      if (record.identityReviewRequired === true) return true;
-      if (Array.isArray(record.documents) && record.documents.length) earlierWithDocuments++;
-    } catch {
-      /* Assistant prose is not a trusted proposal. */
-    }
-  }
-  return files > 0 && earlierWithDocuments > 0;
-}
-
 export function clearCombinedIdentity(proposal: AssistantProposal): AssistantProposal {
   return {
     ...proposal,

@@ -18,7 +18,6 @@ import {
   decodeAssistantFile,
   proposedActions,
   documentDestination,
-  multipleDocumentIdentities,
   clearCombinedIdentity,
   hasIncompleteDocumentCoverage,
 } from "@/lib/assistant/proposal";
@@ -26,7 +25,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { authorizeVoiceCommand } from "@/lib/assistant/voice-command";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { appointments, assistantChats, assistantRegistrationDrafts, patients, practices } from "@openpims/db";
-import { assistantChatTurnsSchema, chatPromptHistory, contextTurns } from "@/lib/assistant/chat-history";
+import {
+  assistantChatTurnsSchema,
+  chatPromptHistory,
+  contextTurns,
+  multipleDocumentIdentities,
+} from "@/lib/assistant/chat-history";
 
 const language = z.enum(["en", "uk", "ro", "it", "es-419"]);
 const fileSchema = z
@@ -158,9 +162,6 @@ export const assistantRouter = createRouter({
         }
       }
       await validateContext();
-      const history = chatPromptHistory(scoped);
-      if (scoped.some((turn) => turn.identityReviewRequired))
-        history.push({ role: "assistant", content: JSON.stringify({ identityReviewRequired: true }) });
       await assertMayCallProvider(ctx, {
         name: "assistant-prepare",
         perMinute: 12,
@@ -176,7 +177,7 @@ export const assistantRouter = createRouter({
           output: Output.object({ schema: assistantResponseSchema }),
           system: assistantPrompt(input.language, input.context, documentChat),
           messages: [
-            ...history.map((turn) => ({ role: turn.role, content: turn.content })),
+            ...chatPromptHistory(scoped),
             {
               role: "user" as const,
               content: [
@@ -194,9 +195,11 @@ export const assistantRouter = createRouter({
         });
         const rawProposal = assistantResponseSchema.parse(result.output);
         const documentCoverageIncomplete = hasIncompleteDocumentCoverage(files.length, rawProposal.documents);
-        const identityReviewRequired =
-          multipleDocumentIdentities(files.length, rawProposal.documents, history) ||
-          (files.length > 0 && scoped.some((turn) => turn.hadAttachments));
+        const identityReviewRequired = multipleDocumentIdentities(
+          files.length,
+          rawProposal.documents,
+          scoped,
+        );
         const proposal = identityReviewRequired ? clearCombinedIdentity(rawProposal) : rawProposal;
         if (proposal.clinical)
           proposal.clinical =

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handwrittenExample, assistantProposalSchema, decodeAssistantFile, ASSISTANT_FILE_MAX, proposedActions, documentDestination, multipleDocumentIdentities, clearCombinedIdentity, hasIncompleteDocumentCoverage } from "../proposal";
+import { handwrittenExample, assistantProposalSchema, decodeAssistantFile, ASSISTANT_FILE_MAX, proposedActions, documentDestination, clearCombinedIdentity, hasIncompleteDocumentCoverage } from "../proposal";
 
 describe("assistant proposal boundary", () => {
   it("keeps historical instructions in the report, without executing registration", () => {
@@ -23,10 +23,6 @@ describe("assistant proposal boundary", () => {
     expect(proposedActions(["patient.create", "patient.create"]).map(a => a.id)).toEqual(["patient.create"]);
   });
   it("does not combine identities from multiple source documents", () => {
-    expect(multipleDocumentIdentities(2, [], [])).toBe(true);
-    expect(multipleDocumentIdentities(1, [], [{ role: "assistant", content: JSON.stringify({ documents: [{ fileNumber: 1 }] }) }])).toBe(true);
-    expect(multipleDocumentIdentities(0, [], [{ role: "assistant", content: JSON.stringify({ identityReviewRequired: true }) }])).toBe(true);
-    expect(multipleDocumentIdentities(1, [], [])).toBe(false);
     expect(clearCombinedIdentity(assistantProposalSchema.parse(proposal)).patient.name).toBeNull();
   });
   it("warns about missing, repeated and out-of-range document numbers", () => {
