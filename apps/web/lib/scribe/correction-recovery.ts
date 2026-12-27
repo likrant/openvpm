@@ -1,3 +1,4 @@
+import { SCRIBE_CORRECTION_MAX_LENGTH } from "./policy";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { validateCorrection } from "./visit-correction";
@@ -6,7 +7,7 @@ export const recoveryInput = z.object({
   appointmentId: z.string().guid(),
   patientId: z.string().guid(),
   action: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("save"), instruction: z.string().max(4000), proposal: z.unknown(), version: z.string().max(300000) }),
+    z.object({ kind: z.literal("save"), instruction: z.string().max(SCRIBE_CORRECTION_MAX_LENGTH), proposal: z.unknown(), version: z.string().max(300000) }),
     z.object({ kind: z.literal("restore"), token: z.string().max(500000), version: z.string().max(300000) }),
   ]),
 });
@@ -33,6 +34,6 @@ export function recoverCorrection(input: z.infer<typeof recoveryInput>, practice
   const draft = JSON.parse(body.toString());
   if (draft.expires <= Date.now()) return { kind: "expired" as const };
   const stale = draft.version !== version;
-  return { kind: "restored" as const, instruction: z.string().max(4000).parse(draft.instruction),
+  return { kind: "restored" as const, instruction: z.string().max(SCRIBE_CORRECTION_MAX_LENGTH).parse(draft.instruction),
     stale, proposal: stale || !draft.proposal ? null : validateCorrection(draft.proposal) };
 }

@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { recoverCorrection } from "../correction-recovery";
+import { SCRIBE_CORRECTION_MAX_LENGTH } from "../policy";
+import { recoveryInput, recoverCorrection } from "../correction-recovery";
 
 it("recovers a synthetic correction only for its clinician, visit and unchanged SOAP", () => {
   const ids = { appointmentId: "visit", patientId: "pet" };
@@ -19,4 +20,15 @@ it("recovers a synthetic correction only for its clinician, visit and unchanged 
     vi.advanceTimersByTime(86400001);
     expect(recoverCorrection(input, "clinic", "doctor", "test").kind).toBe("expired");
   } finally { vi.useRealTimers(); }
+});
+
+it("accepts the UI correction limit and rejects longer recovery instructions", () => {
+  const request = {
+    appointmentId: "ee5ad57c-a211-427e-a836-86e78319af2d",
+    patientId: "89eaf158-6c8f-4efb-890b-4786adbda0bc",
+    action: { kind: "save", instruction: "a".repeat(SCRIBE_CORRECTION_MAX_LENGTH), proposal: null, version: "v" },
+  };
+  expect(recoveryInput.safeParse(request).success).toBe(true);
+  request.action.instruction += "a";
+  expect(recoveryInput.safeParse(request).success).toBe(false);
 });
