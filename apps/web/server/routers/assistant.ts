@@ -7,7 +7,7 @@ import { configuredModel, configuredModelId, thinkingProviderOptions } from "@/l
 import { modelUsageFromSdk } from "@/lib/ai/model-usage";
 import { recordUsageEvent } from "@/lib/billing/usage";
 import { assertMayCallProvider, recordScribeAudit } from "@/lib/scribe/guards";
-import { handwrittenExample, assistantProposalSchema, ASSISTANT_TEXT_MAX, ASSISTANT_FILE_MAX, ASSISTANT_FILES_MAX, decodeAssistantFile, proposedActions, documentDestination, multipleDocumentIdentities, clearCombinedIdentity, hasIncompleteDocumentCoverage } from "@/lib/assistant/proposal";
+import { handwrittenExample, assistantProposalSchema, ASSISTANT_TEXT_MAX, ASSISTANT_BASE64_MAX, ASSISTANT_FILE_TYPES, ASSISTANT_FILES_MAX, decodeAssistantFile, proposedActions, documentDestination, multipleDocumentIdentities, clearCombinedIdentity, hasIncompleteDocumentCoverage } from "@/lib/assistant/proposal";
 import { createHash, randomUUID } from "node:crypto";
 import { authorizeVoiceCommand, voiceCommandSchema } from "@/lib/assistant/voice-command";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
@@ -15,7 +15,7 @@ import { assistantChats, assistantRegistrationDrafts, patients, practices } from
 import { assistantChatTurnsSchema, chatPromptHistory } from "@/lib/assistant/chat-history";
 
 const language = z.enum(["en", "uk", "ro", "it", "es-419"]);
-const fileSchema = z.object({ mimeType: z.enum(["image/jpeg", "image/png", "application/pdf"]), data: z.string().max(Math.ceil(ASSISTANT_FILE_MAX / 3) * 4) }).strict();
+const fileSchema = z.object({ mimeType: z.enum(ASSISTANT_FILE_TYPES), data: z.string().max(ASSISTANT_BASE64_MAX) }).strict();
 
 export const assistantRouter = createRouter({
   prepare: protectedProcedure.use(requireRole("admin", "veterinarian")).use(requireFeature("agent"))

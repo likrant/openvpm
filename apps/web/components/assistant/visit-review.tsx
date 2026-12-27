@@ -1,4 +1,5 @@
 "use client";
+import { skipToken } from "@tanstack/react-query";
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
@@ -9,9 +10,9 @@ import { trpc } from "@/lib/trpc";
 export function useVisitReview(enabled: boolean, appointmentId: string | undefined, patientId: string, draft: string, priorKg: string | null) {
   const active = enabled && !!appointmentId && !!patientId;
   const documentPending = useSyncExternalStore(subscribeAssistantDocumentPending, getAssistantDocumentPending, () => false);
-  const appointment = trpc.appointments.getById.useQuery({ id: appointmentId! }, { enabled: active, retry: false });
+  const appointment = trpc.appointments.getById.useQuery(active ? { id: appointmentId } : skipToken, { retry: false });
   const wrongVisit = active && !!appointment.data && appointment.data.patientId !== patientId;
-  const source = trpc.scribe.visitTranscript.useQuery({ appointmentId: appointmentId! }, { enabled: active && !wrongVisit, retry: false });
+  const source = trpc.scribe.visitTranscript.useQuery(active && !wrongVisit ? { appointmentId } : skipToken, { retry: false });
   const results = trpc.records.listLabResults.useQuery({ patientId }, { enabled: active && !!draft.trim(), retry: false });
   const transcript = source.data?.segments.map(segment => segment.text).join("\n") ?? "";
   const labs = useMemo(() => results.data?.filter(lab => lab.appointmentId === appointmentId &&
