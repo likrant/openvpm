@@ -1,3 +1,4 @@
+import { unsafeClinicalContext } from "./clinical-context";
 import { z } from "zod";
 import { PATIENT_SPECIES } from "@/lib/patients/species";
 
@@ -28,7 +29,7 @@ export function authorizeVoiceCommand(command: VoiceCommand | null | undefined, 
   if (command.kind === "fill_patient" && context !== "patient_new") return null;
   if ((command.kind === "record_new" || command.kind === "record_fill") && !command.record) return null;
   if (command.kind === "record_new" || command.kind === "record_fill") {
-    if (/скас|відмін|отмен|cancel|withdraw|не признач|не дава|do not give|hold off/iu.test(source)) return null;
+    if (unsafeClinicalContext(source)) return null;
     if (command.record?.type === "procedure" && /план|завтра|пізніше|наступн|tomorrow|plan|later|next week/iu.test(source)) return null;
   }
   if (command.kind === "record_fill" && context !== "records") return null;
