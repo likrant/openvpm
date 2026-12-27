@@ -1806,6 +1806,8 @@
     "discard": "Respinge"
   },
   "scribeVisitScribePanel": {
+    "resumeDraft": "Continuă ultima ciornă SOAP salvată",
+    "resumeFailed": "Ciornă indisponibilă. Redeschideți vizita.",
     "sayNumber": "Spuneți numărul",
     "repeatChoice": "Selectați manual sau repetați numărul.",
     "confirmChoice": "Selectați",

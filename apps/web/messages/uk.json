@@ -1806,6 +1806,8 @@
     "discard": "Відхилити"
   },
   "scribeVisitScribePanel": {
+    "resumeDraft": "Продовжити останню збережену чернетку SOAP",
+    "resumeFailed": "Чернетка недоступна. Відкрийте візит знову.",
     "sayNumber": "Назвіть номер",
     "repeatChoice": "Виберіть вручну або повторіть номер.",
     "confirmChoice": "Вибрати",

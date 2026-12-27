@@ -1806,6 +1806,8 @@
     "discard": "Descartar"
   },
   "scribeVisitScribePanel": {
+    "resumeDraft": "Retomar el último borrador SOAP guardado",
+    "resumeFailed": "Borrador no disponible. Abre la consulta de nuevo.",
     "sayNumber": "Di el número",
     "repeatChoice": "Selecciona manualmente o repite el número.",
     "confirmChoice": "Seleccionar",

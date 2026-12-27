@@ -1806,6 +1806,8 @@
     "discard": "Discard"
   },
   "scribeVisitScribePanel": {
+    "resumeDraft": "Resume last saved SOAP draft",
+    "resumeFailed": "Draft unavailable. Reopen the visit.",
     "sayNumber": "Say the number",
     "repeatChoice": "Choose manually or repeat the number.",
     "confirmChoice": "Select",

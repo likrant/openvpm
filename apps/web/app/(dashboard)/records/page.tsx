@@ -800,7 +800,7 @@ function RecordsPageContent() {
     if (command.contextPatientId && (selectedPatient.id !== command.contextPatientId || (command.kind === "record_new" && (linkedPatientId !== command.contextPatientId || requestedTab !== targetTab || !shouldOpenNewRecord || appliedVisitLink.current !== visitContextKey)))) return;
     if (command.kind === "record_new" && !command.contextPatientId && linkedPatientId) return;
     if (command.kind === "record_fill" && ((record.type === "prescription" && !showPrescriptionForm) || (record.type === "vaccination" && !showVaccinationForm) || (record.type === "procedure" && !showProcedureForm))) { setPendingVoiceRecord(null); return; }
-    const confirmReplace = (diff: string) => window.confirm(assistantText("voiceReplaceClinical") + "\n\n" + formatChanges(diff));
+    const confirmReplace = (diff = "") => window.confirm(assistantText("voiceReplaceClinical") + "\n\n" + formatChanges(diff));
     const date = (value: string | null) => value && isValidClinicalDateInput(value) ? value : undefined;
     if (record.type === "prescription") {
       const values = { medicationName: record.name ?? undefined, dosage: record.dosage ?? undefined, frequency: record.frequency ?? undefined, instructions: record.instructions ?? undefined, quantity: record.quantity ?? undefined, startDate: date(record.startDate), endDate: date(record.endDate) };
