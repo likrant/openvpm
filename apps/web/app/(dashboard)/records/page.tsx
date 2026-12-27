@@ -3,7 +3,7 @@
 import { reportAction } from "@/lib/assistant/action-progress";
 import { ImportedReports } from "@/components/assistant/imported-reports";
 import { useTranslations } from "next-intl";
-import { mergeVoiceFields, notifyAssistantPatientSelected, useVoiceCommand, useVoiceFormDirty, type VoiceHandoffCommand } from "@/lib/assistant/voice-handoff";
+import { useVoiceDiff, mergeVoiceFields, notifyAssistantPatientSelected, useVoiceCommand, useVoiceFormDirty, type VoiceHandoffCommand } from "@/lib/assistant/voice-handoff";
 import { isValidClinicalDateInput } from "@/lib/records/date-input";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -776,6 +776,7 @@ function RecordsPageContent() {
         JSON.stringify(initialPrescriptionForm(recordsTimeZone)));
   const assistantText = useTranslations("floatingAssistant");
   useVoiceFormDirty(hasUnsavedRecordForm);
+  const formatChanges = useVoiceDiff();
   useVoiceCommand(["record_new", "record_fill"], command => {
     if (!command.record) return;
     if (command.kind === "record_new" && hasUnsavedRecordForm && !window.confirm(assistantText("voiceLeaveForm"))) return;
@@ -799,7 +800,7 @@ function RecordsPageContent() {
     if (command.contextPatientId && (selectedPatient.id !== command.contextPatientId || (command.kind === "record_new" && (linkedPatientId !== command.contextPatientId || requestedTab !== targetTab || !shouldOpenNewRecord || appliedVisitLink.current !== visitContextKey)))) return;
     if (command.kind === "record_new" && !command.contextPatientId && linkedPatientId) return;
     if (command.kind === "record_fill" && ((record.type === "prescription" && !showPrescriptionForm) || (record.type === "vaccination" && !showVaccinationForm) || (record.type === "procedure" && !showProcedureForm))) { setPendingVoiceRecord(null); return; }
-    const confirmReplace = () => window.confirm(assistantText("voiceReplaceClinical"));
+    const confirmReplace = (diff = "") => window.confirm(assistantText("voiceReplaceClinical") + "\n\n" + formatChanges(diff));
     const date = (value: string | null) => value && isValidClinicalDateInput(value) ? value : undefined;
     if (record.type === "prescription") {
       const values = { medicationName: record.name ?? undefined, dosage: record.dosage ?? undefined, frequency: record.frequency ?? undefined, instructions: record.instructions ?? undefined, quantity: record.quantity ?? undefined, startDate: date(record.startDate), endDate: date(record.endDate) };

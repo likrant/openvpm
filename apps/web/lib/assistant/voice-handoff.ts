@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import type { VoiceCommand } from "./voice-command";
 
@@ -23,11 +24,31 @@ export function useVoiceCommand(kinds: VoiceCommand["kind"][], callback: (comman
     return () => window.removeEventListener(eventName, apply);
   }, [key]);
 }
+export function useVoiceDiff() {
+  const assistant = useTranslations("floatingAssistant");
+  const records = useTranslations("records");
+  return (diff: string) => diff.replace(/^(\w+) · /gm, (_, key: string) => {
+    const display = key === "microchipNumber" ? "displayMicrochip" : "display" + key[0]!.toUpperCase() + key.slice(1);
+    const field = key === "medicationName" ? "medication" : key;
+    const label = assistant.has(display as never) ? assistant(display as never) :
+      assistant.has(field as never) ? assistant(field as never) :
+      records.has(field as never) ? records(field as never) : field;
+    return label + " · ";
+  });
+}
+
 /** Preserve fields unless a user explicitly permits replacement. */
-export function mergeVoiceFields<T extends object>(current: T, values: Partial<T>, confirmReplace: () => boolean): T {
+export function mergeVoiceFields<T extends object>(current: T, values: Partial<T>, confirmReplace: (diff: string) => boolean): T {
   const entries = Object.entries(values).filter(([, value]) => typeof value === "string" && value.trim());
   const conflicts = entries.some(([key, value]) => { const old = (current as Record<string, unknown>)[key]; return typeof old === "string" && !!old.trim() && old !== value; });
-  if (conflicts && !confirmReplace()) return current;
+  if (conflicts) {
+    // Present all changes in one synchronous decision, including blank fields.
+    const display = (v: unknown) => typeof v === "string" && v.trim()
+      ? JSON.stringify(v.replace(/[\u202a-\u202e\u2066-\u2069]/gu, "")) : "—";
+    const diff = entries.filter(([k,v]) => Reflect.get(current,k) !== v)
+      .map(([k,v]) => k + " · " + display(Reflect.get(current,k)) + " → " + display(v)).join("\n");
+    if (!confirmReplace(diff)) return current;
+  }
   return { ...current, ...Object.fromEntries(entries) };
 }
 

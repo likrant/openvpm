@@ -51,3 +51,15 @@ describe("clinical record navigation", () => {
     expect(voiceCommandSchema.safeParse({ ...request, record: { ...record, patientId: "untrusted" } }).success).toBe(false);
   });
 });
+it("reviews replacements together and preserves the exact original on discard", () => {
+  const patient = { name: "Mars", breed: "", color: "red" };
+  const proposal = { name: "Luna", breed: "Collie", color: "" };
+  const unchanged = mergeVoiceFields(patient, proposal, diff => {
+    expect(diff).toContain('"Mars" → "Luna"');
+    expect(diff).toContain('— → "Collie"');
+    expect(diff).not.toContain("red");
+    return false;
+  });
+  expect(unchanged).toBe(patient);
+  expect(mergeVoiceFields(patient, proposal, () => true)).toEqual({ name: "Luna", breed: "Collie", color: "red" });
+});

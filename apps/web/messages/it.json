@@ -1806,6 +1806,11 @@
     "discard": "Scarta"
   },
   "scribeVisitScribePanel": {
+    "resumeDraft": "Riprendi l’ultima bozza SOAP salvata",
+    "resumeFailed": "Bozza non disponibile. Riapri la visita.",
+    "sayNumber": "Pronuncia il numero",
+    "repeatChoice": "Seleziona manualmente o ripeti il numero.",
+    "confirmChoice": "Seleziona",
     "visitMismatch": "Visita e paziente non corrispondono. Riapri la visita corretta.",
     "visitSummary": "Verifica prima di firmare",
     "visitSaved": "Registrato per questa visita",

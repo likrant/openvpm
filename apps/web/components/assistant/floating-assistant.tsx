@@ -2,6 +2,8 @@
 
 import { startAction } from "@/lib/assistant/action-progress";
 import { ClinicalReview } from "./clinical-review";
+import { ResumeVisit } from "./resume-visit";
+import { OrdinalPicker } from "./ordinal-picker";
 import { actionTarget, recordCommand, reviewActions } from "@/lib/assistant/clinical-actions";
 import { visitGuide, wantsVisitReview } from "@/lib/assistant/visit-guide";
 import { scribeDocumentLanguage } from "@/lib/scribe/language";
@@ -30,10 +32,10 @@ const MAX_FILES = 3;
 export function FloatingAssistant() {
   const { data: session } = useSession();
   if (session?.user?.role !== "admin" && session?.user?.role !== "veterinarian") return null;
-  return <AssistantPanel userId={session.user.id} />;
+  return <AssistantPanel userId={session.user.id} practice={session.user.practiceId} />;
 }
 
-function AssistantPanel({ userId }: { userId: string }) {
+function AssistantPanel({ userId, practice }: { userId: string; practice: string }) {
   const t = useTranslations("floatingAssistant");
   const appointmentStatus = useTranslations("schedule.status");
   const speciesLabel = useTranslations("species");
@@ -235,6 +237,8 @@ function AssistantPanel({ userId }: { userId: string }) {
   return <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden">
     <section hidden={!open} aria-label={t("title")} className={`${open ? "flex" : "hidden"} h-[min(650px,calc(100dvh-6rem))] w-[min(440px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl`}>
       <header className="flex items-center justify-between border-b border-border p-3"><strong>{t("title")}</strong><button type="button" aria-label={t("close")} onClick={() => setOpen(false)}><X className="h-5 w-5" /></button></header>
+      {open && !pathname.startsWith("/records/new-soap/") && <ResumeVisit key={practice + userId} practice={practice} user={userId}
+        disabled={reviewActive || recorder.busy || prepare.isPending} canLeave={canSwitch} />}
       <div className="space-y-1.5 border-b border-border p-2 text-sm">
         <div className="flex flex-wrap gap-2">
           <button type="button" title={t("chatNewHint")} className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1.5 font-medium text-primary disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={newChat}><MessageSquarePlus aria-hidden="true" className="h-4 w-4" />{t("chatNew")}</button>
@@ -250,7 +254,16 @@ function AssistantPanel({ userId }: { userId: string }) {
           <button type="button" className="rounded border px-2 py-1 disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending || visitSearchText.trim().length < 2 || visitSearch.isPending} onClick={() => visitSearch.mutate({ query: visitSearchText.trim() })}>{t("regSearch")}</button>
           {visitSearch.isPending && <p role="status">{t("regSearching")}</p>}
           {visitSearch.isError && <p role="alert">{t("requestError")}</p>}
-          <div className="max-h-40 space-y-1 overflow-y-auto">{visitSearch.variables?.query === visitSearchText.trim() && visitSearch.data?.patientMatches.map(patient => <button type="button" key={patient.id} className="block w-full rounded border p-2 text-left disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => { choosePatient(patient.id); setShowVisits(true); setVisitSearchOpen(false); setVisitSearchText(""); visitSearch.reset(); }}>{patient.name} · {patient.firstName} {patient.lastName} · {speciesLabel(patient.species)} {patient.breed} {patient.dob} · {patient.status}</button>)}</div>
+          {open && visitSearch.variables?.query === visitSearchText.trim() && visitSearch.data && !visitSearch.isPending &&
+            <OrdinalPicker type="patient" key={JSON.stringify(visitSearch.data.patientMatches.map(p => p.id))}
+              disabled={reviewActive || recorder.busy || prepare.isPending}
+              labels={visitSearch.data.patientMatches.map(p => [p.name, p.firstName, p.lastName, p.breed, p.dob].filter(Boolean).join(" · "))}
+              choose={index => {
+                const p = visitSearch.data?.patientMatches[index];
+                if (!p) return;
+                choosePatient(p.id); setShowVisits(true); setVisitSearchOpen(false); setVisitSearchText(""); visitSearch.reset();
+              }} />}
+          <div className="max-h-40 space-y-1 overflow-y-auto">{visitSearch.variables?.query === visitSearchText.trim() && visitSearch.data?.patientMatches.map((patient, index) => <button type="button" key={patient.id} className="block w-full rounded border p-2 text-left disabled:opacity-50" disabled={reviewActive || recorder.busy || prepare.isPending} onClick={() => { choosePatient(patient.id); setShowVisits(true); setVisitSearchOpen(false); setVisitSearchText(""); visitSearch.reset(); }}>{index + 1}. {patient.name} · {patient.firstName} {patient.lastName} · {speciesLabel(patient.species)} {patient.breed} {patient.dob} · {patient.status}</button>)}</div>
         </div>}
       </div>
       {patientContextId && selectedPatient.data && <div className="border-b px-3 py-2 text-sm">
