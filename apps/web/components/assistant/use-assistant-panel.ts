@@ -1,6 +1,14 @@
 "use client";
+import { chatKey, readPointer, savePointer } from "./chat-session";
 import { skipToken } from "@tanstack/react-query";
-import { reviewActions } from "@/lib/assistant/clinical-actions";
+import { assistantRoutes, commandRoute } from "@/lib/assistant/navigation";
+import { startAction } from "@/lib/assistant/action-progress";
+import {
+  actionTarget,
+  recordCommand,
+  type ClinicalAction,
+  reviewActions,
+} from "@/lib/assistant/clinical-actions";
 import { visitGuide, wantsVisitReview } from "@/lib/assistant/visit-guide";
 import { scribeDocumentLanguage } from "@/lib/scribe/language";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,17 +24,14 @@ import { trpc } from "@/lib/trpc";
 import { rethrowForRecorder, useScribeRecorder } from "@/lib/scribe/use-scribe-recorder";
 import { fileBase64 } from "./document-source";
 import { shouldSeparateDocumentIdentities } from "@/lib/assistant/document-session";
-import { displaySexKey, displaySpeciesKey, missingFieldParts } from "@/lib/assistant/display";
+import { useTurnFormatter } from "./use-turn-formatter";
 import {
   ASSISTANT_TEXT_MAX,
   ASSISTANT_FILES_MAX,
   ASSISTANT_FILE_MAX,
   ASSISTANT_FILE_TYPES,
-  documentDestination,
-  proposedActions,
   type AssistantProposal,
 } from "@/lib/assistant/proposal";
-import type { AssistantChatTurn } from "@/lib/assistant/chat-history";
 import { scribeLanguageForTag } from "@/lib/scribe/language";
 
 type Message = { role: "user" | "assistant"; content: string };
@@ -52,7 +57,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
   const [patientContextId, setPatientContextId] = useState<string | null>(null);
-  const selectChatPatient = trpc.assistantChats.selectPatient.useMutation();
+  const contextEpoch = useRef(0);
   const selectedPatient = trpc.patients.getById.useQuery(
     patientContextId ? { id: patientContextId } : skipToken,
     { retry: false },
@@ -63,21 +68,18 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
     { enabled: open && showVisits && !!selectedPatient.data, retry: false },
   );
   const [visitId, setVisitId] = useState<string | null>(null);
-  const visitKey = JSON.stringify(["assistant-visit", userId, chatId, patientContextId]);
-  useEffect(() => {
-    try {
-      setVisitId(sessionStorage.getItem(visitKey));
-    } catch {
-      setVisitId(null);
-    }
-  }, [visitKey]);
+  function rememberVisit(id: string | null) {
+    setVisitId(id);
+    savePointer(chatStorageKey, "visit", id);
+  }
   const guide = visitGuide(patientVisits.data, visitId, patientVisits.isFetching || patientVisits.isError);
   const [visitSearchOpen, setVisitSearchOpen] = useState(false);
   const [visitSearchText, setVisitSearchText] = useState("");
   const visitSearch = trpc.assistantRegistration.search.useMutation();
   const [showHistory, setShowHistory] = useState(false);
+  const restoringChat = useRef(false);
   const loadedChat = useRef<string | null>(null);
-  const chatStorageKey = `assistant-chat:${userId}`;
+  const chatStorageKey = chatKey(userId);
   const chatList = trpc.assistantChats.list.useQuery(undefined, {
     enabled: open && showHistory,
     retry: false,
@@ -86,29 +88,35 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
   const deleteChat = trpc.assistantChats.delete.useMutation();
   const chatUtils = trpc.useUtils();
   useEffect(() => {
-    try {
-      const restored = sessionStorage.getItem(chatStorageKey);
-      setChatId(restored);
-      if (!restored) {
-        const patient = sessionStorage.getItem(chatStorageKey + "-patient");
-        if (patient && /^[a-f0-9-]{36}$/i.test(patient)) {
-          setPatientContextId(patient);
-          setShowVisits(true);
-        }
+    const restored = readPointer(chatStorageKey, "chat");
+    restoringChat.current = !!restored;
+    setChatId(restored);
+    if (!restored) {
+      const patient = readPointer(chatStorageKey, "patient");
+      if (patient && /^[a-f0-9-]{36}$/i.test(patient)) {
+        setPatientContextId(patient);
+        setVisitId(readPointer(chatStorageKey, "visit"));
+        setShowVisits(true);
       }
-    } catch {}
+    }
   }, [chatStorageKey]);
   function selectChat(id: string | null) {
+    contextEpoch.current++;
+    setMessages([]);
+    setProposal(null);
+    setSourceDigests([]);
+    setHasDocuments(false);
+    setIdentityReviewRequired(false);
+    setVisitId(null);
     setDocumentSources([]);
     clearVoiceCommand();
+    restoringChat.current = false;
     loadedChat.current = null;
     setPatientContextId(null);
     setChatId(id);
-    try {
-      sessionStorage.removeItem(chatStorageKey + "-patient");
-      if (id) sessionStorage.setItem(chatStorageKey, id);
-      else sessionStorage.removeItem(chatStorageKey);
-    } catch {}
+    savePointer(chatStorageKey, "patient", null);
+    savePointer(chatStorageKey, "visit", null);
+    savePointer(chatStorageKey, "chat", id);
   }
   function canSwitch() {
     return !(text.trim() || files.length || hasUnsavedVoiceForm()) || window.confirm(t("chatDiscardInput"));
@@ -116,10 +124,6 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
   function newChat() {
     if (reviewActive || recorder.busy || prepare.isPending || !canSwitch()) return;
     selectChat(null);
-    setMessages([]);
-    setProposal(null);
-    setHasDocuments(false);
-    setIdentityReviewRequired(false);
     setText("");
     setFiles([]);
     setError("");
@@ -161,28 +165,35 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
     recorder.status === "recording" || recorder.status === "starting" || recorder.status === "paused";
 
   function choosePatient(id: string | null) {
-    setPatientContextId(id);
-    setShowVisits(Boolean(id));
-    if (!chatId) {
-      try {
-        if (id) sessionStorage.setItem(chatStorageKey + "-patient", id);
-        else sessionStorage.removeItem(chatStorageKey + "-patient");
-      } catch {
-        /* No storage available. */
+    if (id !== patientContextId) {
+      if ((chatId || patientContextId) && (reviewActive || recorder.busy || !canSwitch())) return;
+      if (chatId || patientContextId) {
+        selectChat(null);
+        setText("");
+        setFiles([]);
       }
+      contextEpoch.current++;
+      setPatientContextId(id);
+      rememberVisit(null);
+      savePointer(chatStorageKey, "patient", id);
     }
-    if (chatId)
-      selectChatPatient.mutate(
-        { id: chatId, patientId: id },
-        { onError: () => setError(t("contextPatientError")) },
-      );
+    setShowVisits(Boolean(id));
   }
+  const initialRoute = useRef(true);
   const choosePatientRef = useRef(choosePatient);
   choosePatientRef.current = choosePatient;
   useEffect(() => {
     const match = pathname.match(
       /^\/patients\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i,
     );
+    if (initialRoute.current) {
+      initialRoute.current = false;
+      if (
+        match &&
+        (readPointer(chatStorageKey, "chat") || readPointer(chatStorageKey, "patient") === match[1])
+      )
+        return;
+    }
     if (match) choosePatientRef.current(match[1]!);
   }, [pathname]);
   useEffect(() => {
@@ -212,90 +223,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
     setFiles((current) => [...current, ...added]);
   }
 
-  function formatTurn(turn: AssistantChatTurn): string {
-    const p = turn.proposal;
-    const speciesKey = p.patient.species ? displaySpeciesKey(p.patient.species) : null;
-    const sexKey = p.patient.sex ? displaySexKey(p.patient.sex) : null;
-    const species =
-      speciesKey && speciesLabel.has(speciesKey as never)
-        ? speciesLabel(speciesKey as never)
-        : p.patient.species;
-    const sex = sexKey ? t(sexKey) : p.patient.sex;
-    const fieldLabels = {
-      name: t("displayName"),
-      firstName: t("displayFirstName"),
-      lastName: t("displayLastName"),
-      phone: t("phone"),
-      email: t("displayEmail"),
-      address: t("displayAddress"),
-      city: t("displayCity"),
-      species: t("species"),
-      breed: t("breed"),
-      sex: t("sex"),
-      age: t("age"),
-      dob: t("displayDob"),
-      color: t("displayColor"),
-      microchip: t("displayMicrochip"),
-    };
-    const missingLabel = (value: string) => {
-      const parts = missingFieldParts(value);
-      return parts
-        ? `${parts.entity === "client" ? t("ownerName") : t("patientName")} — ${fieldLabels[parts.field]}`
-        : value;
-    };
-    const entries = [
-      [t("ownerName"), p.owner.name],
-      [t("phone"), p.owner.phone],
-      [t("patientName"), p.patient.name],
-      [t("species"), species],
-      [t("breed"), p.patient.breed],
-      [t("sex"), sex],
-      [t("age"), p.patient.age],
-    ].filter((entry): entry is [string, string] => Boolean(entry[1]));
-    const actionLabels = {
-      "client.find": t("actionFindClient"),
-      "patient.find": t("actionFindPatient"),
-      "client.create": t("actionClient"),
-      "patient.create": t("actionPatient"),
-      "visit.note": t("actionNote"),
-    };
-    const actions = proposedActions(p.requestedActions).map(
-      (action) => `${t("proposedAction")}: ${actionLabels[action.id]}`,
-    );
-    const destinationLabels = {
-      lab_results: t("labResults"),
-      medical_record: t("medicalRecord"),
-      unclassified: t("unclassified"),
-    };
-    const documents = p.documents
-      .map((document) => ({
-        ...document,
-        destination: documentDestination(document.type),
-      }))
-      .flatMap((d) => [
-        `${t("documentNumber")} ${d.fileNumber}: ${d.title} — ${t("destination")}: ${destinationLabels[d.destination]}`,
-        ...(d.ownerName ? [`${t("ownerName")}: ${d.ownerName}`] : []),
-        ...(d.patientName ? [`${t("patientName")}: ${d.patientName}`] : []),
-        ...(d.sourceDate ? [`${t("documentSourceDate")}: ${d.sourceDate}`] : []),
-        ...d.findings.map((f) =>
-          [f.label, f.value, f.unit, f.reference, f.page ? `${t("docPage")} ${f.page}` : null]
-            .filter(Boolean)
-            .join(" · "),
-        ),
-        ...d.uncertainty.map((v) => `${t("uncertain")}: ${v}`),
-      ]);
-    const summary = [
-      p.navigation && p.navigation.kind !== "none" ? t("voiceCommandRecognized") : p.reply,
-      ...(turn.identityReviewRequired ? [t("multipleDocumentsWarning")] : []),
-      ...(turn.documentCoverageIncomplete ? [t("documentCoverageWarning")] : []),
-      ...actions,
-      ...documents,
-      ...entries.map(([key, value]) => `${key}: ${value}`),
-      ...p.missing.map((v) => `${t("missing")}: ${missingLabel(v)}`),
-      ...p.uncertainty.map((v) => `${t("uncertain")}: ${v}`),
-    ].join("\n");
-    return summary;
-  }
+  const formatTurn = useTurnFormatter();
   useEffect(() => {
     if (!chatId || !chat.data || loadedChat.current === chatId) return;
     loadedChat.current = chatId;
@@ -314,6 +242,12 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
     );
     setSourceDigests(turns.at(-1)?.sourceDigests ?? []);
     const last = turns.at(-1);
+    const routePatient = pathname.match(/^\/patients\/([0-9a-f-]{36})$/i)?.[1];
+    if (restoringChat.current && routePatient && routePatient !== last?.patientContextId) {
+      choosePatientRef.current(routePatient);
+      return;
+    }
+    restoringChat.current = false;
     setProposal(
       last
         ? {
@@ -328,7 +262,8 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
           }
         : null,
     );
-    setPatientContextId(turns.at(-1)?.patientContextId ?? null);
+    setPatientContextId(last?.patientContextId ?? null);
+    setVisitId(last?.appointmentId ?? null);
     setShowVisits(Boolean(turns.at(-1)?.patientContextId));
     setHasDocuments(turns.some((turn) => turn.hadAttachments));
     setIdentityReviewRequired(turns.some((turn) => turn.identityReviewRequired));
@@ -348,6 +283,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       return;
     setError("");
     try {
+      const epoch = contextEpoch.current;
       const current = text.trim();
       const attachments = await Promise.all(
         files.map(async (file) => ({
@@ -374,8 +310,10 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
         language: scribeLanguageForTag(locale),
         files: attachments,
         patientContextId,
+        appointmentId: visitId,
         ...(chatId ? { chatId } : {}),
       });
+      if (contextEpoch.current !== epoch) return;
       const p = result.proposal;
       if (files.length > 0) setDocumentSources(files);
       setHasDocuments((value) => value || files.length > 0);
@@ -393,9 +331,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       if (result.chatId && result.chatId !== chatId) {
         loadedChat.current = result.chatId;
         setChatId(result.chatId);
-        try {
-          sessionStorage.setItem(chatStorageKey, result.chatId);
-        } catch {}
+        savePointer(chatStorageKey, "chat", result.chatId);
       }
       void chatUtils.assistantChats.list.invalidate();
       setMessages((previous) => [
@@ -437,31 +373,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       }
       if (result.navigation) {
         const command = result.navigation;
-        const recordTab =
-          command.record?.type === "prescription"
-            ? "prescriptions"
-            : command.record?.type === "vaccination"
-              ? "vaccinations"
-              : "procedures";
-        const recordTarget = result.patientContextId
-          ? `/records?patientId=${encodeURIComponent(result.patientContextId)}&tab=${recordTab}&new=1`
-          : "/records";
-        const target =
-          command.kind === "client_search"
-            ? "/clients"
-            : command.kind === "patient_search"
-              ? "/patients"
-              : command.kind === "schedule"
-                ? "/schedule"
-                : command.kind === "client_new" || command.kind === "fill_client"
-                  ? "/clients/new"
-                  : command.kind === "patient_new" || command.kind === "fill_patient"
-                    ? "/patients/new"
-                    : command.kind === "record_new"
-                      ? recordTarget
-                      : command.kind === "record_fill"
-                        ? "/records"
-                        : pathname;
+        const target = commandRoute(command, result.patientContextId, pathname);
         if (target !== pathname && hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return;
         dispatchVoiceCommand({
           ...command,
@@ -491,15 +403,36 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       await deleteChat.mutateAsync({ id: id });
       if (chatId === id) {
         selectChat(null);
-        setMessages([]);
-        setProposal(null);
-        setHasDocuments(false);
-        setIdentityReviewRequired(false);
       }
       await chatList.refetch();
     } catch {
       setError(t("requestError"));
     }
+  }
+  function openAction(action: ClinicalAction, key: string) {
+    const target = actionTarget(action);
+    if (!target || !patientContextId || selectedPatient.data?.id !== patientContextId) return false;
+    if (visitId && guide.selected?.id !== visitId) return false;
+    if (hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return false;
+    const token = startAction(key, patientContextId, target);
+    if (!token) return false;
+    if (target === "schedule") router.push(assistantRoutes.schedule(patientContextId, token));
+    else {
+      const command = recordCommand(action);
+      if (!command) return false;
+      dispatchVoiceCommand({ ...command, contextPatientId: patientContextId });
+      const visit = guide.selected?.status === "in_exam" ? guide.selected.id : undefined;
+      router.push(assistantRoutes.record(patientContextId, target, visit, token));
+    }
+    setOpen(false);
+    return true;
+  }
+  function showChat(id: string) {
+    if (reviewActive || recorder.busy || prepare.isPending || !canSwitch()) return;
+    setText("");
+    setFiles([]);
+    selectChat(id);
+    setShowHistory(false);
   }
   function openVisit(event: React.MouseEvent, id: string) {
     if (
@@ -507,14 +440,16 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       !window.confirm(t("visitLeaveConfirm"))
     )
       event.preventDefault();
-    if (!event.defaultPrevented) {
-      setVisitId(id);
-      try {
-        sessionStorage.setItem(visitKey, id);
-      } catch {
-        /* Keep in memory. */
-      }
+    if (event.defaultPrevented || id === visitId) return;
+    contextEpoch.current++;
+    if (chatId) {
+      selectChat(null);
+      setPatientContextId(patientContextId);
+      setText("");
+      setFiles([]);
+      savePointer(chatStorageKey, "patient", patientContextId);
     }
+    rememberVisit(id);
   }
   return {
     userId,
@@ -524,21 +459,20 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
     speciesLabel,
     locale,
     pathname,
-    router,
+    openAction,
+    showChat,
     open,
     setOpen,
     text,
     setText,
     setAutoSend,
     proposal,
-    setProposal,
     registrationActive,
     setRegistrationActive,
     documentActive,
     setDocumentActive,
     reviewActive,
     messages,
-    setMessages,
     chatId,
     patientContextId,
     selectedPatient: { data: selectedPatient.data, isLoading: selectedPatient.isLoading },
@@ -550,6 +484,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       isLoading: patientVisits.isLoading,
     },
     guide,
+    visitId,
     visitSearchOpen,
     setVisitSearchOpen,
     visitSearchText,
@@ -570,9 +505,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
     selectChat,
     canSwitch,
     newChat,
-    setHasDocuments,
     identityReviewRequired,
-    setIdentityReviewRequired,
     files,
     setFiles,
     sourceDigests,

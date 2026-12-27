@@ -20,12 +20,15 @@ it.each([
   expect(() => checkSource(claim, claim)).not.toThrow();
 });
 
-it.each(["якщо вільно", "if it’s free"])("retains a dropped condition: %s", condition => {
+it.each(["якщо вільно", "if it’s free"])("retains a dropped condition: %s", (condition) => {
   const transcript = "9:00, " + condition;
-  const result = reviewNote({
-    note: { ...note, objective: "", plan: "9:00" },
-    evidence: [{ section: "plan", quote: "9:00" }],
-  }, transcript);
+  const result = reviewNote(
+    {
+      note: { ...note, objective: "", plan: "9:00" },
+      evidence: [{ section: "plan", quote: "9:00" }],
+    },
+    transcript,
+  );
   expect(result.plan).toContain("[confirm] “" + condition + "”");
 });
 
@@ -40,19 +43,29 @@ it.each([
   ["Призначимо краплі", "Краплі поки не призначаю."],
   ["Booked tomorrow", "Tomorrow if free"],
 ])("rejects a fabricated action: %s", (plan, quote) => {
-  expect(() => reviewNote({ note: { ...note, objective: "", plan }, evidence: [{ section: "plan", quote }] }, quote)).toThrow();
+  expect(() =>
+    reviewNote({ note: { ...note, objective: "", plan }, evidence: [{ section: "plan", quote }] }, quote),
+  ).toThrow();
 });
 
 it("marks ambiguous weights even when the draft discarded the second reading", () => {
   const quote = "Вага 44,30 кг.\nВага дорослого 47 кг.";
-  const result = reviewNote({ note: { ...note, objective: "44,30 кг" }, evidence: [{ section: "objective", quote }] }, quote);
+  const result = reviewNote(
+    { note: { ...note, objective: "44,30 кг" }, evidence: [{ section: "objective", quote }] },
+    quote,
+  );
   expect(result.objective).toContain("[confirm] 44,30 кг / 47 кг");
 });
 
 it("resolves Ukrainian evidence from the original sentences and rejects absent indices", () => {
   const transcript = "Вага 4,2 кг.\nПерепрошую, 4,7 кг. Краплі поки не призначаю.";
-  const result = { note: { ...note, objective: "Вага 4,7 кг.", plan: "Краплі не призначені." },
-    evidence: [{ section: "objective", quote: 2 }, { section: "plan", quote: 3 }] };
+  const result = {
+    note: { ...note, objective: "Вага 4,7 кг.", plan: "Краплі не призначені." },
+    evidence: [
+      { section: "objective", quote: 2 },
+      { section: "plan", quote: 3 },
+    ],
+  };
   expect(reviewNote(result, transcript)).toEqual(result.note);
   expect(() => reviewNote(result, "Вага 4,2 кг.")).toThrow();
 });
@@ -64,10 +77,27 @@ it("recognizes withheld therapy and rejects reversing the decision", () => {
 
 it("checks both index and wording of a copied transcript line", () => {
   const transcript = "Weight checked. 4.7 kg";
-  const run = (quote: string) => reviewNote({ note, evidence: [{ section: "objective", quote }] }, transcript);
+  const run = (quote: string) =>
+    reviewNote({ note, evidence: [{ section: "objective", quote }] }, transcript);
   expect(run("[2] 4.7 kg")).toEqual(note);
   expect(run("[2]")).toEqual(note);
   expect(() => run("[1] 4.7 kg")).toThrow();
   expect(() => run("[2] 4.2 kg")).toThrow();
   expect(() => run("[3]")).toThrow();
+});
+
+it.each([
+  ["Medication 12 mg", "Medication 2 mg"],
+  ["Medication 2 ml", "Medication 2 mg"],
+  ["Give Example-A", "Example-A cancelled."],
+])("rejects unsupported quantity or reversal: %s", (text, source) => {
+  expect(() => checkSource(text, source)).toThrow();
+});
+it("accepts equivalent decimal and unit notation", () => {
+  expect(() => checkSource("Weight 4.7 kg", "Вага 4,7 кг")).not.toThrow();
+});
+
+it("does not propagate a negation through a shared time or a line break", () => {
+  expect(() => checkSource("Ate today", "No vomiting today. Ate today.")).not.toThrow();
+  expect(() => checkSource("Example-A given", "No vomiting\nExample-A given")).not.toThrow();
 });

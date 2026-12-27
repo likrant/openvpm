@@ -1,4 +1,5 @@
 "use client";
+import { assistantRoutes } from "@/lib/assistant/navigation";
 import { skipToken } from "@tanstack/react-query";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -7,12 +8,10 @@ import { trpc } from "@/lib/trpc";
 import { canResume } from "@/lib/assistant/resume";
 
 export function useResumeVisit({
-  practice,
   user,
   disabled,
   canLeave,
 }: {
-  practice: string;
   user: string;
   disabled: boolean;
   canLeave: () => boolean;
@@ -39,7 +38,7 @@ export function useResumeVisit({
         setFailed(true);
         return;
       }
-      router.push("/records/new-soap/" + patientId + "?appointmentId=" + appointmentId);
+      router.push(assistantRoutes.soap(patientId, appointmentId));
     } catch {
       setFailed(true);
     } finally {

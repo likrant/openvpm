@@ -5,7 +5,6 @@ import { SCRIBE_CORRECTION_MAX_LENGTH } from "@/lib/scribe/policy";
 import { useVisitCorrection } from "./use-visit-correction";
 export function VisitCorrectionPanel(props: Parameters<typeof useVisitCorrection>[0]) {
   const {
-    note,
     disabled,
     t,
     instruction,
@@ -21,7 +20,6 @@ export function VisitCorrectionPanel(props: Parameters<typeof useVisitCorrection
     setOverflow,
     recorder,
     correction,
-    key,
     state,
     setState,
     restored,
