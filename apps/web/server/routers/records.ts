@@ -4465,6 +4465,7 @@ export const recordsRouter = createRouter({
       return ctx.db
         .select({
           id: procedures.id,
+          appointmentId: procedures.appointmentId,
           name: procedures.name,
           description: procedures.description,
           performedByName: users.name,

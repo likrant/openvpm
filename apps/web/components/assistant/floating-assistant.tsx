@@ -2,7 +2,7 @@
 
 import { startAction } from "@/lib/assistant/action-progress";
 import { ClinicalReview } from "./clinical-review";
-import { actionTarget, recordCommand } from "@/lib/assistant/clinical-actions";
+import { actionTarget, recordCommand, reviewActions } from "@/lib/assistant/clinical-actions";
 import { visitGuide, wantsVisitReview } from "@/lib/assistant/visit-guide";
 import { scribeDocumentLanguage } from "@/lib/scribe/language";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -167,7 +167,9 @@ function AssistantPanel({ userId }: { userId: string }) {
       { role: "assistant" as const, content: formatTurn(turn), history: JSON.stringify({ ...turn.proposal, identityReviewRequired: turn.identityReviewRequired }) },
     ]));
     setSourceDigests(turns.at(-1)?.sourceDigests ?? []);
-    setProposal(turns.at(-1)?.proposal ?? null);
+    const last = turns.at(-1);
+    setProposal(last ? { ...last.proposal, clinical: last.proposal.clinical?.length && !last.hadAttachments
+      ? reviewActions(last.proposal.clinical, last.text ?? "").slice(0, last.proposal.clinical.length) : [] } : null);
     setPatientContextId(turns.at(-1)?.patientContextId ?? null);
     setShowVisits(Boolean(turns.at(-1)?.patientContextId));
     setHasDocuments(turns.some(turn => turn.hadAttachments));

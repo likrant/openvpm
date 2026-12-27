@@ -63,3 +63,22 @@ it.each(["We performed an exam.", "Провели огляд."])("keeps explicit
   expect(reviewActions([], quote + " Correction, wrong patient.")).toEqual([]);
   expect(reviewActions([], "Plan: " + quote)).toEqual([]);
 });
+
+it.each([
+  ["УЗД", "УЗД не провели."], ["Ultrasound", "Ultrasound was not performed."],
+  ["УЗИ", "УЗИ не сделали."], ["ultrasound", "We never performed an ultrasound."],
+  ["УЗД", "Вчора провели УЗД. Сьогодні не потрібно."],
+  ["exam", "We performed an exam. Wrong patient."],
+  ["exam", "We performed an exam. Cancel that."],
+])("vetoes even clipped evidence for %s in %s", (name, text) => {
+  const a = { ...clinicalExample, name, quote: name, status: "performed" as const };
+  for (const quote of [name, text]) {
+    const reviewed = reviewActions([{ ...a, quote }], text);
+    expect(reviewed.map(actionTarget)).toEqual([null]);
+    expect(reviewActions(reviewed, text).map(recordCommand)).toEqual([null]);
+  }
+});
+it.each(["Якщо стане гірше, дати Test-D.", "Give Test-D if symptoms worsen.", "Test-D не 5 мл, а 0,5 мл.", "Дать Test-D. Передумал.", "Give Test-D. Cancel Test-D.", "Give Test-D. Don’t give it.", "Give Test-D?", "Призначити Test-D. Не давати."])("blocks unsafe prescriptions in %s", text => {
+  const card = { ...clinicalExample, name: "Test-D", kind: "prescription" as const, quote: "Test-D" };
+  expect(reviewActions([card], text).map(actionTarget)).toEqual([null]);
+});

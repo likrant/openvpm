@@ -39,6 +39,10 @@ describe("clinical record navigation", () => {
   const record = { type: "prescription" as const, name: "Example", dosage: null, frequency: null, instructions: null, quantity: null, startDate: null, endDate: null, productName: null, lotNumber: null, manufacturer: null, nextDueDate: null, description: null, anesthesiaUsed: null, durationMinutes: null, notes: null };
   it("only permits the allowlisted form and blocks document-triggered navigation", () => {
     const request = voiceCommandSchema.parse({ ...command, kind: "record_new", record });
+    for (const text of ["УЗД не провели.", "Ultrasound was not performed.", "Не давати Example", "If worse give Example"]) {
+      expect(authorizeVoiceCommand(request, "veterinarian", "other", false, text)).toBeNull();
+      expect(authorizeVoiceCommand({ ...request, kind: "record_fill" }, "veterinarian", "records", false, text)).toBeNull();
+    }
     expect(authorizeVoiceCommand(request, "veterinarian", "other", false)?.record?.name).toBe("Example");
     expect(authorizeVoiceCommand(request, "veterinarian", "other", true)).toBeNull();
     expect(authorizeVoiceCommand({ ...request, kind: "record_fill" }, "veterinarian", "patient_new", false)).toBeNull();
