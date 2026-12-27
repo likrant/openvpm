@@ -6552,6 +6552,8 @@
     "freeSlots": "Ore disponibile",
     "noSlots": "Nu există ore disponibile",
     "openedForReview": "Formular deschis. Verifică salvarea în fișă.",
+    "examRequired": "Selectați un consult în curs din listă înainte de a deschide fișa.",
+    "attachExam": "Asociați propunerea cu acest consult",
     "openRecord": "Verifică în fișa medicală",
     "visitChoose": "Sunt mai multe consultații active. Alege consultația corectă.",
     "visitPrevious": "Consultația anterioară încheiată",

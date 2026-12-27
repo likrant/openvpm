@@ -5,9 +5,10 @@ import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { actionTarget, clinicalActionSchema, type ClinicalAction } from "@/lib/assistant/clinical-actions";
 
-export function ClinicalReview({ items, busy, patient, onOpen, scope }: {
+export function ClinicalReview({ items, examReady, busy, patient, onOpen, scope }: {
   items: ClinicalAction[];
   busy: boolean;
+  examReady: boolean;
   patient: string | null;
   scope: string;
   onOpen: (action: ClinicalAction, key: string) => boolean;
@@ -42,8 +43,9 @@ export function ClinicalReview({ items, busy, patient, onOpen, scope }: {
               }} />
           </label>)}
         {progress && <p role="status">{t(progress === "saved" ? "actionSaved" : progress === "failed" ? "actionFailed" : "openedForReview")}</p>}
+        {!done && patient && target && target !== "schedule" && !examReady && <p role="status">{t("examRequired")}</p>}
         {!done && target && <button type="button"
-          className="underline disabled:opacity-50" disabled={!patient || !card.name.trim()}
+          className="underline disabled:opacity-50" disabled={!patient || !card.name.trim() || (target !== "schedule" && !examReady)}
           onClick={() => {
             const parsed = clinicalActionSchema.safeParse(card);
             if (parsed.success && onOpen(parsed.data, key)) refresh(n => n + 1);

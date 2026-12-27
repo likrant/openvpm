@@ -112,6 +112,7 @@ function AssistantPanel(props: Parameters<typeof useAssistantPanel>[0]) {
             <ClinicalReview
               key={JSON.stringify([chatId, messages.length, patientContextId])}
               scope={actionScope(userId, chatId, messages.length, patientContextId, visitId)}
+              examReady={!!model.examId}
               items={proposal.clinical}
               patient={selectedPatient.data?.id === patientContextId ? patientContextId : null}
               busy={reviewActive || recorder.busy || prepare.isPending || !!text.trim() || files.length > 0}

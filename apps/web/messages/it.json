@@ -6552,6 +6552,8 @@
     "freeSlots": "Orari disponibili",
     "noSlots": "Nessun orario disponibile",
     "openedForReview": "Modulo aperto. Verifica il salvataggio nella cartella.",
+    "examRequired": "Seleziona una visita in corso prima di aprire la scheda.",
+    "attachExam": "Collega la proposta alla visita",
     "openRecord": "Verifica nella cartella clinica",
     "visitChoose": "Ci sono più visite attive. Scegli la visita corretta.",
     "visitPrevious": "Ultima visita completata",
