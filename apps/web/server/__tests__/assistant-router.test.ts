@@ -1,3 +1,4 @@
+import { actionExample, type AssistantResponse } from "@/lib/assistant/proposal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -12,10 +13,13 @@ vi.mock("@/lib/audit", () => ({ recordAuditLog: vi.fn(async () => undefined) }))
 const { assistantRouter } = await import("../routers/assistant");
 
 const practiceId = "00000000-0000-0000-0000-0000000000aa";
-const output = { reply: "Review", intent: "registration", requestedActions: ["client.create", "patient.create"], owner: { name: null, firstName: null, lastName: null, phone: null }, patient: { name: "Мокс", species: "dog", breed: null, sex: null, age: null }, documents: [], missing: [], uncertainty: [] };
-function caller(role: string, withDocument = false) {
+const output = {
+  ...actionExample, intent: "registration", clinical: [], requestedActions: ["client.create", "patient.create"],
+  patient: { ...actionExample.patient, name: "Мокс", species: "dog" },
+} satisfies AssistantResponse;
+function caller(role: string, withDocument = false, stale = false) {
   const select = (fields: Record<string, unknown>) => { const query = { from: () => query, where: () => query, for: () => query, limit: async () => withDocument && "turns" in fields ? [{ turns: [{ text: "Synthetic attachment", hadAttachments: true, proposal: output, navigation: null, identityReviewRequired: false, documentCoverageIncomplete: false }] }] : [] }; return query; };
-  const db: Record<string, unknown> = { select, update: () => ({ set: () => ({ where: async () => undefined }) }), insert: () => ({ values: async () => undefined }), transaction: async (fn: (tx: unknown) => unknown) => fn(db), execute: vi.fn(async () => undefined) };
+  const db: Record<string, unknown> = { select, update: () => ({ set: () => ({ where: () => ({ returning: async () => stale ? [] : [{ id: practiceId }] }) }) }), insert: () => ({ values: async () => undefined }), transaction: async (fn: (tx: unknown) => unknown) => fn(db), execute: vi.fn(async () => undefined) };
   return assistantRouter.createCaller({ db, session: { user: { id: "00000000-0000-0000-0000-000000000001", email: "test@example.com", role, practiceId } } } as never);
 }
 const input = { text: "New pet", language: "uk" as const, history: [], files: [] };
@@ -59,6 +63,11 @@ describe("assistant server authorization", () => {
   it("blocks a spoofed document before the model is called", async () => {
     await expect(caller("admin").prepare({ ...input, files: [{ mimeType: "application/pdf", data: Buffer.from("not a pdf").toString("base64") }] })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(mocks.generate).not.toHaveBeenCalled();
+  });
+  it("does not overwrite a concurrently updated chat", async () => {
+    await expect(caller("admin", true, true).prepare({
+      ...input, chatId: "00000000-0000-4000-8000-000000000001",
+    })).rejects.toMatchObject({ code: "CONFLICT" });
   });
   it("rejects malformed or forged model output", async () => {
     mocks.generate.mockResolvedValueOnce({ output: { ...output, execute: true }, usage: {} });
