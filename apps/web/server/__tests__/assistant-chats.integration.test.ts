@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
@@ -85,6 +86,79 @@ integration("private assistant chat", () => {
           },
         } as TRPCContext);
       mock.generate.mockResolvedValue({ output: proposal, usage: {} });
+      const { actionExample } = await import("@/lib/assistant/proposal");
+      const practiceId = a!.id;
+      const [client] = await ownerDb
+        .insert(schema.clients)
+        .values({ practiceId, firstName: "Test", lastName: "Owner" })
+        .returning();
+      const pets = await ownerDb
+        .insert(schema.patients)
+        .values(
+          ["A", "B"].map((name) => ({
+            practiceId,
+            clientId: client!.id,
+            name,
+            species: "canine" as const,
+          })),
+        )
+        .returning();
+      const patientId = pets[0]!.id;
+      await ownerDb
+        .insert(schema.locations)
+        .values({ practiceId, name: "Synthetic clinic", isPrimary: true });
+      const visits = await ownerDb
+        .insert(schema.appointments)
+        .values(
+          pets.map((pet) => ({
+            practiceId,
+            patientId: pet.id,
+            clientId: client!.id,
+            status: "in_exam" as const,
+            startTime: new Date(),
+            endTime: new Date(Date.now() + 900000),
+          })),
+        )
+        .returning();
+      mock.generate.mockResolvedValueOnce({ output: actionExample, usage: {} });
+      const draft = await caller().assistant.prepare({
+        text: actionExample.clinical[0]!.quote,
+        language: "en",
+        patientContextId: patientId,
+        files: [],
+        history: [],
+      });
+      const link = (id: string, turnCount = 1) =>
+        caller().assistantChats.selectPatient({
+          id: draft.chatId,
+          patientId,
+          visit: { id, turnCount },
+        });
+      await expect(link(visits[1]!.id)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      await expect(link(visits[0]!.id, 2)).rejects.toMatchObject({ code: "CONFLICT" });
+      await ownerDb
+        .update(schema.appointments)
+        .set({ status: "checked_out" })
+        .where(eq(schema.appointments.id, visits[0]!.id));
+      await expect(link(visits[0]!.id)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      await ownerDb
+        .update(schema.appointments)
+        .set({ status: "in_exam" })
+        .where(eq(schema.appointments.id, visits[0]!.id));
+      await link(visits[0]!.id);
+      await expect(link(visits[1]!.id)).rejects.toMatchObject({ code: "CONFLICT" });
+      expect((await caller().assistantChats.get({ id: draft.chatId })).turns[0]?.appointmentId).toBe(
+        visits[0]!.id,
+      );
+      await ownerDb
+        .update(schema.assistantChats)
+        .set({ expiresAt: new Date(0) })
+        .where(eq(schema.assistantChats.id, draft.chatId));
+      const { purgeExpiredAssistantChats } = await import("@/lib/assistant/retention");
+      const { withSystem } = await import("@/lib/tenant-db");
+      expect(await withSystem(db, (tx) => purgeExpiredAssistantChats(tx))).toBe(1);
+      expect(await withSystem(db, (tx) => purgeExpiredAssistantChats(tx))).toBe(0);
+      mock.generate.mockClear();
       const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1]).toString("base64");
       const first = await caller().assistant.prepare({
         text: "Synthetic owner request",

@@ -101,3 +101,25 @@ it("does not propagate a negation through a shared time or a line break", () => 
   expect(() => checkSource("Ate today", "No vomiting today. Ate today.")).not.toThrow();
   expect(() => checkSource("Example-A given", "No vomiting\nExample-A given")).not.toThrow();
 });
+
+it.each([
+  ["2 mg", "2 mg/kg"],
+  ["4 ml", "4 mg"],
+  ["10 mg/kg", "10 mg"],
+  ["5 mmol/L", "5 mg/dL"],
+  ["5 %", "6 %"],
+  ["3 cm", "3 mm"],
+  ["Give Example-B", "Example-A cancelled and Example-B cancelled."],
+])("rejects a changed measurement or repeated cancellation: %s", (claim, source) => {
+  expect(() => checkSource(claim, source)).toThrow();
+});
+it("checks explicit corrections for a non-weight measurement", () => {
+  const text = "2 ml, correction, 3 ml";
+  expect(() =>
+    reviewNote(
+      { note: { ...note, objective: "2 ml" }, evidence: [{ section: "objective", quote: text }] },
+      text,
+    ),
+  ).toThrow();
+  expect(() => checkSource("2.5 mg/kg", "2,5 мг/кг")).not.toThrow();
+});

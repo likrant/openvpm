@@ -13,5 +13,6 @@ it("restricts record creation to a selected patient and escapes parameters", () 
   const command = { ...navigationExample.navigation, kind: "record_new" as const };
   expect(commandRoute(command, null, "/")).toBe("/records");
   expect(commandRoute(command, "a&b", "/")).toBe("/records?patientId=a%26b&tab=procedures&new=1");
+  expect(commandRoute(command,"pet","/", "exam")).toContain("appointmentId=exam");
   expect(assistantRoutes.soap("a/b", "x&y")).toBe("/records/new-soap/a%2Fb?appointmentId=x%26y");
 });

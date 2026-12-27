@@ -74,6 +74,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       deleted: result.deleted,
       cutoff: result.cutoff.toISOString(),
+      ...(assistantDraftsDeleted === null ? {} : { assistantDraftsDeleted }),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

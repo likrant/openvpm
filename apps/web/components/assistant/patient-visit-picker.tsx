@@ -171,6 +171,22 @@ export function PatientVisitPicker({ model }: { model: ReturnType<typeof useAssi
           </div>
           {showVisits && (
             <div className="max-h-40 space-y-2 overflow-y-auto pt-2">
+              {!model.visitId &&
+                !!model.proposal?.clinical?.length &&
+                guide.active
+                  .filter((v) => v.status === "in_exam")
+                  .map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className="block rounded border p-2"
+                      disabled={reviewActive || recorder.busy || prepare.isPending}
+                      onClick={() => model.attachVisit(v.id)}
+                    >
+                      {t("attachExam")} · {new Date(v.startTime).toLocaleString(locale)} ·{" "}
+                      {v.typeName || t("visitDefault")}
+                    </button>
+                  ))}
               {guide.needsChoice && <p role="status">{t("visitChoose")}</p>}
               {guide.selected && (
                 <p className="font-semibold">

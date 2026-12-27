@@ -49,7 +49,8 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
   const [proposal, setProposal] = useState<AssistantProposal | null>(null);
   const [registrationActive, setRegistrationActive] = useState(false);
   const [documentActive, setDocumentActive] = useState(false);
-  const reviewActive = registrationActive || documentActive;
+  const attach = trpc.assistantChats.selectPatient.useMutation();
+  const reviewActive = registrationActive || documentActive || attach.isPending;
   useEffect(() => {
     setAssistantDocumentPending(documentActive);
     return () => setAssistantDocumentPending(false);
@@ -65,7 +66,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
   const [showVisits, setShowVisits] = useState(false);
   const patientVisits = trpc.appointments.listByPatient.useQuery(
     patientContextId ? { patientId: patientContextId, limit: 20 } : skipToken,
-    { enabled: open && showVisits && !!selectedPatient.data, retry: false },
+    { enabled: open && (showVisits || !!proposal?.clinical?.length) && !!selectedPatient.data, retry: false },
   );
   const [visitId, setVisitId] = useState<string | null>(null);
   function rememberVisit(id: string | null) {
@@ -373,7 +374,15 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       }
       if (result.navigation) {
         const command = result.navigation;
-        const target = commandRoute(command, result.patientContextId, pathname);
+        if (
+          (command.kind === "record_new" && !examId) ||
+          (command.kind === "record_fill" &&
+            (!examId || new URLSearchParams(window.location.search).get("appointmentId") !== examId))
+        ) {
+          setError(t("examRequired"));
+          return;
+        }
+        const target = commandRoute(command, result.patientContextId, pathname, examId);
         if (target !== pathname && hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return;
         dispatchVoiceCommand({
           ...command,
@@ -409,10 +418,30 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       setError(t("requestError"));
     }
   }
+  const examId = guide.selected?.status === "in_exam" ? guide.selected.id : undefined;
+  async function attachVisit(id: string) {
+    if (!chatId || visitId || !patientContextId || reviewActive || prepare.isPending || recorder.busy) return;
+    const epoch = contextEpoch.current;
+    try {
+      await attach.mutateAsync({
+        id: chatId,
+        patientId: patientContextId,
+        visit: { id, turnCount: messages.length / 2 },
+      });
+      if (epoch === contextEpoch.current) {
+        rememberVisit(id);
+        setError("");
+      }
+      void chatUtils.assistantChats.get.invalidate({ id: chatId });
+    } catch {
+      setError(t("visitLoadError"));
+      void patientVisits.refetch();
+    }
+  }
   function openAction(action: ClinicalAction, key: string) {
     const target = actionTarget(action);
     if (!target || !patientContextId || selectedPatient.data?.id !== patientContextId) return false;
-    if (visitId && guide.selected?.id !== visitId) return false;
+    if (target !== "schedule" && !examId) return false;
     if (hasUnsavedVoiceForm() && !window.confirm(t("voiceLeaveForm"))) return false;
     const token = startAction(key, patientContextId, target);
     if (!token) return false;
@@ -421,8 +450,7 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
       const command = recordCommand(action);
       if (!command) return false;
       dispatchVoiceCommand({ ...command, contextPatientId: patientContextId });
-      const visit = guide.selected?.status === "in_exam" ? guide.selected.id : undefined;
-      router.push(assistantRoutes.record(patientContextId, target, visit, token));
+      router.push(assistantRoutes.record(patientContextId, target, examId, token));
     }
     setOpen(false);
     return true;
@@ -441,6 +469,10 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
     )
       event.preventDefault();
     if (event.defaultPrevented || id === visitId) return;
+    if (attach.isPending) {
+      event.preventDefault();
+      return;
+    }
     contextEpoch.current++;
     if (chatId) {
       selectChat(null);
@@ -460,6 +492,8 @@ export function useAssistantPanel({ userId, practice }: { userId: string; practi
     locale,
     pathname,
     openAction,
+    examId,
+    attachVisit,
     showChat,
     open,
     setOpen,
