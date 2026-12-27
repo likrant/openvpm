@@ -27,7 +27,7 @@ import {
   VisitScribePanel,
 } from "@/components/scribe/visit-scribe-panel";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
-import { VisitReview } from "@/components/assistant/visit-review";
+import { useVisitReview, VisitReview } from "@/components/assistant/visit-review";
 import { VisitCorrectionPanel } from "@/components/assistant/visit-correction-panel";
 import { toast } from "sonner";
 import {
@@ -439,6 +439,10 @@ export default function NewSoapNotePage() {
   // Scribe records the visit and drafts into this editor (when switched on).
   const scribeUsable = useVisitScribe(userRole);
 
+  const review = useVisitReview(scribeUsable && canCreateSoapNote && !finalizedElsewhere, appointmentId, params.patientId,
+    [subjective, objective, assessment, plan].map(section => soapSectionText(section)).join("\n"),
+    patient?.weights[0]?.weightKg?.toString() ?? null);
+
   function handleDraftWithAi() {
     if (
       finalizedElsewhereRef.current ||
@@ -469,13 +473,13 @@ export default function NewSoapNotePage() {
       toast.error(tr("addAtLeastOneSOAPSectionBefore"));
       return;
     }
-    if (needsClarification) return;
+    if (needsClarification || review.pending) return;
     if (hasTemplatePrompts) {
       toast.error(tr("replaceOrDeleteEveryDraftPromptBefore"));
       return;
     }
     const saved = await persistDraft();
-    if (!saved || pendingCorrectionRef.current || captureRef.current) return;
+    if (!saved || pendingCorrectionRef.current || captureRef.current || review.changed()) return;
     if (
       !window.confirm(
         tr("finalizeThisSOAPNoteTheSignedNote"),
@@ -1149,8 +1153,7 @@ export default function NewSoapNotePage() {
         </div>
 
         {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere && (
-          <VisitReview appointmentId={appointmentId}
-            draft={[subjective, objective, assessment, plan].map(section => soapSectionText(section)).join("\n")} />
+          <VisitReview review={review} />
         )}
         {needsClarification && <p role="alert" className="text-sm text-destructive">{reviewText("resolveMarkers")}</p>}
         {hasTemplatePrompts ? (
@@ -1235,7 +1238,7 @@ export default function NewSoapNotePage() {
               saveState === "saving" ||
               saveState === "error" ||
               saveState === "conflict" ||
-              !canSubmit || pendingCorrection || capturePending
+              !canSubmit || pendingCorrection || capturePending || review.pending
             }
           >
             <Save className="mr-2 h-4 w-4" />

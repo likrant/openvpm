@@ -1806,6 +1806,9 @@
     "discard": "Discard"
   },
   "scribeVisitScribePanel": {
+    "identityMismatch": "The document names a different patient. Have you verified the original and the selected patient?",
+    "compareValues": "Compare the source, last chart weight and visit results with SOAP. Differences can be historical.",
+    "checkedValues": "I checked these differences",
     "sourceUnavailable": "Transcript unavailable. Check the original before signing.",
     "compareVisit": "Compare transcript and draft",
     "checkLines": "Lines to check",

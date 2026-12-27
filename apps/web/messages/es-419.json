@@ -1806,6 +1806,9 @@
     "discard": "Descartar"
   },
   "scribeVisitScribePanel": {
+    "identityMismatch": "El nombre del documento es diferente. ¿Verificaste el original y el paciente?",
+    "compareValues": "Compara la fuente, el último peso y los resultados de la visita con SOAP. Las fechas pueden diferir.",
+    "checkedValues": "Revisé las diferencias",
     "sourceUnavailable": "Transcripción no disponible. Revisa el original antes de firmar.",
     "compareVisit": "Comparar transcripción y borrador",
     "checkLines": "Líneas para revisar",

@@ -1806,6 +1806,9 @@
     "discard": "Respinge"
   },
   "scribeVisitScribePanel": {
+    "identityMismatch": "Numele din document diferă. Ați verificat originalul și pacientul selectat?",
+    "compareValues": "Comparați sursa, ultima greutate și rezultatele vizitei cu SOAP. Valorile pot fi din date diferite.",
+    "checkedValues": "Am verificat diferențele",
     "sourceUnavailable": "Transcriere indisponibilă. Verificați originalul înainte de semnare.",
     "compareVisit": "Compară transcrierea și ciorna",
     "checkLines": "Rânduri de verificat",
