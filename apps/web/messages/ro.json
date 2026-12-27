@@ -1806,6 +1806,10 @@
     "discard": "Respinge"
   },
   "scribeVisitScribePanel": {
+    "sourceUnavailable": "Transcriere indisponibilă. Verificați originalul înainte de semnare.",
+    "compareVisit": "Compară transcrierea și ciorna",
+    "checkLines": "Rânduri de verificat",
+    "lexicalHint": "Marcajele se bazează pe cuvinte și numere. Verificați și textul nemarcat.",
     "noteDraftedFromTheVisitCheckEvery": "Notă redactată din vizită. Verifica fiecare linie înainte de a finaliza.",
     "replaceWhatIsInTheNoteWith": "Înlocuiește ce este în notă cu proiectul Scribe?",
     "resolveMarkers": "Verifică pasajele marcate în transcriere și elimină marcajele după corectare, înainte de semnare.",

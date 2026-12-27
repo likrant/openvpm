@@ -1806,6 +1806,10 @@
     "discard": "Discard"
   },
   "scribeVisitScribePanel": {
+    "sourceUnavailable": "Transcript unavailable. Check the original before signing.",
+    "compareVisit": "Compare transcript and draft",
+    "checkLines": "Lines to check",
+    "lexicalHint": "Highlights are based on words and numbers. Review all lines, including unmarked text.",
     "noteDraftedFromTheVisitCheckEvery": "Note drafted from the visit. Check every line before you finalize.",
     "replaceWhatIsInTheNoteWith": "Replace what is in the note with the Scribe draft?",
     "resolveMarkers": "Check the marked passages against the transcript and remove the brackets after correcting them before signing.",

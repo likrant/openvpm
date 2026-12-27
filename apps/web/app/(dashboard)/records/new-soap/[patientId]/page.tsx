@@ -27,6 +27,7 @@ import {
   VisitScribePanel,
 } from "@/components/scribe/visit-scribe-panel";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
+import { VisitReview } from "@/components/assistant/visit-review";
 import { VisitCorrectionPanel } from "@/components/assistant/visit-correction-panel";
 import { toast } from "sonner";
 import {
@@ -1147,6 +1148,10 @@ export default function NewSoapNotePage() {
           </p>
         </div>
 
+        {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere && (
+          <VisitReview appointmentId={appointmentId}
+            draft={[subjective, objective, assessment, plan].map(section => soapSectionText(section)).join("\n")} />
+        )}
         {needsClarification && <p role="alert" className="text-sm text-destructive">{reviewText("resolveMarkers")}</p>}
         {hasTemplatePrompts ? (
           <div

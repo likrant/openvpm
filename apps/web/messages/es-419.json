@@ -1806,6 +1806,10 @@
     "discard": "Descartar"
   },
   "scribeVisitScribePanel": {
+    "sourceUnavailable": "Transcripción no disponible. Revisa el original antes de firmar.",
+    "compareVisit": "Comparar transcripción y borrador",
+    "checkLines": "Líneas para revisar",
+    "lexicalHint": "Las marcas se basan en palabras y números. Revisa también el texto sin marcar.",
     "noteDraftedFromTheVisitCheckEvery": "Nota redactada de la visita. Revise cada línea antes de finalizar.",
     "replaceWhatIsInTheNoteWith": "Reemplazar lo que está en la nota con el borrador de Scribe?",
     "resolveMarkers": "Verifica los fragmentos marcados con la transcripción y quita las marcas después de corregirlos antes de firmar.",

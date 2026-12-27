@@ -1806,6 +1806,10 @@
     "discard": "Scarta"
   },
   "scribeVisitScribePanel": {
+    "sourceUnavailable": "Trascrizione non disponibile. Controlla l’originale prima di firmare.",
+    "compareVisit": "Confronta trascrizione e bozza",
+    "checkLines": "Righe da verificare",
+    "lexicalHint": "I suggerimenti si basano su parole e numeri. Controlla anche il testo non evidenziato.",
     "noteDraftedFromTheVisitCheckEvery": "Nota redatta dalla visita. Controllare ogni linea prima di finalizzare.",
     "replaceWhatIsInTheNoteWith": "Sostituisci cosa c'è nella nota con la bozza Scribe?",
     "resolveMarkers": "Verifica i passaggi segnalati nella trascrizione e rimuovi i contrassegni dopo la correzione prima di firmare.",
