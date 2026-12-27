@@ -6552,6 +6552,8 @@
     "freeSlots": "Available times",
     "noSlots": "No slots available",
     "openedForReview": "Form opened. Check the record for save status.",
+    "examRequired": "Select an exam in progress in the visit list before opening this record.",
+    "attachExam": "Link this proposal to the exam",
     "openRecord": "Review in medical records",
     "visitChoose": "Several visits are active. Choose the correct visit below.",
     "visitPrevious": "Previous completed visit",

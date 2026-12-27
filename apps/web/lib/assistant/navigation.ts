@@ -18,7 +18,7 @@ export const assistantRoutes = {
   },
 };
 
-export function commandRoute(command: VoiceCommand, patientId: string | null, current: string) {
+export function commandRoute(command: VoiceCommand, patientId: string | null, current: string, appointmentId?: string) {
   switch (command.kind) {
     case "client_search":
       return "/clients";
@@ -41,7 +41,7 @@ export function commandRoute(command: VoiceCommand, patientId: string | null, cu
           : command.record?.type === "vaccination"
             ? "vaccinations"
             : "procedures";
-      return patientId ? assistantRoutes.record(patientId, tab) : "/records";
+      return patientId ? assistantRoutes.record(patientId, tab, appointmentId) : "/records";
     }
     default:
       return current;

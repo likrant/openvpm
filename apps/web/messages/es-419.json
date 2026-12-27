@@ -6552,6 +6552,8 @@
     "freeSlots": "Horarios disponibles",
     "noSlots": "No hay horarios disponibles",
     "openedForReview": "Formulario abierto. Verifica si se guardó en la ficha.",
+    "examRequired": "Selecciona una consulta en curso antes de abrir el registro.",
+    "attachExam": "Vincular la propuesta a la consulta",
     "openRecord": "Revisar en la ficha médica",
     "visitChoose": "Hay varias consultas activas. Elige la correcta.",
     "visitPrevious": "Consulta anterior finalizada",

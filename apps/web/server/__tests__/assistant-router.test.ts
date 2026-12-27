@@ -69,6 +69,12 @@ describe("assistant server authorization", () => {
       ...input, chatId: "00000000-0000-4000-8000-000000000001",
     })).rejects.toMatchObject({ code: "CONFLICT" });
   });
+  it("fails safely after a provider timeout and accepts a deliberate retry", async () => {
+    mocks.generate.mockRejectedValueOnce(new Error("provider timeout"));
+    await expect(caller("admin").prepare(input)).rejects.toMatchObject({code:"INTERNAL_SERVER_ERROR"});
+    expect(mocks.generate).toHaveBeenCalledTimes(1);
+    expect((await caller("admin").prepare(input)).capability).toBe("preview_only");
+  });
   it("rejects malformed or forged model output", async () => {
     mocks.generate.mockResolvedValueOnce({ output: { ...output, execute: true }, usage: {} });
     await expect(caller("admin").prepare(input)).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });

@@ -52,26 +52,32 @@ const protectedTerms = [
   /nasal (?:flush|lavage)|промивання нос/u,
   /\b(?:injury|trauma)\b|травм/u,
 ];
+// Canonicalize spelling only. Never infer units or convert clinical values.
+const units = new Map([
+  ["ммоль", "mmol"],
+  ["мкг", "mcg"],
+  ["µg", "mcg"],
+  ["μg", "mcg"],
+  ["мл", "ml"],
+  ["кг", "kg"],
+  ["мг", "mg"],
+  ["г", "g"],
+  ["л", "l"],
+  ["дл", "dl"],
+  ["см", "cm"],
+  ["мм", "mm"],
+]);
+function measurements(value: string) {
+  const pattern =
+    /(?<![\p{L}\d.,])([+-]?\d+(?:\.\d+)?)\s*(mmol|ммоль|mcg|мкг|[µμ]g|[km]g|[км]г|[md]l|[мд]л|[cm]m|[см]м|[glгл]|%|°[cfс])(?:\s*\/\s*(kg|кг|[mdмд]?[lл]))?(?![\p{L}/])/gu;
+  return Array.from(value.matchAll(pattern), ([, amount, unit, per]) =>
+    [Number(amount), units.get(unit!) ?? unit, per && (units.get(per) ?? per)].join(":"),
+  );
+}
+
 export function checkSource(text: string, source: string) {
   const given = normalize(source);
   const proposed = normalize(text);
-  const measurements = (value: string) =>
-    Array.from(
-      value.matchAll(
-        /(?<![\p{L}\d])(\d+(?:\.\d+)?)\s*(kg|кг|mg|мг|ml|мл|mcg|мкг|g|г|mmol\/l|ммоль\/л)(?!\p{L})/gu,
-      ),
-      ([, amount, unit]) =>
-        [
-          Number(amount),
-          unit!
-            .replace("ммоль/л", "mmol/l")
-            .replace("мкг", "mcg")
-            .replace("мл", "ml")
-            .replace("кг", "kg")
-            .replace("мг", "mg")
-            .replace("г", "g"),
-        ].join(":"),
-    );
   const supported = new Set(measurements(given));
   if (measurements(proposed).some((value) => !supported.has(value))) throw new SoapDraftUnavailableError();
 
@@ -81,9 +87,9 @@ export function checkSource(text: string, source: string) {
   for (const statement of statements(source)) {
     if (!withheld.test(statement)) continue;
     // Bound a generic match to the words adjacent to the negation.
-    const [before, after] = statement.split(withheld);
+    const parts = statement.split(withheld);
     const words = (part = "") => part.match(/[\p{L}][\p{L}\d-]{3,}/gu) ?? [];
-    const subjects = [words(before).at(-1), words(after)[0]];
+    const subjects = parts.flatMap((part, i) => (i ? [words(parts[i - 1]).at(-1), words(part)[0]] : []));
     for (const claim of claims) {
       const mentionsSubject =
         subjects.some((word) => word && claim.split(/[^\p{L}\d-]+/u).includes(word)) ||
@@ -136,7 +142,7 @@ export function reviewNote(raw: unknown, transcript: string) {
       .match(/\d+(?:\.\d+)?/g) ?? []
   ).map(Number);
   for (const [, oldValue, replacement] of source.matchAll(
-    /(\d+(?:[.,]\d+)?)\s*(?:kg|кг)?\s*[,.;—-]?\s*(?:sorry|i mean|correction|вибачте|перепрошую|точніше|виправляю)\s*[,.:—-]?\s*(\d+(?:[.,]\d+)?)/gu,
+    /(\d+(?:[.,]\d+)?)\s*(?:[\p{L}°%]+(?:\/[\p{L}]+)?)?\s*[,.;—-]?\s*(?:sorry|i mean|correction|вибачте|перепрошую|точніше|виправляю)\s*[,.:—-]?\s*(\d+(?:[.,]\d+)?)/gu,
   )) {
     const old = Number(oldValue!.replace(",", "."));
     const next = Number(replacement!.replace(",", "."));

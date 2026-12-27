@@ -82,7 +82,15 @@ export const assistantChatsRouter = createRouter({
     return { turns: assistantChatTurnsSchema.parse(row.turns) };
   }),
   selectPatient: procedure
-    .input(z.object({ id: z.string().uuid(), patientId: z.string().uuid().nullable() }).strict())
+    .input(
+      z
+        .object({
+          id: z.string().uuid(),
+          patientId: z.string().uuid().nullable(),
+          visit: z.object({ id: z.string().uuid(), turnCount: z.number().int().positive() }).optional(),
+        })
+        .strict(),
+    )
     .mutation(async ({ ctx, input }) => {
       const [chat] = await ctx.db
         .select({ turns: assistantChats.turns })
@@ -117,11 +125,40 @@ export const assistantChatsRouter = createRouter({
       const turns = assistantChatTurnsSchema.parse(chat.turns);
       if (!turns.length) throw new TRPCError({ code: "PRECONDITION_FAILED" });
       const last = turns.at(-1)!;
-      if (last.patientContextId === input.patientId) return { patientId: input.patientId };
-      if (!input.patientId || last.patientContextId || last.appointmentId) {
-        throw new TRPCError({ code: "CONFLICT", message: "Start a new chat for another patient." });
+      if (input.visit) {
+        if (
+          !input.patientId ||
+          last.patientContextId !== input.patientId ||
+          last.appointmentId ||
+          turns.length !== input.visit.turnCount ||
+          !last.proposal.clinical?.length ||
+          last.identityReviewRequired
+        ) {
+          throw new TRPCError({ code: "CONFLICT" });
+        }
+        const [visit] = await ctx.db
+          .select({ id: appointments.id })
+          .from(appointments)
+          .where(
+            and(
+              eq(appointments.id, input.visit.id),
+              eq(appointments.patientId, input.patientId),
+              eq(appointments.practiceId, ctx.practiceId),
+              eq(appointments.status, "in_exam"),
+              isNull(appointments.deletedAt),
+            ),
+          )
+          .for("share")
+          .limit(1);
+        if (!visit) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+        last.appointmentId = visit.id;
+      } else {
+        if (last.patientContextId === input.patientId) return { patientId: input.patientId };
+        if (!input.patientId || last.patientContextId || last.appointmentId) {
+          throw new TRPCError({ code: "CONFLICT", message: "Start a new chat for another patient." });
+        }
+        last.patientContextId = input.patientId;
       }
-      turns[turns.length - 1] = { ...turns[turns.length - 1]!, patientContextId: input.patientId };
       await ctx.db
         .update(assistantChats)
         .set({ turns })
