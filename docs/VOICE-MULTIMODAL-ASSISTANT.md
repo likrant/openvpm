@@ -114,3 +114,9 @@ The signed discharge preview uses the existing Unicode font. It checks closeout 
 Spoken ordinal selection only fills a choice after review. Native forms keep their own confirmation and conflict checks. The assistant can offer the current clinician’s most recent active SOAP draft from the last 24 hours. An unsaved microphone buffer is not recoverable. Source comparisons are lexical reminders, not clinical adjudication.
 
 The optional server environment variable SCRIBE_CLINIC_HINTS accepts a JSON object mapping practice UUIDs to lists of clinician-approved spelling hints. Use at most 20 single terms of 3–32 letters per practice, for example {"<practice-uuid>":["УЗД","ЗАК"]}. Do not include personal data, instructions, strengths or doses. Hints supplement the scoped product catalog. They do not expand ambiguous abbreviations or authorize treatment. No setting is required.
+
+### Local Scribe usage diagnostics
+
+Set SCRIBE_VISIT_USAGE=true only on an approved local installation. This adds content-free scribe_usage audit entries for successful visit audio, visit SOAP generation, correction and owner summary calls. Entries follow the existing audit retention policy and are associated with practice, visit and operator. The display is an operator estimate based on existing model rates, never an invoice. No billing settings or payment counters change.
+
+Count successful calls by action with the practice and appointment IDs. Sum estimatedCostMicros and divide by 1000000 for USD. Unknown or partially priced activity must not be presented as a total. A new successful generation counts again, but an idempotent segment replay does not. Standalone and floating chat, document OCR, unlinked dictation, failed requests, and activity before opt-in are outside scope. Historical attribution is not inferred.

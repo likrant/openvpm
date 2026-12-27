@@ -1,3 +1,4 @@
+import { auditVisitUsage } from "./visit-usage";
 import { TRPCError } from "@trpc/server";
 import { AgentNotConfiguredError } from "@/lib/agent";
 import { loadSoapChartContext } from "@/lib/ai/soap-chart-context";
@@ -356,6 +357,7 @@ export async function transcribeIntoVisit(
     model,
   });
 
+  await auditVisitUsage(ctx, visit.id, "audio", model);
   return { text };
 }
 
@@ -417,6 +419,7 @@ export async function draftVisitNote(
 
   // A visit transcript only ever comes from Scribe recordings.
   await recordScribeDraftUsage(ctx, { fromRecording: true, model });
+  await auditVisitUsage(ctx, visit.id, "note", model);
   await recordScribeAudit(
     ctx,
     "drafted",
