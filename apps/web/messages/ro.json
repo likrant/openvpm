@@ -1806,6 +1806,18 @@
     "discard": "Respinge"
   },
   "scribeVisitScribePanel": {
+    "visitMismatch": "Vizita și pacientul nu corespund. Redeschideți vizita corectă.",
+    "visitSummary": "Verificare înainte de semnare",
+    "visitSaved": "Înregistrat pentru această vizită",
+    "visitChat": "Propuneri în această filă",
+    "checkBeforeSign": "Încheiați înregistrarea și verificați modificările înainte de semnare.",
+    "identityMismatch": "Numele din document diferă. Ați verificat originalul și pacientul selectat?",
+    "compareValues": "Comparați sursa, ultima greutate și rezultatele vizitei cu SOAP. Valorile pot fi din date diferite.",
+    "checkedValues": "Am verificat diferențele",
+    "sourceUnavailable": "Transcriere indisponibilă. Verificați originalul înainte de semnare.",
+    "compareVisit": "Compară transcrierea și ciorna",
+    "checkLines": "Rânduri de verificat",
+    "lexicalHint": "Marcajele se bazează pe cuvinte și numere. Verificați și textul nemarcat.",
     "noteDraftedFromTheVisitCheckEvery": "Notă redactată din vizită. Verifica fiecare linie înainte de a finaliza.",
     "replaceWhatIsInTheNoteWith": "Înlocuiește ce este în notă cu proiectul Scribe?",
     "resolveMarkers": "Verifică pasajele marcate în transcriere și elimină marcajele după corectare, înainte de semnare.",

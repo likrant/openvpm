@@ -1806,6 +1806,18 @@
     "discard": "Scarta"
   },
   "scribeVisitScribePanel": {
+    "visitMismatch": "Visita e paziente non corrispondono. Riapri la visita corretta.",
+    "visitSummary": "Verifica prima di firmare",
+    "visitSaved": "Registrato per questa visita",
+    "visitChat": "Proposte in questa scheda",
+    "checkBeforeSign": "Termina la registrazione e verifica le modifiche prima di firmare.",
+    "identityMismatch": "Il nome nel documento è diverso. Hai verificato l’originale e il paziente?",
+    "compareValues": "Confronta fonte, ultimo peso e risultati della visita con SOAP. Le date possono differire.",
+    "checkedValues": "Ho verificato le differenze",
+    "sourceUnavailable": "Trascrizione non disponibile. Controlla l’originale prima di firmare.",
+    "compareVisit": "Confronta trascrizione e bozza",
+    "checkLines": "Righe da verificare",
+    "lexicalHint": "I suggerimenti si basano su parole e numeri. Controlla anche il testo non evidenziato.",
     "noteDraftedFromTheVisitCheckEvery": "Nota redatta dalla visita. Controllare ogni linea prima di finalizzare.",
     "replaceWhatIsInTheNoteWith": "Sostituisci cosa c'è nella nota con la bozza Scribe?",
     "resolveMarkers": "Verifica i passaggi segnalati nella trascrizione e rimuovi i contrassegni dopo la correzione prima di firmare.",

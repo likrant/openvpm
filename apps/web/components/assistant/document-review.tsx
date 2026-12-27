@@ -1,6 +1,7 @@
 "use client";
 import { rethrowForRecorder, useScribeRecorder } from "@/lib/scribe/use-scribe-recorder";
 import { scribeDocumentLanguage } from "@/lib/scribe/language";
+import { differentPatient } from "@/lib/assistant/visit-review";
 import { replacementValue } from "@/lib/assistant/document-import";
 import { useCallback, useRef, useEffect, useState } from "react";
 import Link from "next/link";
@@ -42,6 +43,7 @@ export function DocumentReview({ digests, sources, proposal, userId, onDraftActi
   });
   const replacement = replacementValue(spoken);
   const [query, setQuery] = useState("");
+  const warnings = useTranslations("scribeVisitScribePanel");
   const [patientLabel, setPatientLabel] = useState("");
   const [error, setError] = useState("");
   const key = `assistant-document-draft:${userId}`;
@@ -135,7 +137,10 @@ export function DocumentReview({ digests, sources, proposal, userId, onDraftActi
       {plan && <div className="space-y-2">
         <p>{t("docVerifyOriginal")}</p>
         <label className="block">{t("uncertain")}<textarea className="block w-full rounded border bg-background p-1" value={plan.uncertainty} onChange={e => setPlan({ ...plan, uncertainty: e.target.value })} /></label><label className="block">{t("regSearch")}<input className="w-full rounded border bg-background p-1" value={query} onChange={e => { setQuery(e.target.value); setPatientLabel(""); setPlan({ ...plan, patientId: "", appointmentId: undefined }); }} /></label><button type="button" className="underline" disabled={query.trim().length < 2 || search.isPending} onClick={() => search.mutate({ query: query.trim() })}>{t("regSearch")}</button>
-        {search.variables?.query === query.trim() && search.data?.patientMatches.map(p => <button type="button" key={p.id} className="block w-full rounded border p-1 text-left" onClick={() => { setPlan({ ...plan, patientId: p.id, appointmentId: undefined }); setPatientLabel(`${p.name} · ${p.firstName} ${p.lastName}`); }}>{p.name} · {p.firstName} {p.lastName} · {p.species} {p.breed} {p.dob}</button>)}
+        {search.variables?.query === query.trim() && search.data?.patientMatches.map(p => <button type="button" key={p.id} className="block w-full rounded border p-1 text-left" onClick={() => {
+          const reported = proposal?.documents.find(doc => doc.fileNumber - 1 === sourceIndex)?.patientName;
+          if (differentPatient(reported, p.name) && !window.confirm(warnings("identityMismatch") + "\n" + reported + " ↔ " + p.name)) return;
+          setPlan({ ...plan, patientId: p.id, appointmentId: undefined }); setPatientLabel(`${p.name} · ${p.firstName} ${p.lastName}`); }}>{p.name} · {p.firstName} {p.lastName} · {p.species} {p.breed} {p.dob}</button>)}
         <p>{t("regPatient")}: {patientLabel || t("regNotChosen")}</p>
         {plan.patientId && <label className="block">{t("visitDefault")}
           <select className="w-full rounded border bg-background p-1" value={plan.appointmentId ?? ""} onChange={e => setPlan({ ...plan, appointmentId: e.target.value || undefined })}>

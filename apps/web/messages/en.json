@@ -1806,6 +1806,18 @@
     "discard": "Discard"
   },
   "scribeVisitScribePanel": {
+    "visitMismatch": "Visit and patient do not match. Reopen the correct visit.",
+    "visitSummary": "Review before signing",
+    "visitSaved": "Recorded for this visit",
+    "visitChat": "Assistant proposals in this tab",
+    "checkBeforeSign": "Finish recording and review outstanding changes before signing.",
+    "identityMismatch": "The document names a different patient. Have you verified the original and the selected patient?",
+    "compareValues": "Compare the source, last chart weight and visit results with SOAP. Differences can be historical.",
+    "checkedValues": "I checked these differences",
+    "sourceUnavailable": "Transcript unavailable. Check the original before signing.",
+    "compareVisit": "Compare transcript and draft",
+    "checkLines": "Lines to check",
+    "lexicalHint": "Highlights are based on words and numbers. Review all lines, including unmarked text.",
     "noteDraftedFromTheVisitCheckEvery": "Note drafted from the visit. Check every line before you finalize.",
     "replaceWhatIsInTheNoteWith": "Replace what is in the note with the Scribe draft?",
     "resolveMarkers": "Check the marked passages against the transcript and remove the brackets after correcting them before signing.",
