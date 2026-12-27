@@ -21,7 +21,6 @@ export function VisitSummary(props: Props) {
   const {
     review,
     appointmentId,
-    patientId,
     saved,
     unresolved,
     locale,
