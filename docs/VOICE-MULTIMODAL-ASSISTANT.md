@@ -108,3 +108,9 @@ Clinical cards quote the latest instruction. Cancelled or uncertain cards cannot
 Each report is separately reviewed. Choose the patient and optionally an open encounter. Confirming reserves a managed manifest, then verifies the original bytes and finalizes the patient file and chart changes in a transaction. The original does not enter chat history. After reload, reselect the same file to retry a pending upload. A completed retry returns the prior IDs. Check for an existing pending manifest before abandoning a failed import. Identical bytes are blocked within a practice. Matching results from a different photo require explicit review. Source dates and nonnumeric references remain verbatim. No schema migration is required.
 
 The signed discharge preview uses the existing Unicode font. It checks closeout revision and excludes internal follow-up notes. Review the PDF before choosing to download or print. Physical printing, arbitrary handwriting and clinical accuracy require human QA.
+
+### Safe visit review
+
+Spoken ordinal selection only fills a choice after review. Native forms keep their own confirmation and conflict checks. The assistant can offer the current clinician’s most recent active SOAP draft from the last 24 hours. An unsaved microphone buffer is not recoverable. Source comparisons are lexical reminders, not clinical adjudication.
+
+The optional server environment variable SCRIBE_CLINIC_HINTS accepts a JSON object mapping practice UUIDs to lists of clinician-approved spelling hints. Use at most 20 single terms of 3–32 letters per practice, for example {"<practice-uuid>":["УЗД","ЗАК"]}. Do not include personal data, instructions, strengths or doses. Hints supplement the scoped product catalog. They do not expand ambiguous abbreviations or authorize treatment. No setting is required.

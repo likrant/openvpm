@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { voicePatientSexForForm } from "@/lib/assistant/voice-command";
-import { useVoiceCommand, useVoiceFormDirty, mergeVoiceFields } from "@/lib/assistant/voice-handoff";
+import { useVoiceCommand, useVoiceFormDirty, useVoiceDiff, mergeVoiceFields } from "@/lib/assistant/voice-handoff";
 import { isValidClinicalDateInput } from "@/lib/records/date-input";
 import { useSession } from "next-auth/react";
 import { AlertCircle, ArrowLeft, Check, Loader2 } from "lucide-react";
@@ -114,6 +114,7 @@ function NewPatientForm() {
   const [voiceSexReview, setVoiceSexReview] = useState<"male" | "female" | null>(null);
   const submitInFlight = useRef(false);
   const duplicateSearch = trpc.assistantRegistration.search.useMutation();
+  const formatChanges = useVoiceDiff();
   useVoiceCommand(["patient_new", "fill_patient"], command => {
     setVoiceUsed(true);
     const values = Object.fromEntries(Object.entries(command.patient).filter(([, value]) => value !== null)) as Partial<typeof form>;
@@ -122,7 +123,7 @@ function NewPatientForm() {
     const proposedSex = voicePatientSexForForm(command.sex);
     if (proposedSex) values.sex = proposedSex;
     const base = command.kind === "patient_new" && !form.name && !form.clientId ? { ...form, species: "" } : form;
-    const next = mergeVoiceFields(base, values, () => window.confirm(tr("voiceReplaceFields")));
+    const next = mergeVoiceFields(base, values, diff => window.confirm(tr("voiceReplaceFields") + "\n\n" + formatChanges(diff)));
     setForm(next);
     if (next !== base && proposedSex && next.sex === proposedSex) setVoiceSexReview(proposedSex === "male" || proposedSex === "female" ? proposedSex : null);
   });
