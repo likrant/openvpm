@@ -1,3 +1,4 @@
+import { auditVisitUsage } from "@/lib/scribe/visit-usage";
 import { nextAuthSecret } from "@/lib/auth-secret";
 import { recoveryInput, recoverCorrection } from "@/lib/scribe/correction-recovery";
 import { z } from "zod";
@@ -494,6 +495,7 @@ export const scribeRouter = createRouter({
       try {
         const proposal = await proposeVisitCorrection(input, { onUsage: (usage) => { model = usage; } });
         await recordScribeDraftUsage(ctx, { fromRecording: false, model });
+        await auditVisitUsage(ctx, visit.id, "correction", model);
         await recordScribeAudit(ctx, "drafted", { correctionCharacters: input.instruction.length }, visit.id);
         return proposal;
       } catch {
@@ -529,6 +531,7 @@ export const scribeRouter = createRouter({
       await recordScribeDraftUsage(ctx, { fromRecording: false, model });
       const latest = await loadPlan();
       if (latest.id !== source.id || latest.plan !== source.plan) throw new TRPCError({ code: "CONFLICT", message: "The signed source changed. Prepare the instructions again." });
+      await auditVisitUsage(ctx, visit.id, "instructions", model);
       await recordScribeAudit(ctx, "drafted", { ownerSummary: 1 }, visit.id);
       return { ...proposal, sourcePlan: source.plan, sourceId: source.id };
     }),
