@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useVoiceCommand, useVoiceFormDirty, mergeVoiceFields } from "@/lib/assistant/voice-handoff";
+import { useVoiceCommand, useVoiceFormDirty, useVoiceDiff, mergeVoiceFields } from "@/lib/assistant/voice-handoff";
 import { useSession } from "next-auth/react";
 import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -117,10 +117,11 @@ function NewClientForm({ firstClinicDay }: { firstClinicDay: boolean }) {
     useState<ClientContactMethod>("phone");
   const [error, setError] = useState<string | null>(null);
   useVoiceFormDirty(Object.values(form).some(value => !!value.trim()) || smsConsent || preferredContactMethod !== "phone");
+  const formatChanges = useVoiceDiff();
   useVoiceCommand(["client_new", "fill_client"], command => {
     setVoiceUsed(true);
     const values = Object.fromEntries(Object.entries(command.client).filter(([, value]) => value !== null)) as Partial<typeof form>;
-    const next = mergeVoiceFields(form, values, () => window.confirm(tr("voiceReplaceFields")));
+    const next = mergeVoiceFields(form, values, diff => window.confirm(tr("voiceReplaceFields") + "\n\n" + formatChanges(diff)));
     setForm(next);
     if (next.phone !== form.phone) { setSmsConsent(false); setPreferredContactMethod(current => current === "sms" ? "phone" : current); }
   });
