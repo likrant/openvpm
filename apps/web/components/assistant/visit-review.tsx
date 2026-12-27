@@ -1,13 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { conflictingValues, sourceReview } from "@/lib/assistant/visit-review";
+import { subscribeAssistantDocumentPending, getAssistantDocumentPending } from "@/lib/assistant/voice-handoff";
 import { trpc } from "@/lib/trpc";
 
 export function useVisitReview(enabled: boolean, appointmentId: string | undefined, patientId: string, draft: string, priorKg: string | null) {
   const active = enabled && !!appointmentId && !!patientId;
-  const source = trpc.scribe.visitTranscript.useQuery({ appointmentId: appointmentId! }, { enabled: active, retry: false });
+  const documentPending = useSyncExternalStore(subscribeAssistantDocumentPending, getAssistantDocumentPending, () => false);
+  const appointment = trpc.appointments.getById.useQuery({ id: appointmentId! }, { enabled: active, retry: false });
+  const wrongVisit = active && !!appointment.data && appointment.data.patientId !== patientId;
+  const source = trpc.scribe.visitTranscript.useQuery({ appointmentId: appointmentId! }, { enabled: active && !wrongVisit, retry: false });
   const results = trpc.records.listLabResults.useQuery({ patientId }, { enabled: active && !!draft.trim(), retry: false });
   const transcript = source.data?.segments.map(segment => segment.text).join("\n") ?? "";
   const labs = useMemo(() => results.data?.filter(lab => lab.appointmentId === appointmentId &&
@@ -16,11 +20,11 @@ export function useVisitReview(enabled: boolean, appointmentId: string | undefin
     [active, draft, transcript, priorKg, labs]);
   const version = JSON.stringify([patientId, appointmentId, draft, transcript, conflicts]);
   const [checked, setChecked] = useState("");
-  const pending = active && (conflicts.length > 0 && checked !== version || !!source.data?.phoneRecording);
+  const pending = active && (wrongVisit || conflicts.length > 0 && checked !== version || !!source.data?.phoneRecording);
   const latest = useRef({ pending, version });
   latest.current = { pending, version };
-  return { transcript, draft, conflicts, checked: checked === version, pending, labs,
-    unavailable: source.isError || results.isError, check: (yes: boolean) => setChecked(yes ? version : ""),
+  return { transcript, draft, conflicts, checked: checked === version, pending, labs, appointment: appointment.data, wrongVisit, documentPending,
+    unavailable: appointment.isError || source.isError || results.isError, check: (yes: boolean) => setChecked(yes ? version : ""),
     changed: () => latest.current.pending || latest.current.version !== version };
 }
 
@@ -29,6 +33,7 @@ export function VisitReview({ review }: { review: ReturnType<typeof useVisitRevi
   const { draft, transcript, conflicts } = review;
   const lines = useMemo(() => sourceReview(transcript, draft), [transcript, draft]);
   const count = lines.filter(line => line.missing).length;
+  if (review.wrongVisit) return <p role="alert">{t("visitMismatch")}</p>;
   if (!draft.trim()) return null;
   return <>
     {review.unavailable && <p role="alert">{t("sourceUnavailable")}</p>}

@@ -1806,6 +1806,11 @@
     "discard": "Discard"
   },
   "scribeVisitScribePanel": {
+    "visitMismatch": "Visit and patient do not match. Reopen the correct visit.",
+    "visitSummary": "Review before signing",
+    "visitSaved": "Recorded for this visit",
+    "visitChat": "Assistant proposals in this tab",
+    "checkBeforeSign": "Finish recording and review outstanding changes before signing.",
     "identityMismatch": "The document names a different patient. Have you verified the original and the selected patient?",
     "compareValues": "Compare the source, last chart weight and visit results with SOAP. Differences can be historical.",
     "checkedValues": "I checked these differences",

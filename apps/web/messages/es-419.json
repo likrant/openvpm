@@ -1806,6 +1806,11 @@
     "discard": "Descartar"
   },
   "scribeVisitScribePanel": {
+    "visitMismatch": "La consulta y el paciente no coinciden. Abre la consulta correcta.",
+    "visitSummary": "Revisión antes de firmar",
+    "visitSaved": "Registrado en esta consulta",
+    "visitChat": "Propuestas en esta pestaña",
+    "checkBeforeSign": "Termina la grabación y revisa los cambios antes de firmar.",
     "identityMismatch": "El nombre del documento es diferente. ¿Verificaste el original y el paciente?",
     "compareValues": "Compara la fuente, el último peso y los resultados de la visita con SOAP. Las fechas pueden diferir.",
     "checkedValues": "Revisé las diferencias",

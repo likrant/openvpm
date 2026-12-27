@@ -27,6 +27,7 @@ import {
   VisitScribePanel,
 } from "@/components/scribe/visit-scribe-panel";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
+import { VisitSummary } from "@/components/assistant/visit-summary";
 import { useVisitReview, VisitReview } from "@/components/assistant/visit-review";
 import { VisitCorrectionPanel } from "@/components/assistant/visit-correction-panel";
 import { toast } from "sonner";
@@ -1227,6 +1228,13 @@ export default function NewSoapNotePage() {
             />
           </div>
         </div>
+
+        {scribeUsable && appointmentId && session?.user.id && canCreateSoapNote && !finalizedElsewhere && (
+          <VisitSummary userId={session.user.id} patientId={params.patientId} appointmentId={appointmentId}
+            saved={saveState === "saved" && !conflictDraft}
+            unresolved={review.pending || pendingCorrection || capturePending || !canSubmit || !!conflictDraft}
+            review={review} />
+        )}
 
         {/* Actions */}
         <div className="flex items-center gap-3">
