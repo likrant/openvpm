@@ -4,11 +4,11 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { appointments, files, assistantDocumentDrafts, auditLog, patients, clients } from "@openpims/db";
 import { reserveManagedUpload, putAndVerifyManagedUpload, finalizeManagedUploadManifest } from "@/lib/managed-file-upload";
-import { decodeAssistantFile, ASSISTANT_FILE_MAX } from "@/lib/assistant/proposal";
+import { decodeAssistantFile, ASSISTANT_BASE64_MAX } from "@/lib/assistant/proposal";
 import type { DocumentImportPlan } from "@/lib/assistant/document-import";
 import type { Database } from "@openpims/db/client";
 import { createRouter, protectedProcedure, requireFeature, requireRole } from "../trpc";
-import { documentChartText, documentImportPlanSchema } from "@/lib/assistant/document-import";
+import { documentChartText, documentImportPlanSchema, hasDocumentValues } from "@/lib/assistant/document-import";
 import { createPatientChartNote, patientNoteCreateInput } from "./patient-notes";
 import { createLabResultInput, createLabResultRecord } from "./records";
 
@@ -118,7 +118,7 @@ export const assistantDocumentsRouter = createRouter({
       eq(files.practiceId, ctx.practiceId), eq(files.checksumSha256, digest), isNull(files.deletedAt),
     )).limit(1);
     if (same && same.key !== row.id) return "duplicate" as const;
-    if (!input.acknowledgeRepeat) {
+    if (!input.acknowledgeRepeat && hasDocumentValues(plan)) {
       const [similar] = await ctx.db.select({ id: assistantDocumentDrafts.id }).from(assistantDocumentDrafts).where(and(
         eq(assistantDocumentDrafts.practiceId, ctx.practiceId), eq(assistantDocumentDrafts.status, "completed"),
         sql`${assistantDocumentDrafts.result}->>'patientId' = ${plan.patientId} and ${assistantDocumentDrafts.result}->>'signature' = ${signature(plan)}`,
@@ -128,7 +128,7 @@ export const assistantDocumentsRouter = createRouter({
     await reserveOriginal(ctx.db, ctx.practiceId, ctx.user.id, row.id, plan);
     return "reserved" as const;
   }),
-  confirm: procedure.input(idInput.extend({ bytes: z.string().max(Math.ceil(ASSISTANT_FILE_MAX / 3) * 4).optional() })).mutation(async ({ ctx, input }) => {
+  confirm: procedure.input(idInput.extend({ bytes: z.string().max(ASSISTANT_BASE64_MAX).optional() })).mutation(async ({ ctx, input }) => {
     const [draft] = await ctx.db.select().from(assistantDocumentDrafts).where(and(eq(assistantDocumentDrafts.id, input.id), eq(assistantDocumentDrafts.practiceId, ctx.practiceId), eq(assistantDocumentDrafts.createdBy, ctx.user.id))).for("update").limit(1);
     if (!draft) throw new TRPCError({ code: "NOT_FOUND" });
     if (draft.status === "completed") return { ...(draft.result as { patientId: string; noteId: string; labIds: string[] }), replay: true };

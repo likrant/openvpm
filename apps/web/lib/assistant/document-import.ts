@@ -1,3 +1,4 @@
+import { ASSISTANT_FILE_MAX, ASSISTANT_FILE_TYPES } from "./proposal";
 import { z } from "zod";
 
 /** A clinician chooses one patient per source and approves these exact fields. */
@@ -6,8 +7,8 @@ const documentImportBaseSchema = z.object({
   appointmentId: z.string().uuid().optional(),
   original: z.object({
     sha256: z.string().regex(/^[a-f0-9]{64}$/),
-    mimeType: z.enum(["application/pdf", "image/jpeg", "image/png"]),
-    size: z.number().int().positive().max(3 * 1024 * 1024),
+    mimeType: z.enum(ASSISTANT_FILE_TYPES),
+    size: z.number().int().positive().max(ASSISTANT_FILE_MAX),
   }).strict().optional(),
   language: z.enum(["en", "uk", "ro", "it", "es-419"]),
   destination: z.enum(["lab_results", "medical_record"]),
@@ -23,7 +24,11 @@ const documentImportBaseSchema = z.object({
   uncertainty: z.string().trim().max(3000),
 }).strict();
 export type DocumentImportPlan = z.infer<typeof documentImportBaseSchema>;
-export const documentImportPlanSchema = documentImportBaseSchema.refine(plan => plan.findings.some(f => f.value) || plan.uncertainty, "Enter reviewed content.").refine(plan => plan.destination !== "lab_results" || plan.findings.every(f => !f.value || `${plan.title}: ${f.label}`.length <= 255), "A lab test name is too long.").refine(plan => documentChartText(plan).length <= 20000, "Document text is too long.");
+export function hasDocumentValues(plan: DocumentImportPlan) {
+  return plan.findings.some(f => f.value.trim().length > 0);
+}
+
+export const documentImportPlanSchema = documentImportBaseSchema.refine(plan => hasDocumentValues(plan) || plan.uncertainty, "Enter reviewed content.").refine(plan => plan.destination !== "lab_results" || plan.findings.every(f => !f.value || `${plan.title}: ${f.label}`.length <= 255), "A lab test name is too long.").refine(plan => documentChartText(plan).length <= 20000, "Document text is too long.");
 
 /** Preserve source text including reference ranges which are not numeric bounds. */
 export function documentChartText(plan: DocumentImportPlan): string {

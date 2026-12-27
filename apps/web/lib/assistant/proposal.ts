@@ -2,6 +2,13 @@ import { clinicalActions } from "./clinical-actions";
 import { z } from "zod";
 import { voiceCommandSchema } from "./voice-command";
 
+export const ASSISTANT_TEXT_MAX = 12000;
+export const ASSISTANT_FILE_MAX = 3 * 1024 * 1024;
+export const ASSISTANT_FILES_MAX = 3;
+
+export const ASSISTANT_FILE_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const;
+export const ASSISTANT_BASE64_MAX = Math.ceil(ASSISTANT_FILE_MAX / 3) * 4;
+
 /** Model output is a proposal only. It is never executed as a command. */
 export const assistantProposalSchema = z.object({
   clinical: clinicalActions.optional(),
@@ -12,7 +19,7 @@ export const assistantProposalSchema = z.object({
   owner: z.object({ name: z.string().max(200).nullable(), firstName: z.string().max(128).nullable(), lastName: z.string().max(128).nullable(), phone: z.string().max(80).nullable() }),
   patient: z.object({ name: z.string().max(200).nullable(), species: z.string().max(80).nullable(), breed: z.string().max(120).nullable(), sex: z.string().max(80).nullable(), age: z.string().max(80).nullable() }),
   documents: z.array(z.object({
-    fileNumber: z.number().int().min(1).max(3),
+    fileNumber: z.number().int().min(1).max(ASSISTANT_FILES_MAX),
     type: z.enum(["urinalysis", "coprogram", "blood_count", "blood_chemistry", "consultation", "treatment", "other"]),
     title: z.string().max(200),
     ownerName: z.string().max(200).nullable(),
@@ -20,7 +27,7 @@ export const assistantProposalSchema = z.object({
     sourceDate: z.string().max(120).nullable(),
     findings: z.array(z.object({ label: z.string().max(160), value: z.string().max(300), unit: z.string().max(80).nullable(), reference: z.string().max(160).nullable(), page: z.number().int().positive().nullable() }).strict()).max(40),
     uncertainty: z.array(z.string().max(300)).max(12),
-  }).strict()).max(3),
+  }).strict()).max(ASSISTANT_FILES_MAX),
   missing: z.array(z.string().max(200)).max(12),
   uncertainty: z.array(z.string().max(300)).max(12),
 }).strict();
@@ -43,13 +50,9 @@ export const handwrittenExample = {
   missing: ["Owner phone"], uncertainty: [],
 } satisfies Required<AssistantProposal>;
 
-export const ASSISTANT_TEXT_MAX = 12000;
-export const ASSISTANT_FILE_MAX = 3 * 1024 * 1024;
-export const ASSISTANT_FILES_MAX = 3;
-
 /** Check bytes, not just the browser-supplied MIME type. */
 export function decodeAssistantFile(file: { mimeType: string; data: string }): Uint8Array {
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(file.data) || file.data.length % 4 !== 0 || file.data.length > Math.ceil(ASSISTANT_FILE_MAX / 3) * 4) throw new Error("Invalid file");
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(file.data) || file.data.length % 4 !== 0 || file.data.length > ASSISTANT_BASE64_MAX) throw new Error("Invalid file");
   const bytes = Buffer.from(file.data, "base64");
   if (!bytes.length || bytes.length > ASSISTANT_FILE_MAX || bytes.toString("base64") !== file.data) throw new Error("Invalid file");
   const matches = file.mimeType === "image/jpeg" ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff :

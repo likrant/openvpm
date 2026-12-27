@@ -1,4 +1,5 @@
 "use client";
+import { skipToken } from "@tanstack/react-query";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -14,7 +15,7 @@ export function ResumeVisit({ practice, user, disabled, canLeave }: {
   const t = useTranslations("scribeVisitScribePanel");
   const router = useRouter();
   const utils = trpc.useUtils();
-  const visit = trpc.appointments.getById.useQuery({ id: ref?.appointmentId ?? "" }, { enabled: !!ref, retry: false });
+  const visit = trpc.appointments.getById.useQuery(ref ? { id: ref.appointmentId } : skipToken, { retry: false });
   if (!ref || !visit.data || !canResume(ref, visit.data, Date.now())) return null;
   const { appointmentId, patientId } = ref;
   return <div className="px-3 py-1 text-sm">
