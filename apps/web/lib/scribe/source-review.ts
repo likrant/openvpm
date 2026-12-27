@@ -4,28 +4,47 @@ import { soapDraftSchema, SOAP_DRAFT_EXAMPLE, SoapDraftUnavailableError } from "
 // Index immutable transcript sentences. A reference can never resolve to chart
 // context, examples or vocabulary supplied elsewhere in the prompt.
 export function transcriptSpans(transcript: string) {
-  return transcript.trim().split(/(?:\r?\n)+|(?<=[.!?;])\s+/u).map(s => s.trim()).filter(Boolean);
+  return transcript
+    .trim()
+    .split(/(?:\r?\n)+|(?<=[.!?;])\s+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
-export const sourcedNote = z.object({
-  note: soapDraftSchema,
-  evidence: z.array(z.object({
-    section: soapDraftSchema.keyof(),
-    quote: z.union([z.number().int().positive(), z.string().trim().min(1).max(2000)]),
-  }).strict()).max(80),
-}).strict();
+export const sourcedNote = z
+  .object({
+    note: soapDraftSchema,
+    evidence: z
+      .array(
+        z
+          .object({
+            section: soapDraftSchema.keyof(),
+            quote: z.union([z.number().int().positive(), z.string().trim().min(1).max(2000)]),
+          })
+          .strict(),
+      )
+      .max(80),
+  })
+  .strict();
 export const sourcedExample = {
   note: SOAP_DRAFT_EXAMPLE,
-  evidence: soapDraftSchema.keyof().options.map(section => ({ section, quote: 1 })),
+  evidence: soapDraftSchema.keyof().options.map((section) => ({ section, quote: 1 })),
 } satisfies z.infer<typeof sourcedNote>;
 
-const normalize = (text: string) => text.normalize("NFC").toLowerCase().replace(/[’ʼ]/g, "'").replace(/(\d),(\d)/g, "$1.$2").replace(/\s+/g, " ").trim();
+const normalize = (text: string) =>
+  text
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[’ʼ]/g, "'")
+    .replace(/(\d),(\d)/g, "$1.$2")
+    .replace(/\s+/g, " ")
+    .trim();
 // A quote proves provenance, not clinical entailment. Reject known unsupported
 // additions even when the model returned a real but insufficient quotation.
-const drops = /\bdrops?\b|крапл|капл/u;
-const withheld = /\b(?:no|withhold|withheld|deferred|holding off|hold off|not|cancelled|canceled|defer|without)\b|не признач|не будуть признач|не дава|не застос|поки без|відклад|скасован|утрим|не назнач/u;
+const withheld =
+  /\b(?:no|withhold|withheld|deferred|holding off|hold off|not|cancelled|canceled|defer|without)\b|не признач|не будуть признач|не дава|не застос|поки без|відклад|скасован|утрим|не назнач/u;
 const protectedTerms = [
-  drops,
+  /\bdrops?\b|крапл|капл/u,
   /\botitis\b|(?<!\p{L})отит/u,
   /\b(?:intravenous(?:ly)?|iv)\b|внутрішньовен|внутривен|в\/в/u,
   /\b(?:orally|po|per os|by mouth)\b|перораль|через рот/u,
@@ -36,15 +55,44 @@ const protectedTerms = [
 export function checkSource(text: string, source: string) {
   const given = normalize(source);
   const proposed = normalize(text);
-  if (drops.test(given) && withheld.test(given)) {
-    for (const sentence of proposed.split(/[.!?;\n]/u)) {
-      if (drops.test(sentence) && (!withheld.test(sentence) ||
-          /will (?:start|give)|почнемо|призначимо/u.test(sentence))) {
+  const measurements = (value: string) =>
+    Array.from(
+      value.matchAll(
+        /(?<![\p{L}\d])(\d+(?:\.\d+)?)\s*(kg|кг|mg|мг|ml|мл|mcg|мкг|g|г|mmol\/l|ммоль\/л)(?!\p{L})/gu,
+      ),
+      ([, amount, unit]) =>
+        [
+          Number(amount),
+          unit!
+            .replace("ммоль/л", "mmol/l")
+            .replace("мкг", "mcg")
+            .replace("мл", "ml")
+            .replace("кг", "kg")
+            .replace("мг", "mg")
+            .replace("г", "g"),
+        ].join(":"),
+    );
+  const supported = new Set(measurements(given));
+  if (measurements(proposed).some((value) => !supported.has(value))) throw new SoapDraftUnavailableError();
+
+  // Match a negation to its subject, not to an unrelated sentence in the same visit.
+  const statements = (value: string) => value.split(/(?<=[.!?;])\s+|\n+/u).map(normalize);
+  const claims = statements(text);
+  for (const statement of statements(source)) {
+    if (!withheld.test(statement)) continue;
+    // Bound a generic match to the words adjacent to the negation.
+    const [before, after] = statement.split(withheld);
+    const words = (part = "") => part.match(/[\p{L}][\p{L}\d-]{3,}/gu) ?? [];
+    const subjects = [words(before).at(-1), words(after)[0]];
+    for (const claim of claims) {
+      const mentionsSubject =
+        subjects.some((word) => word && claim.split(/[^\p{L}\d-]+/u).includes(word)) ||
+        protectedTerms.some((term) => term.test(statement) && term.test(claim));
+      if (mentionsSubject && (!withheld.test(claim) || /will (?:start|give)|почнемо|призначимо/u.test(claim)))
         throw new SoapDraftUnavailableError();
-      }
     }
   }
-  if (protectedTerms.some(term => term.test(proposed) && !term.test(given))) {
+  if (protectedTerms.some((term) => term.test(proposed) && !term.test(given))) {
     throw new SoapDraftUnavailableError();
   }
 }
@@ -54,7 +102,7 @@ export function reviewNote(raw: unknown, transcript: string) {
   if (!parsed.success) throw new SoapDraftUnavailableError();
   const { note } = parsed.data;
   const spans = transcriptSpans(transcript);
-  const evidence = parsed.data.evidence.map(item => {
+  const evidence = parsed.data.evidence.map((item) => {
     // A provider can echo a numbered line verbatim. Validate both parts
     // against the same immutable sentence before accepting that citation.
     const ref = /^(?:\[(\d+)\](?:\s+([\s\S]+))?|(\d+))$/u.exec(String(item.quote));
@@ -65,40 +113,67 @@ export function reviewNote(raw: unknown, transcript: string) {
     return { section: item.section, quote };
   });
   const source = normalize(transcript);
-  const words = (value: string) => normalize(value).replace(/[.,;:!?](?=\s|$)/gu, "").trim();
-  if (!Object.values(note).some(s => s.trim()) ||
-      evidence.some(item => !words(item.quote) || !words(source).includes(words(item.quote)))) throw new SoapDraftUnavailableError();
+  const words = (value: string) =>
+    normalize(value)
+      .replace(/[.,;:!?](?=\s|$)/gu, "")
+      .trim();
+  if (
+    !Object.values(note).some((s) => s.trim()) ||
+    evidence.some((item) => !words(item.quote) || !words(source).includes(words(item.quote)))
+  )
+    throw new SoapDraftUnavailableError();
   for (const section of soapDraftSchema.keyof().options) {
     if (!note[section].trim()) continue;
-    const quotes = evidence.filter(item => item.section === section);
+    const quotes = evidence.filter((item) => item.section === section);
     if (!quotes.length) throw new SoapDraftUnavailableError();
-    checkSource(note[section], quotes.map(item => item.quote).join(" "));
+    checkSource(note[section], quotes.map((item) => item.quote).join(". "));
   }
   // Check corrections against the complete transcript, including adjacent segments.
-  const numbers = (Object.values(note).join(" ").replace(/(\d),(\d)/g, "$1.$2").match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-  for (const [, oldValue, replacement] of source.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:kg|кг)?\s*[,.;—-]?\s*(?:sorry|i mean|correction|вибачте|перепрошую|точніше|виправляю)\s*[,.:—-]?\s*(\d+(?:[.,]\d+)?)/gu)) {
+  const numbers = (
+    Object.values(note)
+      .join(" ")
+      .replace(/(\d),(\d)/g, "$1.$2")
+      .match(/\d+(?:\.\d+)?/g) ?? []
+  ).map(Number);
+  for (const [, oldValue, replacement] of source.matchAll(
+    /(\d+(?:[.,]\d+)?)\s*(?:kg|кг)?\s*[,.;—-]?\s*(?:sorry|i mean|correction|вибачте|перепрошую|точніше|виправляю)\s*[,.:—-]?\s*(\d+(?:[.,]\d+)?)/gu,
+  )) {
     const old = Number(oldValue!.replace(",", "."));
     const next = Number(replacement!.replace(",", "."));
     if (old !== next && numbers.includes(old)) throw new SoapDraftUnavailableError();
   }
   // Recognition can lose the word "sorry" or even the decimal point. Do
   // not decide between two weights without a clear correction in the source.
-  const weights = [...transcript.toLowerCase().matchAll(/(\d+(?:[.,]\d+)?)\s*(?:kg|кг|kilograms?|кілограм[аиів]*)(?![\p{L}])/gu)];
-  if (new Set(weights.map(match => Number(match[1]!.replace(",", ".")))).size > 1) {
+  const weights = [
+    ...transcript
+      .toLowerCase()
+      .matchAll(/(\d+(?:[.,]\d+)?)\s*(?:kg|кг|kilograms?|кілограм[аиів]*)(?![\p{L}])/gu),
+  ];
+  if (new Set(weights.map((match) => Number(match[1]!.replace(",", ".")))).size > 1) {
     const last = weights.at(-1)!;
     const prefix = transcript.slice(0, last.index).toLowerCase();
-    if (!/(?:sorry|i mean|correction|вибачте|перепрошую|точніше|виправляю)\s*[,.:—-]?\s*$/u.test(prefix) ||
-        !numbers.includes(Number(last[1]!.replace(",", ".")))) {
+    if (
+      !/(?:sorry|i mean|correction|вибачте|перепрошую|точніше|виправляю)\s*[,.:—-]?\s*$/u.test(prefix) ||
+      !numbers.includes(Number(last[1]!.replace(",", ".")))
+    ) {
       const flagged = soapDraftSchema.safeParse({
-        ...note, objective: ["[confirm] " + weights.map(m => m[0]).join(" / "), note.objective].filter(Boolean).join("\n"),
+        ...note,
+        objective: ["[confirm] " + weights.map((m) => m[0]).join(" / "), note.objective]
+          .filter(Boolean)
+          .join("\n"),
       });
       if (!flagged.success) throw new SoapDraftUnavailableError();
       note.objective = flagged.data.objective;
     }
   }
   // Keep the original qualifier visible even if the generated plan lost it.
-  const availability = transcript.match(/(?:якщо\s+(?:буде\s+)?вільно|покажи вільні години|if (?:it['’]s |there is (?:a )?)?(?:free|available|an opening)|if there['’]s (?:an opening|a slot))/iu);
-  if (availability && /(?:\b(?:booked|scheduled|confirmed)\b|заплановано на|записано на|заброньовано)/iu.test(note.plan)) {
+  const availability = transcript.match(
+    /(?:якщо\s+(?:буде\s+)?вільно|покажи вільні години|if (?:it['’]s |there is (?:a )?)?(?:free|available|an opening)|if there['’]s (?:an opening|a slot))/iu,
+  );
+  if (
+    availability &&
+    /(?:\b(?:booked|scheduled|confirmed)\b|заплановано на|записано на|заброньовано)/iu.test(note.plan)
+  ) {
     throw new SoapDraftUnavailableError();
   }
   if (availability && !normalize(note.plan).includes(normalize(availability[0]))) {

@@ -69,6 +69,22 @@ integration("reviewed document import with isolated PostgreSQL", () => {
         const body = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
         const original = { mimeType: "image/png" as const, size: body.length, sha256: createHash("sha256").update(body).digest("hex") };
         const report = { ...plan, original, findings: [{ ...plan.findings[0]!, label: "Glucose", value: "5.2", unit: "mmol/L", reference: "see appendix" }] };
+        for (const reason of ["discard", "replace", "expire"]) {
+          const pending = await docs.preview(report);
+          expect(await docs.reserve({ id: pending.id, acknowledgeRepeat: false })).toBe("reserved");
+          if (reason === "discard") await docs.discard({ id: pending.id });
+          if (reason === "replace") await docs.preview(report);
+          if (reason === "expire") {
+            const { purgeExpiredAssistantRegistrations } = await import("@/lib/assistant/retention");
+            const { withSystem } = await import("@/lib/tenant-db");
+            await ownerDb.update(schema.assistantDocumentDrafts).set({ expiresAt: new Date(0) })
+              .where(eq(schema.assistantDocumentDrafts.id, pending.id));
+            await withSystem(db, tx => purgeExpiredAssistantRegistrations(tx));
+          }
+          const [retired] = await ownerDb.select().from(schema.files).where(eq(schema.files.idempotencyKey, pending.id));
+          expect(retired?.storageStatus).toBe("cleanup_pending");
+          expect(retired?.deletedAt).toBeInstanceOf(Date);
+        }
         const { id } = await docs.preview(report);
         await expect(docs.confirm({ id, bytes: body.toString("base64") })).rejects.toMatchObject({ code: "BAD_REQUEST" });
         expect(await docs.reserve({ id, acknowledgeRepeat: false })).toBe("reserved");

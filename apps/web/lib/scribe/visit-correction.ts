@@ -9,13 +9,21 @@ import { soapDraftSchema, type ModelUsageOptions, type SoapDraft } from "@/lib/a
 import { type ScribeLanguage } from "./language";
 
 /** One contract provides runtime validation, the inferred type and the prompt example. */
-export const visitCorrectionSchema = z.object({
-  changes: z.array(z.object({
-    section: soapDraftSchema.keyof(),
-    text: z.string().max(SOAP_SECTION_MAX_LENGTH),
-  }).strict()).max(Object.keys(soapDraftSchema.shape).length),
-  question: z.string().max(1000),
-}).strict();
+export const visitCorrectionSchema = z
+  .object({
+    changes: z
+      .array(
+        z
+          .object({
+            section: soapDraftSchema.keyof(),
+            text: z.string().max(SOAP_SECTION_MAX_LENGTH),
+          })
+          .strict(),
+      )
+      .max(Object.keys(soapDraftSchema.shape).length),
+    question: z.string().max(1000),
+  })
+  .strict();
 export type VisitCorrection = z.infer<typeof visitCorrectionSchema>;
 export const VISIT_CORRECTION_EXAMPLE = {
   changes: [{ section: "subjective", text: "<corrected section>" }],
@@ -33,16 +41,19 @@ export function validateCorrection(value: unknown): VisitCorrection {
   return parsed;
 }
 
-export async function proposeVisitCorrection(input: {
-  note: SoapDraft;
-  instruction: string;
-  language: ScribeLanguage;
-}, options: ModelUsageOptions = {}): Promise<VisitCorrection> {
+export async function proposeVisitCorrection(
+  input: {
+    note: SoapDraft;
+    instruction: string;
+    language: ScribeLanguage;
+  },
+  options: ModelUsageOptions = {},
+): Promise<VisitCorrection> {
   const modelId = configuredModelId();
   const result = await generateText({
     model: configuredModel(),
     output: Output.object({ schema: visitCorrectionSchema }),
-    system: correctionPrompt(input.language, VISIT_CORRECTION_EXAMPLE),
+    system: correctionPrompt(input.language, visitCorrectionSchema.parse(VISIT_CORRECTION_EXAMPLE)),
     prompt: JSON.stringify({ note: input.note, clinicianCorrection: input.instruction }),
     maxOutputTokens: 4096,
     abortSignal: AbortSignal.timeout(60_000),
@@ -52,24 +63,29 @@ export async function proposeVisitCorrection(input: {
   return validateCorrection(result.output);
 }
 
-
 /** Shared contract for the provider output, runtime validation and prompt example. */
-export const ownerSummarySchema = z.object({
-  text: z.string().max(8000),
-  uncertainty: z.array(z.string().max(500)).max(8),
-}).strict();
+export const ownerSummarySchema = z
+  .object({
+    text: z.string().max(8000),
+    uncertainty: z.array(z.string().max(500)).max(8),
+  })
+  .strict();
 export type OwnerSummary = z.infer<typeof ownerSummarySchema>;
 export const OWNER_SUMMARY_EXAMPLE = {
   text: "<owner-facing wording based only on the supplied plan>",
   uncertainty: [],
 } satisfies OwnerSummary;
 
-export async function proposeOwnerSummary(plan: string, language: ScribeLanguage, options: ModelUsageOptions = {}): Promise<OwnerSummary> {
+export async function proposeOwnerSummary(
+  plan: string,
+  language: ScribeLanguage,
+  options: ModelUsageOptions = {},
+): Promise<OwnerSummary> {
   const modelId = configuredModelId();
   const result = await generateText({
     model: configuredModel(),
     output: Output.object({ schema: ownerSummarySchema }),
-    system: ownerPrompt(language, OWNER_SUMMARY_EXAMPLE),
+    system: ownerPrompt(language, ownerSummarySchema.parse(OWNER_SUMMARY_EXAMPLE)),
     prompt: JSON.stringify({ plan }),
     maxOutputTokens: 4096,
     abortSignal: AbortSignal.timeout(60_000),

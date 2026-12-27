@@ -1,4 +1,5 @@
 "use client";
+import { FindingsEditor } from "./findings-editor";
 import { differentPatient } from "@/lib/assistant/visit-review";
 import Link from "next/link";
 import { DocumentSourcePreview } from "./document-source";
@@ -6,6 +7,7 @@ import { documentChartText } from "@/lib/assistant/document-import";
 import { ASSISTANT_FILE_TYPES } from "@/lib/assistant/proposal";
 import { useDocumentReview, type EditablePlan } from "./use-document-review";
 export function DocumentReview(props: Parameters<typeof useDocumentReview>[0]) {
+  const model = useDocumentReview(props);
   const {
     digests,
     proposal,
@@ -19,14 +21,7 @@ export function DocumentReview(props: Parameters<typeof useDocumentReview>[0]) {
     sourceIndex,
     source,
     page,
-    setPage,
     visits,
-    row,
-    setRow,
-    spoken,
-    setSpoken,
-    recorder,
-    replacement,
     query,
     setQuery,
     warnings,
@@ -45,7 +40,7 @@ export function DocumentReview(props: Parameters<typeof useDocumentReview>[0]) {
     done,
     busy,
     selectOriginal,
-  } = useDocumentReview(props);
+  } = model;
   if (!proposal?.documents.length && !draftId && !plan) return null;
   return (
     <section className="space-y-2 rounded-lg border p-3 text-sm" aria-label={t("docImportTitle")}>
@@ -306,137 +301,7 @@ export function DocumentReview(props: Parameters<typeof useDocumentReview>[0]) {
                   onChange={(e) => setPlan({ ...plan, sourceDate: e.target.value })}
                 />
               </label>
-              {plan.findings.map((f, index) => (
-                <fieldset
-                  onFocus={() => setPage(f.page)}
-                  key={index}
-                  className="space-y-1 rounded border p-2"
-                >
-                  <legend>
-                    {index + 1}
-                    {f.page ? ` · ${t("docPage")} ${f.page}` : ""}
-                  </legend>
-                  {row === null ? (
-                    <button
-                      type="button"
-                      className="underline"
-                      disabled={busy || inputBusy}
-                      onClick={() => {
-                        if (!window.confirm(t("consent"))) return;
-                        setRow(index);
-                        setSpoken("");
-                        void recorder.start();
-                      }}
-                    >
-                      {t("dictateValue")}
-                    </button>
-                  ) : (
-                    row === index && (
-                      <div>
-                        {recorder.busy && (
-                          <button type="button" onClick={recorder.stop}>
-                            {t("stop")}
-                          </button>
-                        )}
-                        {recorder.failed && (
-                          <button type="button" onClick={recorder.retry}>
-                            {t("retry")}
-                          </button>
-                        )}
-                        <p>{recorder.error || spoken}</p>
-                        {replacement && (
-                          <button
-                            type="button"
-                            disabled={recorder.busy || !!recorder.failed}
-                            onClick={() => {
-                              setPlan({
-                                ...plan,
-                                findings: plan.findings.map((item, i) =>
-                                  i === index ? { ...item, value: replacement } : item,
-                                ),
-                              });
-                              setRow(null);
-                              setSpoken("");
-                            }}
-                          >
-                            {t("applyValue")} · {replacement}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            recorder.reset();
-                            setRow(null);
-                            setSpoken("");
-                          }}
-                        >
-                          {t("docDiscard")}
-                        </button>
-                      </div>
-                    )
-                  )}
-                  {(["label", "value", "unit", "reference"] as const).map((field) => (
-                    <label key={field} className="block">
-                      {t(
-                        field === "label"
-                          ? "docLabel"
-                          : field === "value"
-                            ? "docValue"
-                            : field === "unit"
-                              ? "docUnit"
-                              : "docReference",
-                      )}
-                      <input
-                        className="w-full rounded border bg-background p-1"
-                        value={f[field]}
-                        onChange={(e) =>
-                          setPlan({
-                            ...plan,
-                            findings: plan.findings.map((item, i) =>
-                              i === index ? { ...item, [field]: e.target.value } : item,
-                            ),
-                          })
-                        }
-                      />
-                    </label>
-                  ))}
-                  <button
-                    type="button"
-                    className="underline"
-                    disabled={busy}
-                    onClick={() =>
-                      setPlan({
-                        ...plan,
-                        findings: plan.findings.filter((_, i) => i !== index),
-                      })
-                    }
-                  >
-                    {t("remove")}
-                  </button>
-                </fieldset>
-              ))}
-              <button
-                type="button"
-                className="underline"
-                disabled={busy}
-                onClick={() =>
-                  setPlan({
-                    ...plan,
-                    findings: [
-                      ...plan.findings,
-                      {
-                        label: "",
-                        value: "",
-                        unit: "",
-                        reference: "",
-                        page: null,
-                      },
-                    ],
-                  })
-                }
-              >
-                {t("docAddFinding")}
-              </button>
+              <FindingsEditor model={model} />
               <button
                 type="button"
                 className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50"

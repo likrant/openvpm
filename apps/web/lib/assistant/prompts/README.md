@@ -12,3 +12,7 @@
 | Shared source rules | clinical-safety.ts | SOAP and owner instructions |
 
 Only fork additions live here. Upstream Scribe templates stay in place. Model routing, validation and untrusted input stay at the call sites. Edit examples with their typed contracts. Keep examples separate from actual patient data.
+
+For chat, define examples alongside the response schema in proposal.ts. The prompt serializes one complete, parsed response for the active context. The same schema constrains generation and parses the result. Stored proposals remain readable when older chats lack navigation or clinical actions. Never maintain a second JSON body in prompt text.
+
+Run the prompt-contracts test and TypeScript checks after changing a response field. The model policy uses AI_DOCUMENT_MODEL for document conversations and AI_COMMAND_MODEL for ordinary commands. Scribe audio remains independent.

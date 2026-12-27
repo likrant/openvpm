@@ -1,4 +1,6 @@
 "use client";
+import { chatKey, readPointer } from "./chat-session";
+import { actionScope, sameVisit } from "@/lib/assistant/chat-history";
 import { skipToken } from "@tanstack/react-query";
 
 import { useLocale, useTranslations } from "next-intl";
@@ -23,13 +25,7 @@ export function useChatStatus({ userId, patientId, appointmentId }: Props) {
   const [, update] = useState(0);
   useEffect(() => {
     function refresh() {
-      try {
-        const chat = sessionStorage.getItem("assistant-chat:" + userId);
-        const selected = sessionStorage.getItem(JSON.stringify(["assistant-visit", userId, chat, patientId]));
-        setId(selected === appointmentId && chat ? chat : "");
-      } catch {
-        setId("");
-      }
+      setId(readPointer(chatKey(userId), "chat") ?? "");
       update((n) => n + 1);
     }
     refresh();
@@ -48,10 +44,10 @@ export function useChatStatus({ userId, patientId, appointmentId }: Props) {
       !items?.length ||
       turn.hadAttachments ||
       turn.identityReviewRequired ||
-      turn.patientContextId !== patientId
+      !sameVisit(turn, { patientContextId: patientId, appointmentId })
     )
       return [];
-    const scope = JSON.stringify([userId, id, (index + 1) * 2, patientId]);
+    const scope = actionScope(userId, id, (index + 1) * 2, patientId, appointmentId);
     return reviewActions(items, turn.text ?? "")
       .slice(0, items.length)
       .map((card, i) => {
