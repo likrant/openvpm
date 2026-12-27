@@ -1,4 +1,5 @@
-import { SCRIBE_LANGUAGE_NAMES, type ScribeLanguage } from "@/lib/scribe/language";
+import { transcriptionHint } from "../assistant/prompts/transcription";
+import { type ScribeLanguage } from "@/lib/scribe/language";
 import { generateText } from "ai";
 import {
   configuredModel,
@@ -161,11 +162,7 @@ export function buildTranscriptionPrompt(
   input: Pick<ScribeSegmentInput, "patientName" | "species" | "language">,
 ): string {
   let prompt = "Transcribe this part of a veterinary visit recording.\n";
-  if (input.language) {
-    prompt += "The clinician's interface language is " + SCRIBE_LANGUAGE_NAMES[input.language] +
-      ". Use this as a speech recognition hint only. Preserve the spoken language and every self-correction. If unclear write [unclear], never guess numbers or names.\n";
-    if (input.language === "uk") prompt += "Expect Ukrainian in Cyrillic, not Polish or Slovak. Do not transliterate.\n";
-  }
+  prompt += transcriptionHint(input.language);
   const patientName = input.patientName?.trim();
   const species = input.species?.trim();
   if (patientName || species) {
