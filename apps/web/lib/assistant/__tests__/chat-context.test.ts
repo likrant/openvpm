@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { actionScope, assistantChatTurnSchema, contextTurns, sameVisit } from "../chat-history";
+import {
+  chatPromptHistory,
+  multipleDocumentIdentities,
+  actionScope,
+  assistantChatTurnSchema,
+  contextTurns,
+  sameVisit,
+} from "../chat-history";
 import { handwrittenExample } from "../proposal";
 
 const patient = "ffecf6c2-e474-44fb-b240-6b326121795f";
@@ -27,4 +34,19 @@ it("keeps historical unbound messages out of visit summaries", () => {
   expect(sameVisit(legacy, scope)).toBe(false);
   expect(sameVisit(turn, { ...scope, appointmentId: patient })).toBe(false);
   expect(actionScope("u", "c", 2, patient, visit)).not.toBe(actionScope("u", "c", 2, patient, null));
+});
+
+it("checks identity outside the model window without inserting synthetic replies", () => {
+  const prior = { ...turn, identityReviewRequired: true };
+  const turns = [prior, ...Array(5).fill(turn)];
+  const history = chatPromptHistory(turns);
+  expect(history).toHaveLength(10);
+  expect(JSON.parse(history[1]!.content)).toEqual(turn.proposal);
+  expect(multipleDocumentIdentities(0, [], turns)).toBe(true);
+  expect(multipleDocumentIdentities(1, [], [turn])).toBe(true);
+  expect(multipleDocumentIdentities(1, [], [])).toBe(false);
+  expect(multipleDocumentIdentities(2, [], [])).toBe(true);
+  expect(chatPromptHistory([{ ...turn, proposal: { ...turn.proposal, reply: "x".repeat(12001) } }])).toEqual(
+    [],
+  );
 });
