@@ -40,7 +40,7 @@ import {
 import type { AssistantChatTurn } from "@/lib/assistant/chat-history";
 import { scribeLanguageForTag } from "@/lib/scribe/language";
 
-type Message = { role: "user" | "assistant"; content: string; history: string };
+type Message = { role: "user" | "assistant"; content: string };
 
 export function FloatingAssistant() {
   const { data: session } = useSession();
@@ -322,15 +322,10 @@ function AssistantPanel({ userId, practice }: { userId: string; practice: string
         {
           role: "user" as const,
           content: turn.text || t("documentSent"),
-          history: turn.text || t("documentSent"),
         },
         {
           role: "assistant" as const,
           content: formatTurn(turn),
-          history: JSON.stringify({
-            ...turn.proposal,
-            identityReviewRequired: turn.identityReviewRequired,
-          }),
         },
       ]),
     );
@@ -382,7 +377,6 @@ function AssistantPanel({ userId, practice }: { userId: string; practice: string
         hasDocuments,
         files.length,
       );
-      const history: { role: "user" | "assistant"; content: string }[] = [];
       const context =
         pathname === "/clients/new"
           ? "client_new"
@@ -396,7 +390,6 @@ function AssistantPanel({ userId, practice }: { userId: string; practice: string
         context,
         language: scribeLanguageForTag(locale),
         files: attachments,
-        history,
         patientContextId,
         ...(chatId ? { chatId } : {}),
       });
@@ -427,15 +420,10 @@ function AssistantPanel({ userId, practice }: { userId: string; practice: string
         {
           role: "user",
           content: [current, ...files.map((f) => f.name)].filter(Boolean).join("\n"),
-          history: current || t("documentSent"),
         },
         {
           role: "assistant",
           content: summary,
-          history: JSON.stringify({
-            ...p,
-            identityReviewRequired: result.identityReviewRequired,
-          }),
         },
       ]);
       setText("");

@@ -73,6 +73,7 @@ import {
   SCRIBE_PATIENT_NAME_MAX_LENGTH,
   SCRIBE_SPECIES_MAX_LENGTH,
   SCRIBE_TRANSCRIPT_MAX_LENGTH,
+  SCRIBE_CORRECTION_MAX_LENGTH,
 } from "@/lib/scribe/policy";
 import {
   isScribeAudioConfigured,
@@ -481,7 +482,7 @@ export const scribeRouter = createRouter({
       appointmentId: z.string().guid(),
       patientId: z.string().guid(),
       note: soapDraftSchema,
-      instruction: z.string().trim().min(1).max(4000),
+      instruction: z.string().trim().min(1).max(SCRIBE_CORRECTION_MAX_LENGTH),
       language: z.enum(SCRIBE_LANGUAGES),
     }).strict())
     .mutation(async ({ ctx, input }) => {

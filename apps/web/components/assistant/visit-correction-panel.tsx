@@ -7,7 +7,7 @@ import { ConsentNotice, RecordingStatus } from "@/components/scribe/recorder-par
 import { trpc } from "@/lib/trpc";
 import { rethrowForRecorder, useScribeRecorder } from "@/lib/scribe/use-scribe-recorder";
 import { scribeDocumentLanguage, scribeLanguageForTag } from "@/lib/scribe/language";
-import { scribeSections } from "@/lib/scribe/policy";
+import { SCRIBE_CORRECTION_MAX_LENGTH, scribeSections } from "@/lib/scribe/policy";
 import { useUnsavedChangesGuard } from "@/lib/use-unsaved-changes-guard";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
 import type { VisitCorrection } from "@/lib/scribe/visit-correction";
@@ -42,7 +42,7 @@ export function VisitCorrectionPanel({ actor, saved, appointmentId, patientId, n
     onText: useCallback((part: string) => {
       setProposal(null);
       const combined = [instructionRef.current, part].filter(Boolean).join(" ");
-      if (combined.length > 4000) { setOverflow(true); setError(t("tooLong")); return; }
+      if (combined.length > SCRIBE_CORRECTION_MAX_LENGTH) { setOverflow(true); setError(t("tooLong")); return; }
       instructionRef.current = combined;
       setInstruction(combined);
     }, [t]),
@@ -131,6 +131,25 @@ export function VisitCorrectionPanel({ actor, saved, appointmentId, patientId, n
   useEffect(() => () => onPendingChange(false), [onPendingChange]);
   const labels = Object.fromEntries(scribeSections(scribeLanguageForTag(locale)).map((section) => [section.key, section.label]));
   const stale = snapshot !== null && snapshot.version !== noteVersion;
+  function applyCorrection() {
+    if (!proposal || stale || state !== "stored") return;
+    try {
+      if (localStorage.getItem(key) !== previous.current) {
+        setState("failed");
+        return;
+      }
+    } catch {
+      setState("failed");
+      return;
+    }
+    if (proposal.changes.some(change => note[change.section] !== change.text)) {
+      applying.current = noteVersion;
+    }
+    onApply(proposal.changes);
+    setProposal(null);
+    setInstruction("");
+  }
+
   function discard() {
     if ((recorder.failed || locked || applying.current) && !window.confirm(t("recordingLeave"))) return;
     try {
@@ -178,7 +197,7 @@ export function VisitCorrectionPanel({ actor, saved, appointmentId, patientId, n
       {state === "failed" && <Button type="button" onClick={() => retrySave(n => n + 1)}>{t("retrySave")}</Button>}
       {state === "blocked" && <Button type="button" onClick={() => { setState("loading"); retry(n => n + 1); }}>{t("retrySave")}</Button>}
       <label className="block text-sm font-medium" htmlFor="visit-correction-instruction">{t("instruction")}</label>
-      <textarea id="visit-correction-instruction" value={instruction} disabled={locked || correction.isPending} maxLength={4000} onChange={(event) => { setInstruction(event.target.value); setOverflow(false); setError(""); setProposal(null); }} className="min-h-20 w-full rounded-md border bg-background p-2 text-sm" />
+      <textarea id="visit-correction-instruction" value={instruction} disabled={locked || correction.isPending} maxLength={SCRIBE_CORRECTION_MAX_LENGTH} onChange={(event) => { setInstruction(event.target.value); setOverflow(false); setError(""); setProposal(null); }} className="min-h-20 w-full rounded-md border bg-background p-2 text-sm" />
       {consent ? <ConsentNotice onAgree={() => { setConsent(false); void recorder.start(); }} onCancel={() => setConsent(false)} /> : null}
       {recorder.status === "recording" || recorder.status === "paused" ? <RecordingStatus paused={recorder.status === "paused"} interrupted={recorder.interrupted} hearingNothing={recorder.hearingNothing} elapsedSeconds={recorder.elapsedSeconds} level={recorder.level} /> : null}
       <div className="flex flex-wrap gap-2">
@@ -201,7 +220,7 @@ export function VisitCorrectionPanel({ actor, saved, appointmentId, patientId, n
         </div>)}
         {proposal.changes.length ? <><p className="text-sm text-muted-foreground">{t("reviewNotice")}</p>
           {stale ? <p role="alert" className="text-sm text-destructive">{t("stale")}</p> : null}
-          <Button type="button" disabled={state !== "stored" || disabled || stale || consent || recorder.busy || correction.isPending} onClick={() => { if (localStorage.getItem(key) !== previous.current) { setState("failed"); return; } if (proposal.changes.some(c => note[c.section] !== c.text)) applying.current = noteVersion; onApply(proposal.changes); setProposal(null); setInstruction(""); }}>{t("apply")}</Button>
+          <Button type="button" disabled={state !== "stored" || disabled || stale || consent || recorder.busy || correction.isPending} onClick={applyCorrection}>{t("apply")}</Button>
           <Button type="button" variant="ghost" onClick={() => setProposal(null)}>{t("discard")}</Button></> : null}
       </div> : null}
     </section>

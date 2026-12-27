@@ -25,7 +25,8 @@ export const assistantRouter = createRouter({
       context: z.enum(["client_new", "patient_new", "records", "other"]).optional(),
       chatId: z.string().uuid().optional(),
       patientContextId: z.string().uuid().nullable().optional(),
-      history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(ASSISTANT_TEXT_MAX) }).strict()).max(12),
+      // Older clients send this field. Only server-owned history goes to the model.
+      history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(ASSISTANT_TEXT_MAX) }).strict()).max(12).optional(),
       files: z.array(fileSchema).max(ASSISTANT_FILES_MAX),
     }).strict().refine(v => Boolean(v.text || v.files.length), "Enter text or add a document."))
     .mutation(async ({ ctx, input }) => {
