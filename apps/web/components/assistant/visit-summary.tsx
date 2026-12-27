@@ -1,4 +1,5 @@
 "use client";
+import { skipToken } from "@tanstack/react-query";
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -37,7 +38,7 @@ function ChatStatus({ userId, patientId, appointmentId }: Props) {
       window.removeEventListener("focus", refresh);
     };
   }, [userId, patientId, appointmentId]);
-  const chat = trpc.assistantChats.get.useQuery({ id }, { enabled: !!id, retry: false });
+  const chat = trpc.assistantChats.get.useQuery(id ? { id } : skipToken, { retry: false });
   if (!id || !chat.data) return null;
   return <ul>{chat.data.turns.flatMap((turn, index) => {
     const items = turn.proposal.clinical;
