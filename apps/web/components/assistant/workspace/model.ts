@@ -12,6 +12,8 @@ export type Preview = Api["assistantActions"]["preview"];
 export type Target = Pick<Card, "id" | "revision" | "status" | "title">;
 export type Selection = Target | null;
 export const supported = [
+  "document.attach",
+  "laboratory.import",
   "client.update",
   "patient.update",
   "appointment.create",
@@ -101,7 +103,7 @@ export function canConfirm(
     card.status === "ready" &&
     card.id === preview.ticket.taskId &&
     card.revision === preview.ticket.revision &&
-    (!preview.domain.matches.length || acknowledged)
+    (!(preview.domain.matches.length || preview.repeat) || acknowledged)
   );
 }
 export function anchor(id: string) {

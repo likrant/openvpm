@@ -1,5 +1,6 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
+import { retireReview } from "@/lib/assistant/retention";
 import type { Database } from "@openpims/db/client";
 import {
   assistantTasks as tasks,
@@ -289,6 +290,7 @@ async function reviseCards(
     )
       continue;
     const direct = card.id === target.id;
+    await retireReview(db, t.practiceId, card.expectedVersion);
     const delta = changeReview(
       taskVersion.parse({ revision: card.revision, status: card.status }),
       direct ? (action === "withdraw" ? "reject" : "edit") : "invalidate",

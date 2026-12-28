@@ -20,6 +20,7 @@ import {
 } from "@/lib/assistant/document-import";
 import { createPatientChartNote, patientNoteCreateInput } from "./patient-notes";
 import { createLabResultInput, createLabResultRecord } from "./records";
+import { publishedReports, reportInfo } from "../assistant-reports";
 
 const procedure = protectedProcedure
   .use(requireRole("admin", "veterinarian"))
@@ -56,17 +57,7 @@ const patientSelection = {
 };
 const fingerprint = (patient: unknown) => createHash("sha256").update(JSON.stringify(patient)).digest("hex");
 
-const reportInfo = z.object({
-  fileId: z.string().uuid(),
-  patientId: z.string().uuid(),
-  labIds: z.array(z.string().uuid()),
-  sourceDate: z.string(),
-  title: z.string(),
-  signature: z.string(),
-  references: z.array(z.object({ label: z.string(), reference: z.string() })),
-});
-
-function signature(plan: DocumentImportPlan) {
+export function signature(plan: DocumentImportPlan) {
   return fingerprint(
     plan.findings
       .filter((row) => row.value)
@@ -93,10 +84,14 @@ async function checkVisit(db: Database, practiceId: string, plan: DocumentImport
     )
     .for("share")
     .limit(1);
-  if (!visit) throw new TRPCError({ code: "CONFLICT", message: "Review the active visit again." });
+  if (!visit)
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "Review the active visit again.",
+    });
 }
 
-async function reserveOriginal(
+export async function reserveOriginal(
   db: Database,
   practiceId: string,
   uploadedBy: string,
@@ -122,9 +117,82 @@ async function reserveOriginal(
   });
 }
 
+export async function writeReviewedChart(
+  ctx: Parameters<typeof createLabResultRecord>[0],
+  plan: DocumentImportPlan,
+  noteId: string,
+  labIds: string[],
+) {
+  const note = await createPatientChartNote(
+    ctx,
+    patientNoteCreateInput.parse({
+      patientId: plan.patientId,
+      operationId: noteId,
+      noteType: "general",
+      content: documentChartText(plan),
+    }),
+  );
+  const createdIds: string[] = [];
+  if (plan.destination === "lab_results") {
+    for (let i = 0; i < plan.findings.length; i++) {
+      const finding = plan.findings[i]!;
+      if (!finding.value) continue;
+      const lab = await createLabResultRecord(
+        ctx,
+        createLabResultInput.parse({
+          patientId: plan.patientId,
+          appointmentId: plan.appointmentId,
+          testName: `${plan.title}: ${finding.label}`,
+          resultValue: finding.value,
+          unit: finding.unit || undefined,
+          status: "completed",
+          resultFlag: "unknown",
+          operationId: labIds[i]!,
+        }),
+      );
+      createdIds.push(lab.id);
+    }
+  }
+  return { note, createdIds };
+}
+
 export const assistantDocumentsRouter = createRouter({
+  originals: procedure.input(z.object({ patientId: z.string().uuid() }).strict()).query(({ ctx, input }) =>
+    ctx.db
+      .select({
+        id: files.id,
+        name: files.fileName,
+        url: files.fileUrl,
+        appointmentId: files.appointmentId,
+      })
+      .from(files)
+      .innerJoin(
+        patients,
+        and(
+          eq(patients.id, files.patientId),
+          eq(patients.practiceId, ctx.practiceId),
+          isNull(patients.deletedAt),
+        ),
+      )
+      .where(
+        and(
+          eq(files.practiceId, ctx.practiceId),
+          eq(files.patientId, input.patientId),
+          eq(files.storageStatus, "available"),
+          isNull(files.deletedAt),
+          sql`${files.category} in ('documents','lab-results')`,
+        ),
+      )
+      .orderBy(desc(files.createdAt))
+      .limit(100),
+  ),
   reports: procedure
-    .input(z.object({ patientId: z.string().uuid(), appointmentId: z.string().uuid().optional() }))
+    .input(
+      z.object({
+        patientId: z.string().uuid(),
+        appointmentId: z.string().uuid().optional(),
+      }),
+    )
     .query(async ({ ctx, input }) => {
       const rows = await ctx.db
         .select({
@@ -153,12 +221,18 @@ export const assistantDocumentsRouter = createRouter({
         )
         .orderBy(desc(files.createdAt))
         .limit(100);
-      return rows.flatMap(({ result, ...row }) => {
-        const parsed = reportInfo.safeParse(result);
-        return parsed.success && parsed.data.patientId === input.patientId
-          ? [{ ...parsed.data, ...row }]
-          : [];
-      });
+      const current = await publishedReports(ctx.db, ctx.practiceId, input.patientId, input.appointmentId);
+      return [
+        ...current,
+        ...rows.flatMap(({ result, ...row }) => {
+          const parsed = reportInfo.safeParse(result);
+          return parsed.success && parsed.data.patientId === input.patientId
+            ? [{ ...parsed.data, ...row }]
+            : [];
+        }),
+      ]
+        .sort((a, b) => b.enteredAt.getTime() - a.enteredAt.getTime())
+        .slice(0, 100);
     }),
   active: procedure.query(async ({ ctx }) => {
     const [row] = await ctx.db
@@ -197,7 +271,11 @@ export const assistantDocumentsRouter = createRouter({
       )
       .for("share")
       .limit(1);
-    if (!patient) throw new TRPCError({ code: "NOT_FOUND", message: "Patient not found." });
+    if (!patient)
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Patient not found.",
+      });
     await ctx.db.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`assistant-document:${ctx.practiceId}:${ctx.user.id}`}, 0))`,
     );
@@ -260,7 +338,11 @@ export const assistantDocumentsRouter = createRouter({
     if (draft.status === "completed")
       return {
         status: "completed" as const,
-        result: draft.result as { patientId: string; noteId: string; labIds: string[] },
+        result: draft.result as {
+          patientId: string;
+          noteId: string;
+          labIds: string[];
+        },
       };
     if (draft.status !== "pending" || draft.expiresAt <= new Date()) return { status: "expired" as const };
     const { plan, patientHash } = storedPlan.parse(draft.plan);
@@ -284,7 +366,12 @@ export const assistantDocumentsRouter = createRouter({
       )
       .limit(1);
     if (!patient) throw new TRPCError({ code: "NOT_FOUND", message: "Patient not found." });
-    return { status: "pending" as const, plan, patient, changed: fingerprint(patient) !== patientHash };
+    return {
+      status: "pending" as const,
+      plan,
+      patient,
+      changed: fingerprint(patient) !== patientHash,
+    };
   }),
   discard: procedure.input(idInput).mutation(async ({ ctx, input }) => {
     const [draft] = await ctx.db
@@ -357,13 +444,21 @@ export const assistantDocumentsRouter = createRouter({
             ),
           )
           .limit(1);
-        if (similar) return "repeat" as const;
+        if (
+          similar ||
+          (await publishedReports(ctx.db, ctx.practiceId, plan.patientId, undefined, signature(plan))).length
+        )
+          return "repeat" as const;
       }
       await reserveOriginal(ctx.db, ctx.practiceId, ctx.user.id, row.id, plan);
       return "reserved" as const;
     }),
   confirm: procedure
-    .input(idInput.extend({ bytes: z.string().max(ASSISTANT_BASE64_MAX).optional() }))
+    .input(
+      idInput.extend({
+        bytes: z.string().max(ASSISTANT_BASE64_MAX).optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const [draft] = await ctx.db
         .select()
@@ -379,9 +474,19 @@ export const assistantDocumentsRouter = createRouter({
         .limit(1);
       if (!draft) throw new TRPCError({ code: "NOT_FOUND" });
       if (draft.status === "completed")
-        return { ...(draft.result as { patientId: string; noteId: string; labIds: string[] }), replay: true };
+        return {
+          ...(draft.result as {
+            patientId: string;
+            noteId: string;
+            labIds: string[];
+          }),
+          replay: true,
+        };
       if (draft.status !== "pending" || draft.expiresAt <= new Date())
-        throw new TRPCError({ code: "CONFLICT", message: "Review expired; please review again." });
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Review expired; please review again.",
+        });
       const { plan, noteId, labIds, patientHash } = storedPlan.parse(draft.plan);
       const [patient] = await ctx.db
         .select(patientSelection)
@@ -404,7 +509,10 @@ export const assistantDocumentsRouter = createRouter({
         .for("share")
         .limit(1);
       if (!patient || fingerprint(patient) !== patientHash)
-        throw new TRPCError({ code: "CONFLICT", message: "Patient details changed. Review again." });
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Patient details changed. Review again.",
+        });
       await checkVisit(ctx.db, ctx.practiceId, plan);
       let original: Buffer | undefined;
       if (plan.original) {
@@ -423,52 +531,37 @@ export const assistantDocumentsRouter = createRouter({
           .for("update")
           .limit(1);
         if (!reserved || !input.bytes) throw new TRPCError({ code: "BAD_REQUEST" });
-        original = Buffer.from(decodeAssistantFile({ mimeType: plan.original.mimeType, data: input.bytes }));
+        original = Buffer.from(
+          decodeAssistantFile({
+            mimeType: plan.original.mimeType,
+            data: input.bytes,
+          }),
+        );
         if (
           original.length !== plan.original.size ||
           createHash("sha256").update(original).digest("hex") !== plan.original.sha256
         )
-          throw new TRPCError({ code: "CONFLICT", message: "Select the original file." });
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "Select the original file.",
+          });
       }
-      const note = await createPatientChartNote(
-        ctx,
-        patientNoteCreateInput.parse({
-          patientId: plan.patientId,
-          operationId: noteId,
-          noteType: "general",
-          content: documentChartText(plan),
-        }),
-      );
-      const createdIds: string[] = [];
-      if (plan.destination === "lab_results") {
-        for (let i = 0; i < plan.findings.length; i++) {
-          const finding = plan.findings[i]!;
-          if (!finding.value) continue;
-          const lab = await createLabResultRecord(
-            ctx,
-            createLabResultInput.parse({
-              patientId: plan.patientId,
-              appointmentId: plan.appointmentId,
-              testName: `${plan.title}: ${finding.label}`,
-              resultValue: finding.value,
-              unit: finding.unit || undefined,
-              status: "completed",
-              resultFlag: "unknown",
-              operationId: labIds[i]!,
-            }),
-          );
-          createdIds.push(lab.id);
-        }
-      }
+      const { note, createdIds } = await writeReviewedChart(ctx, plan, noteId, labIds);
       let report;
       if (original) {
         const reservation = await reserveOriginal(ctx.db, ctx.practiceId, ctx.user.id, draft.id, plan);
-        const put = await putAndVerifyManagedUpload({ reservation, body: original });
+        const put = await putAndVerifyManagedUpload({
+          reservation,
+          body: original,
+        });
         if (
           put.status !== "verified" ||
           !(await finalizeManagedUploadManifest(ctx.db, reservation, put.evidence))
         )
-          throw new TRPCError({ code: "CONFLICT", message: "Retry original upload." });
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "Retry original upload.",
+          });
         report = reportInfo.parse({
           fileId: reservation.id,
           patientId: plan.patientId,
@@ -481,7 +574,12 @@ export const assistantDocumentsRouter = createRouter({
             .map(({ label, reference }) => ({ label, reference })),
         });
       }
-      const result = { ...report, patientId: plan.patientId, noteId: note.id, labIds: createdIds };
+      const result = {
+        ...report,
+        patientId: plan.patientId,
+        noteId: note.id,
+        labIds: createdIds,
+      };
       await ctx.db
         .update(assistantDocumentDrafts)
         .set({ status: "completed", plan: null, result })
