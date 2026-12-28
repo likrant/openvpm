@@ -897,6 +897,13 @@
       "when": 1797755881383,
       "tag": "0127_assistant_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1798452927644,
+      "tag": "0128_assistant_workspace",
+      "breakpoints": true
     }
   ]
 }
