@@ -84,7 +84,7 @@ describe("clinic jurisdiction evidence", () => {
       "app/(auth)/register/register-form.tsx",
       "components/build/build-flow.tsx",
     ]) {
-      const source = readFileSync(path, "utf8");
+      const source = readEnglishSource(path, "utf8");
       expect(source).toMatch(/<option value="OTHER"[^>]*>\s*Another country\s*<\/option>/);
       expect(source).toMatch(/country === "OTHER" \? \(?\s*<UnlistedCountryNote/);
       // Choosing it explains the limit; it never registers a clinic.
