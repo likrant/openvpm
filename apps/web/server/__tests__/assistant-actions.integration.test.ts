@@ -84,7 +84,8 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       const request = { ...second.ticket, ...yes };
       await expect(api.confirm(approve)).rejects.toThrow();
       // Force a failure after the native insert, before the receipt can commit.
-      await owner`alter table assistant_operations add constraint synthetic_crash check(status <> 'completed')`;
+      // Only fail new writes. Other integration cases may already have committed receipts.
+      await owner`alter table assistant_operations add constraint synthetic_crash check(status <> 'completed') not valid`;
       await expect(api.confirm(request)).rejects.toThrow();
       expect(
         await owner`select id from clients where practice_id=${scope}`,
@@ -265,7 +266,7 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       const book = await reviewAction(booking),
         raceBooking = await reviewAction(booking);
       const calls = webhook.mock.calls.length;
-      await owner`alter table assistant_operations add constraint synthetic_booking_crash check(status <> 'completed' or operation_type <> 'appointment.create')`;
+      await owner`alter table assistant_operations add constraint synthetic_booking_crash check(status <> 'completed' or operation_type <> 'appointment.create') not valid`;
       await expect(api.confirm(book)).rejects.toThrow();
       expect(webhook).toHaveBeenCalledTimes(calls);
       expect(await schedule.listByPatient({ patientId })).toHaveLength(0);
