@@ -1,5 +1,13 @@
 # Assistant workspace foundation (#37)
 
+## Reviewed documents and lab results (#43)
+
+Each task reviews one original. Multiple fields from that original share a decision within the current task revision. Another task can use the same scan independently. Select the patient, optionally choose an active exam, and review the transcription against the source. Extraction writes only reviewed chart data. Attachment copies the verified bytes into managed storage. Reference links an existing verified document for this patient. With a staged source, the reference must match its digest. An undecided task cannot execute.
+
+On explicit approval of an attachment, call assistantActions.reserveImport then confirm with the same ticket. Retry both calls with that ticket after an interrupted write. A pending manifest is invisible to chart readers. A new review, withdrawal or expiry releases unused reservations for storage cleanup. The upload receipt uses sequence 2 and its own key. The chart receipt uses sequence 1 and retains the note, lab and file IDs, source date, title, references and result signature. Identical originals must be referenced instead of uploaded again. Matching values require separate acknowledgement.
+
+The staff report query projects completed receipts for active patient notes within the authenticated practice. It does not read chat content or staging paths. Test assistant-import.integration.test.ts with the isolated database described under #38.
+
 ## Registration and visits (#42)
 
 Switching between a new and an existing record increments the task revision and invalidates dependent reviews. Search results and the last confirmed thread IDs are suggestions. Explicitly select a record and review its current details. Only verified native results bind a dependency. Changing the selected patient clears the previous appointment. Completed owner and patient cards commit separately. Rejecting a later task never deletes a previously approved record.

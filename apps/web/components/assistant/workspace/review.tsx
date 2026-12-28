@@ -1,3 +1,4 @@
+import { ImportFields, ImportPreview } from "./import-fields";
 import { useTranslations } from "next-intl";
 import { PATIENT_SPECIES } from "@/lib/patients/species";
 import { useReview } from "./use-review";
@@ -22,6 +23,7 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
       <div className="space-y-3 rounded-lg border border-primary/40 bg-background p-3">
         <strong>{t("regReview")}</strong>
         <VisitPreview preview={r.preview} />
+        <ImportPreview m={m} r={r} />
         {domain.owner && (
           <p>
             {t("ownerName")} · {domain.owner.firstName} {domain.owner.lastName}{" "}
@@ -192,6 +194,7 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
           )}
         </div>
       )}
+      {r.document.active && r.selection && <ImportFields m={m} r={r} />}
       {(r.schedule.booking || r.schedule.starting) && r.selection && (
         <VisitFields schedule={r.schedule} />
       )}

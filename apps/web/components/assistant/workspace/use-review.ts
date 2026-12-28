@@ -1,3 +1,5 @@
+import { isImport, isImportKind } from "@/lib/assistant/import-command";
+import { useImportReview } from "./use-import-review";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { PATIENT_SPECIES } from "@/lib/patients/species";
@@ -10,6 +12,7 @@ export function useReview(m: Workspace, card: Card) {
   const [open, setOpen] = useState(false),
     [ack, setAck] = useState(false);
   const patientSearch =
+    isImportKind(card) ||
     card.kind === "patient.find" ||
     card.kind === "patient.update" ||
     card.kind.startsWith("appointment.");
@@ -24,6 +27,9 @@ export function useReview(m: Workspace, card: Card) {
   const defaults = m.query.data?.defaults;
   const suggestion = patientSearch ? defaults?.patientId : defaults?.clientId;
   const schedule = useSchedule(card, selection, open);
+  const document = useImportReview(m, card, selection, open);
+  const reserve = trpc.assistantActions.reserveImport.useMutation(),
+    utils = trpc.useUtils();
   const [preview, setPreview] = useState<Preview>();
   const [values, setValues] = useState({
     firstName: "",
@@ -45,6 +51,9 @@ export function useReview(m: Workspace, card: Card) {
     setValues({ ...values, [key]: value });
   function build(): Command | undefined {
     switch (card.kind) {
+      case "document.attach":
+      case "laboratory.import":
+        return document.command;
       case "appointment.create":
       case "appointment.start":
         return schedule.command;
@@ -128,17 +137,25 @@ export function useReview(m: Workspace, card: Card) {
   function approve() {
     if (!ready || !preview) return;
     void m.run(async () => {
-      try {
-        await confirm.mutateAsync({
-          ...preview.ticket,
-          reviewed: true,
-          acknowledgeMatches: ack,
-        });
-      } finally {
-        setPreview(undefined);
-        setOpen(false);
-        setAck(false);
-      }
+      const approval = {
+        ...preview.ticket,
+        reviewed: true as const,
+        acknowledgeMatches: ack,
+      };
+      if (
+        isImport(preview.command) &&
+        preview.command.use.disposition === "attach"
+      )
+        await reserve.mutateAsync(approval);
+      await confirm.mutateAsync(approval);
+      setPreview(undefined);
+      setOpen(false);
+      setAck(false);
+      if (isImport(preview.command))
+        await Promise.all([
+          utils.assistantDocuments.reports.invalidate(),
+          utils.assistantDocuments.originals.invalidate(),
+        ]);
     });
   }
   return {
@@ -163,12 +180,15 @@ export function useReview(m: Workspace, card: Card) {
     boundPatient,
     patientSearch,
     schedule,
+    document,
     setSelection: (id: string) => {
+      document.reset();
       schedule.choose("");
       setSelection(id);
     },
     query,
     changeQuery: (q: string) => {
+      document.reset();
       setQuery(q);
       schedule.choose("");
       setSelection("");

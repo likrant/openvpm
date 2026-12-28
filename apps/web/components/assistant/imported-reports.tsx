@@ -9,14 +9,16 @@ export function ImportedReports(props: Parameters<typeof useImportedReports>[0])
       {reports.data
         .filter((report) => appointmentId || report.labIds.length)
         .map((report) => (
-          <details className="rounded border p-2" key={report.fileId}>
+          <details className="rounded border p-2" key={report.noteId ?? report.fileId}>
             <summary>
               {report.title} · {t("documentSourceDate")} {report.sourceDate || "—"} ·{" "}
               {new Date(report.enteredAt).toLocaleString(locale)}
             </summary>
-            <a className="underline" target="_blank" rel="noopener noreferrer" href={report.url}>
-              {t("sourcePreviewTitle")}
-            </a>
+            {report.url && (
+              <a className="underline" target="_blank" rel="noopener noreferrer" href={report.url}>
+                {t("sourcePreviewTitle")}
+              </a>
+            )}
             {report.references.map((finding, i) => (
               <p key={i}>
                 {report.labIds[i] ? (

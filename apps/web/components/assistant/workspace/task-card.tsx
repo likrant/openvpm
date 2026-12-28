@@ -125,11 +125,15 @@ export function TaskCard({
           )}{" "}
           {op.status === "completed" && op.entityId && (
             <p>
-              {op.entityType === "appointment"
-                ? appointmentLabel
-                : op.entityType === "patient"
-                  ? t("patientName")
-                  : t("ownerName")}{" "}
+              {op.entityType === "file"
+                ? w("attachFile")
+                : op.entityType === "chart_note"
+                  ? t("docImportTitle")
+                  : op.entityType === "appointment"
+                    ? appointmentLabel
+                    : op.entityType === "patient"
+                      ? t("patientName")
+                      : t("ownerName")}{" "}
               · {op.entityId}
             </p>
           )}
