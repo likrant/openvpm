@@ -583,6 +583,9 @@ export const protectedProcedure = t.procedure.use(
             "forms.file",
             "forms.savePaper",
             "assistant.prepare",
+            "assistantArtifacts.reserve",
+            "assistantArtifacts.upload",
+            "assistantArtifacts.preview",
             "assistantChats.delete",
             "assistantChats.selectPatient",
             "assistantDocuments.reserve", "assistantDocuments.preview",
@@ -648,6 +651,7 @@ export const protectedProcedure = t.procedure.use(
     if (
       type === "mutation" &&
       result.ok &&
+      !path.startsWith("assistantArtifacts.") &&
       !["assistant.prepare", "assistantChats.delete", "assistantChats.selectPatient", "assistantDocuments.reserve", "assistantDocuments.preview", "assistantDocuments.confirm", "assistantDocuments.discard", "assistantRegistration.search", "assistantRegistration.preview", "assistantRegistration.confirm", "assistantRegistration.discard", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote", "scribe.correctionRecovery", "scribe.proposeVisitCorrection", "scribe.proposeOwnerSummary"].includes(path) &&
       !path.startsWith("labReports.")
     ) {

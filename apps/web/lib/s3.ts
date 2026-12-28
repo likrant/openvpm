@@ -627,7 +627,7 @@ export async function getSignedUrl(
  *
  * @param key Object key to delete
  */
-export async function deleteFile(key: string): Promise<void> {
+export async function deleteFile(key: string, versionId?: string): Promise<void> {
   const config = primaryStorageConfig();
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -650,6 +650,7 @@ export async function deleteFile(key: string): Promise<void> {
       new DeleteObjectCommand({
         Bucket: config.bucket,
         Key: key,
+        ...(versionId ? { VersionId: versionId } : {}),
       }),
       { abortSignal: controller.signal },
     );
