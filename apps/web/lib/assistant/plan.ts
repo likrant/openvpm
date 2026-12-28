@@ -1,0 +1,170 @@
+import { z } from "zod";
+import { affectedTasks } from "./workspace";
+import { ASSISTANT_FILES_MAX } from "./proposal";
+
+const kinds = [
+  "client.find",
+  "client.create",
+  "client.update",
+  "patient.find",
+  "patient.create",
+  "patient.update",
+  "appointment.create",
+  "appointment.start",
+  "document.attach",
+  "laboratory.import",
+  "soap.prepare",
+  "soap.update",
+  "prescription.create",
+] as const;
+const field = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    quote: z.string().trim().min(1).max(500),
+    file: z.number().int().min(1).max(ASSISTANT_FILES_MAX).nullable(),
+    page: z.number().int().positive().nullable(),
+  })
+  .strict();
+
+export const planSchema = z
+  .object({
+    reply: z.string().max(4000),
+    changes: z
+      .array(
+        z
+          .object({
+            action: z.enum(["add", "correct", "withdraw"]),
+            target: z.number().int().positive().nullable(),
+            kind: z.enum(kinds),
+            title: z.string().trim().min(1).max(255),
+            evidence: z.array(field).min(1).max(40),
+            uncertainty: z.array(z.string().max(256)).max(12),
+          })
+          .strict(),
+      )
+      .max(12),
+  })
+  .strict();
+export type Plan = z.infer<typeof planSchema>;
+export const example = {
+  reply: "Review the patient's name.",
+  changes: [
+    {
+      action: "add",
+      target: null,
+      kind: "patient.find",
+      title: "Find patient",
+      evidence: [{ name: "name", quote: "Sample", file: null, page: null }],
+      uncertainty: [],
+    },
+  ],
+} satisfies Plan;
+
+export type Card = {
+  id: string;
+  kind: string;
+  revision: number;
+  status: string;
+};
+type Source = { id: string; ordinal: number; mimeType: string };
+type Edge = { taskId: string; dependsOnTaskId: string };
+const editable = new Set([
+  "draft",
+  "blocked",
+  "needs_input",
+  "ready",
+  "approved",
+  "failed",
+]);
+
+// Only a user-selected target can be amended. Provider ordinals are hints.
+export function reviewPlan(
+  raw: unknown,
+  message: { id: string; text: string; attachments: Source[] },
+  cards: Card[],
+  edges: Edge[],
+  selectedId?: string,
+) {
+  const plan = planSchema.parse(raw);
+  const touched = new Set<string>();
+  const changes = plan.changes.map((change) => {
+    const target =
+      change.target === null ? undefined : cards[change.target - 1];
+    if (change.action === "add") {
+      if (change.target !== null) throw Error("Unexpected target");
+    } else {
+      if (
+        !target ||
+        target.id !== selectedId ||
+        target.kind !== change.kind ||
+        !editable.has(target.status) ||
+        touched.has(target.id)
+      )
+        throw Error("Select a single editable task");
+      touched.add(target.id);
+    }
+    const sources = change.evidence.map((source) => {
+      if (source.file === null) {
+        const start = message.text.indexOf(source.quote);
+        if (start < 0 || source.page !== null)
+          throw Error("Missing transcript evidence");
+        return {
+          eventId: message.id,
+          artifactId: null,
+          fieldPath: source.name,
+          locator: { start, end: start + source.quote.length },
+        };
+      }
+      const artifact = message.attachments.find(
+        (item) => item.ordinal === source.file,
+      );
+      if (
+        !artifact ||
+        (artifact.mimeType === "application/pdf" && source.page === null)
+      )
+        throw Error("Missing file evidence");
+      return {
+        eventId: message.id,
+        artifactId: artifact.id,
+        fieldPath: source.name,
+        locator: { page: source.page },
+      };
+    });
+    const files = new Set(
+      sources.flatMap((s) => (s.artifactId ? [s.artifactId] : [])),
+    );
+    if (files.size > 1) throw Error("Separate document identities");
+    if (change.action !== "add" && !sources.some((s) => !s.artifactId))
+      throw Error("Correction needs a user instruction");
+    const descendants = target ? affectedTasks(target.id, edges) : [];
+    const invalidated = cards
+      .filter((c) => editable.has(c.status) && descendants.includes(c.id))
+      .map((c) => c.id);
+    return {
+      ...change,
+      target: target ?? null,
+      sources,
+      invalidated,
+      identityReviewRequired: message.attachments.length > 1 || files.size > 0,
+    };
+  });
+  return { reply: plan.reply, changes };
+}
+
+const outputTypes = {
+  clientId: "client",
+  patientId: "patient",
+  appointmentId: "appointment",
+} as const;
+export type Slot = keyof typeof outputTypes;
+export function bindVerifiedId(
+  slot: Slot,
+  task: Card,
+  revision: number,
+  verifiedResult: unknown,
+) {
+  if (task.status !== "completed" || task.revision !== revision)
+    throw Error("Dependency unavailable");
+  const result = z.record(z.string(), z.unknown()).parse(verifiedResult);
+  return z.string().uuid().parse(result[slot]);
+}

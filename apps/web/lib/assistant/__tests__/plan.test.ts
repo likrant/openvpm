@@ -1,0 +1,72 @@
+import { it, expect } from "vitest";
+import { randomUUID } from "node:crypto";
+import { reviewPlan, example, bindVerifiedId } from "../plan";
+const event = { id: randomUUID(), text: "Find Sample", attachments: [] };
+const first = {
+  id: randomUUID(),
+  kind: "patient.find",
+  status: "draft",
+  revision: 1,
+};
+const base = example.changes[0]!;
+const target = { ...base, action: "correct", target: 1 };
+const file = { id: randomUUID(), mimeType: "application/pdf", ordinal: 1 };
+it("cites the original message even when another upload finishes first", () => {
+  const change = reviewPlan(example, event, [], []).changes[0]!;
+  expect(change.sources[0]).toMatchObject({
+    eventId: event.id,
+    locator: { start: 5, end: 11 },
+  });
+  expect(() =>
+    reviewPlan(example, { ...event, text: "unrelated" }, [], []),
+  ).toThrow();
+});
+it("requires an explicit target and invalidates only affected pending descendants", () => {
+  const diff = { reply: "", changes: [target] };
+  const cards = [
+    first,
+    ...["a", "b", "c", "d"].map((id) => ({
+      ...first,
+      id,
+      status: id === "b" ? "completed" : "ready",
+    })),
+  ];
+  const edges = [
+    { taskId: "a", dependsOnTaskId: first.id },
+    { taskId: "b", dependsOnTaskId: first.id },
+    { taskId: "c", dependsOnTaskId: "a" },
+  ];
+  expect(() => reviewPlan(diff, event, cards, edges)).toThrow();
+  expect(
+    reviewPlan(diff, event, cards, edges, first.id).changes[0]?.invalidated,
+  ).toEqual(["a", "c"]);
+});
+it("does not combine two patients' documents or infer a replacement", () => {
+  const late = {
+    ...event,
+    attachments: [file, { ...file, id: randomUUID(), ordinal: 2 }],
+  };
+  const evidence = [1, 2].map((n) => ({
+    name: "name",
+    quote: "Sample",
+    file: n,
+    page: 1,
+  }));
+  const proposal = (count: number) => ({
+    reply: "",
+    changes: [{ ...base, evidence: evidence.slice(0, count) }],
+  });
+  expect(() => reviewPlan(proposal(2), late, [], [])).toThrow();
+  expect(() => reviewPlan(proposal(1), event, [], [])).toThrow();
+  expect(reviewPlan(proposal(1), late, [], []).changes[0]).toMatchObject({
+    identityReviewRequired: true,
+    sources: [{ artifactId: file.id, locator: { page: 1 } }],
+  });
+});
+it("uses only current completed IDs", () => {
+  const task = { ...first, status: "completed" };
+  const result = { patientId: randomUUID() };
+  expect(() => bindVerifiedId("patientId", first, 1, result)).toThrow();
+  expect(() => bindVerifiedId("patientId", task, 2, result)).toThrow();
+  expect(bindVerifiedId("patientId", task, 1, result)).toBe(result.patientId);
+});
