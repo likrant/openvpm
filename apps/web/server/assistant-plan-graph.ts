@@ -215,6 +215,60 @@ export async function applyPlanChange(
     JSON.stringify([...preview.invalidated].sort())
   )
     throw Error("Review changed dependencies");
+  return reviseCards(db, t, cards, target, affected, checked.action, checked);
+}
+
+export async function decideTask(
+  db: Database,
+  t: Thread,
+  input: {
+    taskId: string;
+    revision: number;
+    status: string;
+    threadRevision: number;
+    decision: "withdraw" | "defer" | "resume";
+  },
+) {
+  const cards = await db.select().from(tasks).where(eq(tasks.threadId, t.id));
+  const target = cards.find((c) => c.id === input.taskId);
+  if (
+    !target ||
+    target.createdBy !== t.createdBy ||
+    target.revision !== input.revision ||
+    target.status !== input.status ||
+    ![
+      "draft",
+      "blocked",
+      "needs_input",
+      "ready",
+      "approved",
+      "failed",
+    ].includes(target.status) ||
+    t.revision !== input.threadRevision ||
+    !target.expiresAt ||
+    target.expiresAt <= new Date()
+  )
+    throw Error("Stale review");
+  const links = await db.select().from(edges).where(eq(edges.threadId, t.id));
+  return reviseCards(
+    db,
+    t,
+    cards,
+    target,
+    affectedTasks(target.id, links),
+    input.decision,
+  );
+}
+
+async function reviseCards(
+  db: Database,
+  t: Thread,
+  cards: Task[],
+  target: Task,
+  affected: string[],
+  action: string,
+  checked?: ReturnType<typeof reviewPlan>["changes"][number],
+) {
   for (const card of cards) {
     if (card.id !== target.id && !affected.includes(card.id)) continue;
     if (
@@ -224,29 +278,29 @@ export async function applyPlanChange(
     const direct = card.id === target.id;
     const delta = changeReview(
       taskVersion.parse({ revision: card.revision, status: card.status }),
-      direct
-        ? change.action === "withdraw"
-          ? "reject"
-          : "edit"
-        : "invalidate",
+      direct ? (action === "withdraw" ? "reject" : "edit") : "invalidate",
     );
-    const replace = direct && change.action === "correct";
+    const replace = direct && action === "correct" && checked;
     const [saved] = await db
       .update(tasks)
       .set({
         ...delta,
+        validation: {
+          ...z.record(z.string(), z.unknown()).parse(card.validation ?? {}),
+          ...(direct ? { deferred: action === "defer" } : {}),
+        },
         updatedAt: new Date(),
         ...(replace
           ? {
               status:
-                checked.identityReviewRequired || change.uncertainty.length
+                replace.identityReviewRequired || replace.uncertainty.length
                   ? "needs_input"
                   : "draft",
-              title: change.title,
-              input: { evidence: change.evidence },
+              title: replace.title,
+              input: { evidence: replace.evidence },
               validation: {
-                uncertainty: change.uncertainty,
-                identityReviewRequired: checked.identityReviewRequired,
+                uncertainty: replace.uncertainty,
+                identityReviewRequired: replace.identityReviewRequired,
               },
             }
           : {}),
@@ -262,7 +316,7 @@ export async function applyPlanChange(
     if (!saved) throw Error("Stale review");
     if (replace)
       await db.insert(sources).values(
-        checked.sources.map((s) => ({
+        replace.sources.map((s) => ({
           ...s,
           practiceId: t.practiceId,
           threadId: t.id,
@@ -272,7 +326,7 @@ export async function applyPlanChange(
           disposition: s.artifactId ? "undecided" : null,
         })),
       );
-    else if (!direct) {
+    else {
       const prior = await db
         .select()
         .from(sources)
@@ -297,6 +351,6 @@ export async function applyPlanChange(
     revision: savedThread!.revision,
     taskRevision: target.revision + 1,
     taskId: target.id,
-    action: change.action,
+    action,
   };
 }

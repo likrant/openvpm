@@ -150,6 +150,8 @@ async function inspect(
 ) {
   if (
     c.kind !== task.kind ||
+    z.object({ deferred: z.boolean().optional() }).parse(task.validation ?? {})
+      .deferred ||
     !task.expiresAt ||
     task.expiresAt <= new Date() ||
     !["draft", "needs_input", "blocked", "ready"].includes(task.status)
@@ -354,49 +356,64 @@ async function finish(
 }
 
 export const assistantActionsRouter = createRouter({
-  preview: procedure.input(ref.extend({ command })).mutation(({ ctx, input }) =>
-    lockedThread(ctx, input.threadId, async (db, t) => {
-      const task = await load(db, t.practiceId, ctx.user, input);
-      if (await existing(db, task)) stale();
-      const key = randomUUID();
-      const { domain, hash } = await inspect(
-        db,
-        task,
-        input.command,
-        ctx.user,
-        key,
-      );
-      const until = Math.min(
-        task.expiresAt!.getTime(),
-        Date.now() + 10 * 60000,
-      );
-      const expectedVersion = review.parse({
-        command: input.command,
-        key,
-        hash,
-        reviewer: ctx.user.id,
-        matchesFound: domain.matches.length > 0,
-        until,
-      });
-      await db
-        .update(tasks)
-        .set({ expectedVersion, status: "ready", updatedAt: new Date() })
-        .where(eq(tasks.id, task.id));
-      await log(db, task, "preview");
-      return {
-        domain,
-        until,
-        command: input.command,
-        ticket: {
-          threadId: t.id,
-          taskId: task.id,
-          revision: task.revision,
+  preview: procedure
+    .input(
+      ref.extend({
+        command,
+        expectedStatus: z.string().optional(),
+        threadRevision: z.number().int().optional(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      lockedThread(ctx, input.threadId, async (db, t) => {
+        const task = await load(db, t.practiceId, ctx.user, input);
+        if (
+          (input.expectedStatus !== undefined &&
+            input.expectedStatus !== task.status) ||
+          (input.threadRevision !== undefined &&
+            input.threadRevision !== t.revision)
+        )
+          stale();
+        if (await existing(db, task)) stale();
+        const key = randomUUID();
+        const { domain, hash } = await inspect(
+          db,
+          task,
+          input.command,
+          ctx.user,
+          key,
+        );
+        const until = Math.min(
+          task.expiresAt!.getTime(),
+          Date.now() + 10 * 60000,
+        );
+        const expectedVersion = review.parse({
+          command: input.command,
           key,
           hash,
-        },
-      };
-    }),
-  ),
+          reviewer: ctx.user.id,
+          matchesFound: domain.matches.length > 0,
+          until,
+        });
+        await db
+          .update(tasks)
+          .set({ expectedVersion, status: "ready", updatedAt: new Date() })
+          .where(eq(tasks.id, task.id));
+        await log(db, task, "preview");
+        return {
+          domain,
+          until,
+          command: input.command,
+          ticket: {
+            threadId: t.id,
+            taskId: task.id,
+            revision: task.revision,
+            key,
+            hash,
+          },
+        };
+      }),
+    ),
   confirm: procedure
     .input(
       ticket.extend({

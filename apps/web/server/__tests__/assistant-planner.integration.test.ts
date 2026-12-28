@@ -169,6 +169,43 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       expect(after.sources.find((s) => s.taskId === patient)?.eventId).toBe(
         second.id,
       );
+      expect((await caller.list()).map((row) => row.id)).toContain(threadId);
+      const request = {
+        threadId,
+        taskId: client!,
+        revision: 2,
+        status: "draft",
+        threadRevision: after.revision,
+        decision: "defer" as const,
+      };
+      await expect(
+        caller.decide({ ...request, status: "ready" }),
+      ).rejects.toThrow();
+      await caller.decide(request);
+      await expect(caller.decide(request)).rejects.toThrow();
+      const paused = await caller.get({ threadId });
+      expect(paused.cards[1]?.validation).toMatchObject({ deferred: true });
+      expect(paused.cards[2]).toMatchObject({ revision: 3, status: "blocked" });
+      expect(paused.cards[3]).toEqual(after.cards[3]);
+      expect(await caller.get({ threadId })).toEqual(paused);
+      const resumed = await caller.decide({
+        ...request,
+        revision: 3,
+        threadRevision: paused.revision,
+        decision: "resume",
+      });
+      await caller.decide({
+        ...request,
+        revision: 4,
+        threadRevision: resumed.revision,
+        decision: "withdraw",
+      });
+      const final = await caller.get({ threadId });
+      expect(final.cards[1]?.status).toBe("rejected");
+      expect(final.cards[3]).toEqual(after.cards[3]);
+      expect(final.sources.find((s) => s.taskId === patient)?.eventId).toBe(
+        second.id,
+      );
       expect(
         await owner`select id from assistant_operations where thread_id=${threadId}`,
       ).toHaveLength(0);

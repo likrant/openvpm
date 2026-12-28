@@ -11,14 +11,20 @@ import { DocumentReview } from "@/components/assistant/document-review";
 import { RegistrationReview } from "@/components/assistant/registration-review";
 import { useAssistantPanel } from "./use-assistant-panel";
 import { useSession } from "next-auth/react";
+import { useTranslations } from "next-intl";
+import { usePathname } from "next/navigation";
+import Link from "next/link";
 export function FloatingAssistant() {
   const { data: session } = useSession();
+  const path = usePathname();
+  if (path === "/assistant" || path.startsWith("/assistant/")) return null;
   if (session?.user?.role !== "admin" && session?.user?.role !== "veterinarian") return null;
   return <AssistantPanel userId={session.user.id} practice={session.user.practiceId} />;
 }
 
 function AssistantPanel(props: Parameters<typeof useAssistantPanel>[0]) {
   const model = useAssistantPanel(props);
+  const workspace = useTranslations("workspace");
   const {
     userId,
     practice,
@@ -60,6 +66,11 @@ function AssistantPanel(props: Parameters<typeof useAssistantPanel>[0]) {
       >
         <header className="flex items-center justify-between border-b border-border p-3">
           <strong>{t("title")}</strong>
+          {!recording && !recorder.busy && !prepare.isPending && !reviewActive && (
+            <Link className="text-sm text-primary underline" href="/assistant" onClick={() => setOpen(false)}>
+              {workspace("title")}
+            </Link>
+          )}
           <button type="button" aria-label={t("close")} onClick={() => setOpen(false)}>
             <X className="h-5 w-5" />
           </button>

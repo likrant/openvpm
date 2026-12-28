@@ -1,5 +1,13 @@
 # Assistant workspace foundation (#37)
 
+## Staff workspace (#41)
+
+Open Assistant workspace from the floating panel or visit /assistant. Start explicitly or choose an active conversation. The URL contains only the thread UUID. Reload reads the ordered timeline, current task sources, operations and attachment metadata. It never submits drafts, replays writes or sends a provider request. Unsent input and local review forms are not persisted. Reopen review after a reload.
+
+Select Correct task before typing or dictating a replacement. Review the transcript before sending. Apply draft changes only after checking the diff and affected tasks. Reject, defer and resume check both the thread and task versions. They revise pending dependents and clear previous approvals. Attachments open on demand. File disposition is informational until #43. Only the four handlers from #40 offer confirmation. Other actions stay in review. Check result reconciles a server receipt without re-execution.
+
+Run workspace-ui.test.ts and the isolated #38–40 integration suite. Verify navigation, narrow layouts, linked sources and reload with synthetic data before cutover.
+
 ## Reviewed execution (#40)
 
 Use assistantActions.preview with threadId, taskId, revision and an explicit command. The first handlers accept client.find and patient.find with a selected native ID, or client.create and patient.create with validated form values. A find verifies a selected record. It never picks a search result. All other commands are rejected. Opening a native form or returning from one supplies no proof of creation. Only a native return ID checked against the practice and reviewed fields can finish creation.
