@@ -81,7 +81,10 @@ export function useWorkspace(threadId: string) {
       setBusy(false);
     }
   }
-  function decision(card: Card, decision: "defer" | "resume" | "withdraw") {
+  function decision(
+    card: Card,
+    decision: "defer" | "resume" | "withdraw" | "switchRegistration",
+  ) {
     if (
       !query.data ||
       (decision === "withdraw" &&

@@ -178,7 +178,12 @@ export const assistantPlannerRouter = createRouter({
           status: z.string(),
           revision: z.number().int().positive(),
           threadRevision: z.number().int().positive(),
-          decision: z.enum(["withdraw", "defer", "resume"]),
+          decision: z.enum([
+            "withdraw",
+            "defer",
+            "resume",
+            "switchRegistration",
+          ]),
         })
         .strict(),
     )
@@ -239,6 +244,11 @@ export const assistantPlannerRouter = createRouter({
           .where(eq(sources.threadId, t.id));
         return {
           revision: t.revision,
+          defaults: {
+            clientId: t.clientId,
+            patientId: t.patientId,
+            appointmentId: t.appointmentId,
+          },
           timeline,
           operations,
           cards,

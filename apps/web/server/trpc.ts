@@ -660,7 +660,7 @@ export const protectedProcedure = t.procedure.use(
       !path.startsWith("labReports.")
     ) {
       const rawInput = await getRawInput().catch(() => undefined);
-      void withSystem(db, (sysTx) =>
+      const audit = async () => withSystem(db, (sysTx) =>
         recordAuditLog(sysTx, {
           practiceId: user.practiceId,
           userId: user.id,
@@ -670,9 +670,15 @@ export const protectedProcedure = t.procedure.use(
           resultData: (result as { data?: unknown }).data,
         }),
       ).catch(() => {});
+      if (ctx.postCommitEffect) ctx.postCommitEffect(async () => { await audit(); });
+      else void audit();
     }
     if (result.ok) {
-      await runPostCommitEffects(ctx.db, effects, path);
+      // A server-side caller can be inside an outer tenant transaction.
+      // Releasing its savepoint does not commit the reviewed operation.
+      if (ctx.postCommitEffect) {
+        for (const effect of effects) ctx.postCommitEffect(effect);
+      } else await runPostCommitEffects(ctx.db, effects, path);
     }
     return result;
   },

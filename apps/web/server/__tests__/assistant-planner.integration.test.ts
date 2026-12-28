@@ -203,6 +203,30 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       const final = await caller.get({ threadId });
       expect(final.cards[1]?.status).toBe("rejected");
       expect(final.cards[3]).toEqual(after.cards[3]);
+      const switched = await caller.decide({
+        ...request,
+        taskId: other!,
+        threadRevision: final.revision,
+        revision: 1,
+        decision: "switchRegistration",
+      });
+      const next = await caller.get({ threadId });
+      expect(next.cards[3]).toMatchObject({
+        kind: "patient.create",
+        revision: 2,
+        expectedVersion: null,
+      });
+      expect(next.cards[2]).toEqual(final.cards[2]);
+      await caller.decide({
+        ...request,
+        taskId: other!,
+        threadRevision: switched.revision,
+        revision: 2,
+        decision: "switchRegistration",
+      });
+      expect((await caller.get({ threadId })).cards[3]?.kind).toBe(
+        "patient.find",
+      );
       expect(final.sources.find((s) => s.taskId === patient)?.eventId).toBe(
         second.id,
       );

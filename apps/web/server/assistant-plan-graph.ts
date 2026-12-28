@@ -33,6 +33,7 @@ const produces: Record<string, Slot[]> = {
   "appointment.start": ["appointmentId"],
 };
 const needs: Record<string, Slot[]> = {
+  "patient.find": ["clientId"],
   "client.update": ["clientId"],
   "patient.create": ["clientId"],
   "patient.update": ["patientId"],
@@ -54,7 +55,9 @@ export async function connectTasks(db: Database, t: Thread, added: string[]) {
   for (const task of cards.filter((c) => added.includes(c.id))) {
     const missing: Slot[] = [];
     for (const slot of needs[task.kind] ?? []) {
-      if (task[slot]) continue;
+      // An existing patient selection is independent unless the clinician
+      // switches a previously owner-bound registration to an existing record.
+      if (task[slot] || task.kind === "patient.find") continue;
       const matches = cards.filter(
         (c) =>
           added.includes(c.id) &&
@@ -226,7 +229,7 @@ export async function decideTask(
     revision: number;
     status: string;
     threadRevision: number;
-    decision: "withdraw" | "defer" | "resume";
+    decision: "withdraw" | "defer" | "resume" | "switchRegistration";
   },
 ) {
   const cards = await db.select().from(tasks).where(eq(tasks.threadId, t.id));
@@ -249,6 +252,16 @@ export async function decideTask(
     target.expiresAt <= new Date()
   )
     throw Error("Stale review");
+  if (
+    input.decision === "switchRegistration" &&
+    ![
+      "client.find",
+      "client.create",
+      "patient.find",
+      "patient.create",
+    ].includes(target.kind)
+  )
+    throw Error("Not a registration");
   const links = await db.select().from(edges).where(eq(edges.threadId, t.id));
   return reviseCards(
     db,
@@ -285,6 +298,13 @@ async function reviseCards(
       .update(tasks)
       .set({
         ...delta,
+        ...(direct && action === "switchRegistration"
+          ? {
+              kind: card.kind.endsWith(".create")
+                ? card.kind.replace(".create", ".find")
+                : card.kind.replace(".find", ".create"),
+            }
+          : {}),
         validation: {
           ...z.record(z.string(), z.unknown()).parse(card.validation ?? {}),
           ...(direct ? { deferred: action === "defer" } : {}),
