@@ -116,6 +116,17 @@ export function reserveArtifact(
         throw Error("Use a new message for replacement");
       return summary(old);
     }
+    const [planned] = await db
+      .select({ id: events.id })
+      .from(events)
+      .where(
+        and(
+          eq(events.threadId, thread.id),
+          eq(events.parentEventId, event.id),
+          eq(events.eventType, "plan.proposed"),
+        ),
+      );
+    if (planned) throw Error("Use a new message for late attachments");
     await db.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${"staging:" + ctx.user.id},0))`,
     );

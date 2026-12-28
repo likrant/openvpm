@@ -32,6 +32,7 @@ import { agentRouter } from "./agent";
 import { assistantRouter } from "./assistant";
 import { assistantRegistrationRouter } from "./assistant-registration";
 import { assistantDocumentsRouter } from "./assistant-documents";
+import { assistantPlannerRouter } from "./assistant-planner";
 import { assistantArtifactsRouter } from "./assistant-artifacts";
 import { assistantChatsRouter } from "./assistant-chats";
 import { scribeRouter } from "./scribe";
@@ -86,6 +87,7 @@ export const appRouter = createRouter({
   assistantDocuments: assistantDocumentsRouter,
   assistantChats: assistantChatsRouter,
   assistantArtifacts: assistantArtifactsRouter,
+  assistantPlanner: assistantPlannerRouter,
   scribe: scribeRouter,
   treatmentPlans: treatmentPlansRouter,
   wellness: wellnessRouter,

@@ -1,0 +1,302 @@
+import { and, eq, gt, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database } from "@openpims/db/client";
+import {
+  assistantTasks as tasks,
+  assistantTaskDependencies as edges,
+  assistantTaskSources as sources,
+  assistantArtifacts as artifacts,
+  assistantEvents as events,
+  assistantThreads as threads,
+} from "@openpims/db";
+import {
+  affectedTasks,
+  changeReview,
+  taskVersion,
+} from "@/lib/assistant/workspace";
+import {
+  planSchema,
+  reviewPlan,
+  bindVerifiedId,
+  type Slot,
+} from "@/lib/assistant/plan";
+
+type Thread = typeof threads.$inferSelect;
+type Task = typeof tasks.$inferSelect;
+
+const produces: Record<string, Slot[]> = {
+  "client.find": ["clientId"],
+  "client.create": ["clientId"],
+  "patient.find": ["patientId"],
+  "patient.create": ["patientId"],
+  "appointment.create": ["appointmentId"],
+  "appointment.start": ["appointmentId"],
+};
+const needs: Record<string, Slot[]> = {
+  "client.update": ["clientId"],
+  "patient.create": ["clientId"],
+  "patient.update": ["patientId"],
+  "appointment.create": ["patientId"],
+  "appointment.start": ["patientId", "appointmentId"],
+  "laboratory.import": ["patientId"],
+  "document.attach": ["patientId"],
+  "soap.prepare": ["patientId", "appointmentId"],
+  "soap.update": ["patientId", "appointmentId"],
+  "prescription.create": ["patientId", "appointmentId"],
+};
+
+// Only bind unambiguous predecessors. A selected record must still be revalidated at execution.
+export async function connectTasks(db: Database, t: Thread, added: string[]) {
+  const cards = await db
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.threadId, t.id), eq(tasks.practiceId, t.practiceId)));
+  for (const task of cards.filter((c) => added.includes(c.id))) {
+    const missing: Slot[] = [];
+    for (const slot of needs[task.kind] ?? []) {
+      if (task[slot]) continue;
+      const matches = cards.filter(
+        (c) =>
+          added.includes(c.id) &&
+          c.id !== task.id &&
+          produces[c.kind]?.includes(slot) &&
+          !["expired", "rejected", "superseded"].includes(c.status) &&
+          (!c.expiresAt || c.expiresAt > new Date()),
+      );
+      if (matches.length !== 1) {
+        missing.push(slot);
+        continue;
+      }
+      const previous = matches[0]!;
+      if (previous.status !== "completed") missing.push(slot);
+      await db.insert(edges).values({
+        practiceId: t.practiceId,
+        threadId: t.id,
+        taskId: task.id,
+        dependsOnTaskId: previous.id,
+        dependencyType: "data",
+        inputKey: slot,
+        outputKey: slot,
+        boundRevision:
+          previous.status === "completed" ? previous.revision : null,
+      });
+    }
+    if (missing.length)
+      await db
+        .update(tasks)
+        .set({
+          status: "blocked",
+          validation: {
+            ...z.record(z.string(), z.unknown()).parse(task.validation),
+            missing,
+          },
+        })
+        .where(eq(tasks.id, task.id));
+  }
+}
+
+// Read verified completion outputs under the same thread lock as preview or confirmation.
+export async function dependencyInputs(db: Database, task: Task) {
+  const rows = await db
+    .select({ edge: edges, parent: tasks })
+    .from(edges)
+    .innerJoin(tasks, eq(tasks.id, edges.dependsOnTaskId))
+    .where(
+      and(
+        eq(edges.practiceId, task.practiceId),
+        eq(edges.threadId, task.threadId),
+        eq(edges.taskId, task.id),
+      ),
+    );
+  const inputs: Partial<Record<Slot, string>> = {};
+  for (const { edge, parent } of rows) {
+    if (edge.dependencyType !== "data") continue;
+    const slot = z
+      .enum(["clientId", "patientId", "appointmentId"])
+      .parse(edge.inputKey);
+    if (
+      !produces[parent.kind]?.includes(slot) ||
+      !needs[task.kind]?.includes(slot) ||
+      slot !== edge.outputKey
+    )
+      throw Error("Invalid binding");
+    inputs[slot] = bindVerifiedId(
+      slot,
+      parent,
+      edge.boundRevision ?? parent.revision,
+      parent.output,
+    );
+  }
+  return inputs;
+}
+
+export async function applyPlanChange(
+  db: Database,
+  t: Thread,
+  proposalId: string,
+  index: number,
+  revision: number,
+) {
+  if (t.revision !== revision) throw Error("Reload tasks");
+  const [proposal] = await db
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.threadId, t.id),
+        eq(events.id, proposalId),
+        eq(events.eventType, "plan.proposed"),
+        gt(events.expiresAt, new Date()),
+      ),
+    );
+  if (!proposal?.parentEventId) throw Error("Missing proposal");
+  const parentId = proposal.parentEventId;
+  const [event] = await db
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.id, parentId),
+        eq(events.threadId, t.id),
+        eq(events.actorId, t.createdBy),
+        gt(events.expiresAt, new Date()),
+      ),
+    );
+  if (!event) throw Error("Missing message");
+  const data = z
+    .object({
+      changes: z.array(
+        z
+          .object({
+            target: z
+              .object({ id: z.string().uuid(), revision: z.number() })
+              .nullable(),
+          })
+          .passthrough(),
+      ),
+    })
+    .parse(proposal.payload);
+  const raw = data.changes[index];
+  if (!raw?.target) throw Error("Select an amendment");
+  const cards = await db.select().from(tasks).where(eq(tasks.threadId, t.id));
+  const target = cards.find((c) => c.id === raw.target!.id);
+  if (
+    !target ||
+    target.revision !== raw.target.revision ||
+    (target.expiresAt && target.expiresAt <= new Date())
+  )
+    throw Error("Stale amendment");
+  const attachments = await db
+    .select()
+    .from(artifacts)
+    .where(
+      and(
+        eq(artifacts.eventId, event.id),
+        eq(artifacts.threadId, t.id),
+        eq(artifacts.storageStatus, "available"),
+        gt(artifacts.expiresAt, new Date()),
+      ),
+    );
+  const links = await db.select().from(edges).where(eq(edges.threadId, t.id));
+  const change = planSchema.shape.changes.element
+    .strip()
+    .parse({ ...raw, target: 1 });
+  const checked = reviewPlan(
+    { reply: "", changes: [change] },
+    { id: event.id, text: event.content ?? "", attachments },
+    [target, ...cards.filter((c) => c.id !== target.id)],
+    links,
+    target.id,
+  ).changes[0]!;
+  const affected = affectedTasks(target.id, links);
+  const preview = z.object({ invalidated: z.array(z.string()) }).parse(raw);
+  if (
+    JSON.stringify([...checked.invalidated].sort()) !==
+    JSON.stringify([...preview.invalidated].sort())
+  )
+    throw Error("Review changed dependencies");
+  for (const card of cards) {
+    if (card.id !== target.id && !affected.includes(card.id)) continue;
+    if (
+      ["completed", "rejected", "expired", "superseded"].includes(card.status)
+    )
+      continue;
+    const direct = card.id === target.id;
+    const delta = changeReview(
+      taskVersion.parse({ revision: card.revision, status: card.status }),
+      direct
+        ? change.action === "withdraw"
+          ? "reject"
+          : "edit"
+        : "invalidate",
+    );
+    const replace = direct && change.action === "correct";
+    const [saved] = await db
+      .update(tasks)
+      .set({
+        ...delta,
+        updatedAt: new Date(),
+        ...(replace
+          ? {
+              status:
+                checked.identityReviewRequired || change.uncertainty.length
+                  ? "needs_input"
+                  : "draft",
+              title: change.title,
+              input: { evidence: change.evidence },
+              validation: {
+                uncertainty: change.uncertainty,
+                identityReviewRequired: checked.identityReviewRequired,
+              },
+            }
+          : {}),
+      })
+      .where(
+        and(
+          eq(tasks.id, card.id),
+          eq(tasks.revision, card.revision),
+          eq(tasks.status, card.status),
+        ),
+      )
+      .returning({ id: tasks.id });
+    if (!saved) throw Error("Stale review");
+    if (replace)
+      await db.insert(sources).values(
+        checked.sources.map((s) => ({
+          ...s,
+          practiceId: t.practiceId,
+          threadId: t.id,
+          taskId: card.id,
+          taskRevision: delta.revision,
+          sourceRole: "correction",
+          disposition: s.artifactId ? "undecided" : null,
+        })),
+      );
+    else if (!direct) {
+      const prior = await db
+        .select()
+        .from(sources)
+        .where(
+          and(
+            eq(sources.taskId, card.id),
+            eq(sources.taskRevision, card.revision),
+          ),
+        );
+      for (const { id, createdAt, ...source } of prior)
+        await db
+          .insert(sources)
+          .values({ ...source, taskRevision: delta.revision });
+    }
+  }
+  const [savedThread] = await db
+    .update(threads)
+    .set({ revision: sql`${threads.revision}+1`, updatedAt: new Date() })
+    .where(eq(threads.id, t.id))
+    .returning({ revision: threads.revision });
+  return {
+    revision: savedThread!.revision,
+    taskRevision: target.revision + 1,
+    taskId: target.id,
+    action: change.action,
+  };
+}

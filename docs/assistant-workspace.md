@@ -1,5 +1,11 @@
 # Assistant workspace foundation (#37)
 
+## Planning and review (#39)
+
+Use assistantPlanner.start and receive before uploading files or sending audio to Scribe. Reserve an empty voice event first and fill it exactly once via transcript. Call propose after uploads finish. Reload with get and order by message sequence, placing delayed results at their parent event. Each plan uses only evidence from that turn. File quotes and page numbers are model claims requiring manual review. Text locators are zero-based UTF-16 offsets with an exclusive end.
+
+Show the entire replacement draft and its affected tasks before calling applyChange with the reviewed thread revision, proposal ID and zero-based change index. Corrections and withdrawals require an explicit selectedId. They never authorize clinical writes. Only unambiguous dependencies within a new batch are suggested. Check verified output IDs and subject identity at execution. Threads expire after 30 days and new drafts after at most 24 hours. Test the planner with the same isolated database as #38 and mocked provider responses.
+
 ## Private attachments (#38)
 
 For staff with agent access, create a user message.received event in an active thread first. Call assistantArtifacts.reserve with threadId, eventId, ordinal (1–3), mimeType, sizeBytes and checksumSha256. Commit before calling upload with threadId, id and base64 bytes. Retry the same reservation after interruption. A replacement needs a new message. Use list and preview after reload. Only render previews in isolated viewers. No storage keys or permanent file URLs are returned.
