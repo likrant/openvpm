@@ -4,12 +4,26 @@ import { PATIENT_SPECIES } from "@/lib/patients/species";
 import type { Command } from "@/server/assistant-action-handlers";
 import { canConfirm, type Card, type Preview } from "./model";
 import type { Workspace } from "./use-workspace";
+import { useSchedule } from "./use-schedule";
 
 export function useReview(m: Workspace, card: Card) {
   const [open, setOpen] = useState(false),
     [ack, setAck] = useState(false);
-  const [selection, setSelection] = useState(""),
+  const patientSearch =
+    card.kind === "patient.find" ||
+    card.kind === "patient.update" ||
+    card.kind.startsWith("appointment.");
+  const boundOwner =
+    card.kind === "patient.create" || card.kind === "client.update"
+      ? card.clientId
+      : null;
+  const boundPatient = patientSearch ? card.patientId : null;
+  const [chosen, setSelection] = useState(""),
     [query, setQuery] = useState("");
+  const selection = boundOwner ?? boundPatient ?? chosen;
+  const defaults = m.query.data?.defaults;
+  const suggestion = patientSearch ? defaults?.patientId : defaults?.clientId;
+  const schedule = useSchedule(card, selection, open);
   const [preview, setPreview] = useState<Preview>();
   const [values, setValues] = useState({
     firstName: "",
@@ -31,6 +45,37 @@ export function useReview(m: Workspace, card: Card) {
     setValues({ ...values, [key]: value });
   function build(): Command | undefined {
     switch (card.kind) {
+      case "appointment.create":
+      case "appointment.start":
+        return schedule.command;
+      case "client.update": {
+        const { firstName, lastName, phone } = values;
+        if (!selection || ![firstName, lastName, phone].some((v) => v.trim()))
+          return;
+        return {
+          kind: card.kind,
+          clientId: selection,
+          values: {
+            ...(firstName.trim() ? { firstName } : {}),
+            ...(lastName.trim() ? { lastName } : {}),
+            ...(phone.trim() ? { phone } : {}),
+          },
+        };
+      }
+      case "patient.update": {
+        const { name, breed } = values;
+        const species = PATIENT_SPECIES.find((s) => s === values.species);
+        if (!selection || (!name.trim() && !breed.trim() && !species)) return;
+        return {
+          kind: card.kind,
+          patientId: selection,
+          values: {
+            ...(name.trim() ? { name } : {}),
+            ...(breed.trim() ? { breed } : {}),
+            ...(species ? { species } : {}),
+          },
+        };
+      }
       case "client.find":
         return selection ? { kind: card.kind, clientId: selection } : undefined;
       case "patient.find":
@@ -113,10 +158,19 @@ export function useReview(m: Workspace, card: Card) {
     review,
     valid: !!command,
     selection,
-    setSelection,
+    suggestion,
+    boundOwner,
+    boundPatient,
+    patientSearch,
+    schedule,
+    setSelection: (id: string) => {
+      schedule.choose("");
+      setSelection(id);
+    },
     query,
     changeQuery: (q: string) => {
       setQuery(q);
+      schedule.choose("");
       setSelection("");
       search.reset();
     },

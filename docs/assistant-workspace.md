@@ -1,10 +1,18 @@
 # Assistant workspace foundation (#37)
 
+## Registration and visits (#42)
+
+Switching between a new and an existing record increments the task revision and invalidates dependent reviews. Search results and the last confirmed thread IDs are suggestions. Explicitly select a record and review its current details. Only verified native results bind a dependency. Changing the selected patient clears the previous appointment. Completed owner and patient cards commit separately. Rejecting a later task never deletes a previously approved record.
+
+Client edits support first name, last name and phone. Patient edits support name, breed and species. Blank fields are omitted. Confirmation checks current ownership, duplicate candidates and native row versions again. Registration sources marked undecided become extraction-only for that revision. Other uses of the same file remain independent.
+
+Booking uses the clinic timezone, active location and unassigned capacity from appointments.availableSlots. The server checks availability under the native scheduling lock before creation. To start a visit, select a matching appointment from appointments.listByPatient. Check-in and starting the examination each require a separate reviewed action. A missing receipt never authorizes a replay. Nested native mutations share the outer transaction and defer audit dispatch and webhooks until commit.
+
 ## Staff workspace (#41)
 
 Open Assistant workspace from the floating panel or visit /assistant. Start explicitly or choose an active conversation. The URL contains only the thread UUID. Reload reads the ordered timeline, current task sources, operations and attachment metadata. It never submits drafts, replays writes or sends a provider request. Unsent input and local review forms are not persisted. Reopen review after a reload.
 
-Select Correct task before typing or dictating a replacement. Review the transcript before sending. Apply draft changes only after checking the diff and affected tasks. Reject, defer and resume check both the thread and task versions. They revise pending dependents and clear previous approvals. Attachments open on demand. File disposition is informational until #43. Only the four handlers from #40 offer confirmation. Other actions stay in review. Check result reconciles a server receipt without re-execution.
+Select Correct task before typing or dictating a replacement. Review the transcript before sending. Apply draft changes only after checking the diff and affected tasks. Reject, defer and resume check both the thread and task versions. They revise pending dependents and clear previous approvals. Attachments open on demand. File promotion follows in #43. Check result reconciles a server receipt without re-execution.
 
 Run workspace-ui.test.ts and the isolated #38–40 integration suite. Verify navigation, narrow layouts, linked sources and reload with synthetic data before cutover.
 

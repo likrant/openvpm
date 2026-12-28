@@ -63,6 +63,11 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       const client = await draft("client.create"),
         patient = await draft("patient.create");
       await owner`insert into assistant_task_dependencies(practice_id,thread_id,task_id,depends_on_task_id,dependency_type,input_key,output_key) values(${scope},${threadId},${patient.taskId},${client.taskId},'data','clientId','clientId')`;
+      // Same scan may have independent uses. Only the reviewed source changes.
+      const scan = randomUUID();
+      await owner`insert into assistant_artifacts(id,practice_id,thread_id,event_id,uploaded_by,ordinal,kind,storage_provider,storage_key,mime_type,size_bytes,checksum_sha256,storage_status,verified_at,expires_at)
+        values(${scan},${scope},${threadId},${event},${user.id},1,'image','filesystem',${"assistant-staging/" + scan},'image/jpeg',512,${"a".repeat(64)},'available',now(),now()+interval '1 hour')`;
+      await owner`update assistant_task_sources set artifact_id=${scan},disposition='undecided' where thread_id=${threadId}`;
       const cmd = {
         kind: "client.create" as const,
         values: { firstName: "Synthetic", lastName: "Sample" },
@@ -105,6 +110,18 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
         await owner`select attempt_count from assistant_operations where task_id=${client.taskId}`,
       ).toEqual([{ attempt_count: 1 }]);
       const clientId = a.entityId!;
+      expect(
+        await owner`select disposition,file_id from assistant_task_sources where task_id=${client.taskId}`,
+      ).toEqual([{ disposition: "extract_only", file_id: null }]);
+      expect(
+        await owner`select disposition,file_id from assistant_task_sources where task_id=${patient.taskId}`,
+      ).toEqual([{ disposition: "undecided", file_id: null }]);
+      expect(
+        await owner`select client_id from assistant_tasks where id=${patient.taskId}`,
+      ).toMatchObject([{ client_id: clientId }]);
+      expect(
+        await owner`select bound_revision from assistant_task_dependencies where task_id=${patient.taskId}`,
+      ).toMatchObject([{ bound_revision: 1 }]);
       const duplicate = await draft("client.create");
       const preview = await api.preview({ ...duplicate, command: cmd });
       expect(preview.domain.matches).toHaveLength(1);
@@ -159,6 +176,12 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       const fresh = await api.preview({ ...patient, command });
       const done = await api.confirm({ ...fresh.ticket, ...yes });
       expect(done.result).toMatchObject({ clientId, patientId: done.entityId });
+      expect(
+        await owner`select client_id,patient_id from assistant_threads where id=${threadId}`,
+      ).toMatchObject([{ client_id: clientId, patient_id: done.entityId }]);
+      expect(
+        await owner`select client_id,patient_id from assistant_tasks where id=${duplicate.taskId}`,
+      ).toMatchObject([{ client_id: null, patient_id: null }]);
       // Simulate recovery of a previously interrupted operation without trusted proof.
       await owner`update assistant_operations set status='executing',entity_id=null,result=null where task_id=${patient.taskId}`;
       await owner`update assistant_tasks set status='executing',output=null where id=${patient.taskId}`;
@@ -189,6 +212,140 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       expect(await api.confirm({ ...found.ticket, ...yes })).toMatchObject({
         result: { patientId: done.entityId, clientId },
       });
+      const patientId = done.entityId!;
+      async function reviewAction(
+        command: Parameters<typeof api.preview>[0]["command"],
+      ) {
+        const ref = await draft(command.kind);
+        const preview = await api.preview({ ...ref, command });
+        return { ...preview.ticket, ...yes };
+      }
+      const edit = await reviewAction({
+        kind: "client.update",
+        clientId,
+        values: { lastName: "Reviewed" },
+      });
+      await api.confirm(edit);
+      expect(
+        await owner`select last_name from clients where id=${clientId}`,
+      ).toMatchObject([{ last_name: "Reviewed" }]);
+      const rename = await reviewAction({
+        kind: "patient.update",
+        patientId,
+        values: { name: "Reviewed pet" },
+      });
+      await api.confirm(rename);
+      expect(
+        await owner`select name from patients where id=${patientId}`,
+      ).toMatchObject([{ name: "Reviewed pet" }]);
+      const locationId = randomUUID();
+      await owner`insert into locations(id,practice_id,name,is_primary) values(${locationId},${scope},'Test clinic',true)`;
+      const { appointmentsRouter } = await import("../routers/appointments");
+      const schedule = appointmentsRouter.createCaller({
+        db,
+        session: { user, expires: "2099-01-01" },
+      } as TRPCContext);
+      const date = new Date(Date.now() + 7 * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      const [slot] = await schedule.availableSlots({
+        date,
+        durationMinutes: 30,
+        locationId,
+      });
+      const booking = {
+        kind: "appointment.create" as const,
+        patientId,
+        date,
+        locationId,
+        durationMinutes: 30,
+        startTime: slot!.start.toISOString(),
+        endTime: slot!.end.toISOString(),
+      };
+      const book = await reviewAction(booking),
+        raceBooking = await reviewAction(booking);
+      const calls = webhook.mock.calls.length;
+      await owner`alter table assistant_operations add constraint synthetic_booking_crash check(status <> 'completed' or operation_type <> 'appointment.create')`;
+      await expect(api.confirm(book)).rejects.toThrow();
+      expect(webhook).toHaveBeenCalledTimes(calls);
+      expect(await schedule.listByPatient({ patientId })).toHaveLength(0);
+      await owner`alter table assistant_operations drop constraint synthetic_booking_crash`;
+      const receipt = await api.confirm(book);
+      // Never use a matching slot as proof after a lost receipt.
+      const ticket = {
+        threadId,
+        taskId: book.taskId,
+        revision: 1,
+        key: book.key,
+        hash: book.hash,
+      };
+      await owner`update assistant_operations set status='executing',result=null,entity_id=null where task_id=${book.taskId}`;
+      await owner`update assistant_tasks set status='executing',output=null where id=${book.taskId}`;
+      expect(await api.reconcile(ticket)).toMatchObject({
+        status: "reconciling",
+      });
+      expect(await api.confirm(book)).toMatchObject({ status: "reconciling" });
+      await owner`update assistant_operations set entity_id=${receipt.entityId} where task_id=${book.taskId}`;
+      expect(await api.reconcile(ticket)).toEqual(receipt);
+      expect(await api.confirm(book)).toEqual(receipt);
+      await expect(api.confirm(raceBooking)).rejects.toThrow();
+      expect(webhook).toHaveBeenCalledTimes(calls + 1);
+      expect(await schedule.listByPatient({ patientId })).toHaveLength(1);
+      const appointmentId = receipt.entityId!;
+      const start = {
+        kind: "appointment.start" as const,
+        patientId,
+        appointmentId,
+        status: "in_exam" as const,
+      };
+      await expect(reviewAction(start)).rejects.toThrow();
+      await api.confirm(await reviewAction({ ...start, status: "checked_in" }));
+      await api.confirm(await reviewAction(start));
+      expect(await schedule.listByPatient({ patientId })).toMatchObject([
+        { id: appointmentId, status: "in_exam" },
+      ]);
+      const another = await api.confirm(
+        await reviewAction({
+          kind: "patient.create",
+          values: { clientId, name: "Second pet", species: "feline" },
+        }),
+      );
+      const switched = another.entityId!;
+      const pending = await draft("patient.update");
+      await owner`update assistant_tasks set patient_id=${patientId},client_id=${clientId} where id=${pending.taskId}`;
+      await owner`insert into assistant_task_dependencies(practice_id,thread_id,task_id,depends_on_task_id,dependency_type,input_key,output_key,bound_revision) values(${scope},${threadId},${pending.taskId},${patient.taskId},'data','patientId','patientId',1)`;
+      await expect(
+        api.preview({
+          ...pending,
+          command: {
+            kind: "patient.update",
+            patientId: switched,
+            values: { name: "Wrong patient" },
+          },
+        }),
+      ).rejects.toThrow();
+      const old = await api.preview({
+        ...pending,
+        command: {
+          kind: "patient.update",
+          patientId,
+          values: { name: "Not applied" },
+        },
+      });
+      await owner`update patients set name='Native revision' where id=${patientId}`;
+      await expect(api.confirm({ ...old.ticket, ...yes })).rejects.toThrow();
+      expect(
+        await owner`select name from patients where id=${patientId}`,
+      ).toMatchObject([{ name: "Native revision" }]);
+      await expect(
+        reviewAction({ ...start, patientId: switched }),
+      ).rejects.toThrow();
+      expect(
+        await owner`select patient_id,appointment_id from assistant_threads where id=${threadId}`,
+      ).toMatchObject([{ patient_id: switched, appointment_id: null }]);
+      expect(
+        await owner`select status from assistant_tasks where id=${duplicate.taskId}`,
+      ).toMatchObject([{ status: "ready" }]);
       const audit =
         await owner`select event_type from assistant_events where task_id=${client.taskId} order by sequence`;
       expect(audit.map((e) => e.event_type)).toEqual([

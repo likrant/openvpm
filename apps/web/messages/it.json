@@ -1,5 +1,7 @@
 {
   "workspace": {
+    "noSlots": "Nessun orario libero per questo giorno e questa durata.",
+    "onlyChanges": "Compila solo i campi da modificare. I campi vuoti restano invariati.",
     "pending": "In attesa",
     "cancelled": "Annullata",
     "clientUpdate": "Modifica cliente",

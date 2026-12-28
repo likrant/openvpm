@@ -26,6 +26,7 @@ export function TaskCard({
   locked: boolean;
 }) {
   const { t, w } = m;
+  const appointmentLabel = m.w("booking");
   const { dependencies, sources, operations, editable, canPreview, deferred } =
     cardState(data, card);
   const validation = details(card);
@@ -124,7 +125,11 @@ export function TaskCard({
           )}{" "}
           {op.status === "completed" && op.entityId && (
             <p>
-              {op.entityType === "patient" ? t("patientName") : t("ownerName")}{" "}
+              {op.entityType === "appointment"
+                ? appointmentLabel
+                : op.entityType === "patient"
+                  ? t("patientName")
+                  : t("ownerName")}{" "}
               · {op.entityId}
             </p>
           )}
@@ -155,6 +160,28 @@ export function TaskCard({
             <p className="text-muted-foreground">{w("unsupported")}</p>
           )}
           {canPreview && <Review m={m} card={card} />}
+          {canPreview &&
+            [
+              "client.find",
+              "client.create",
+              "patient.find",
+              "patient.create",
+            ].includes(card.kind) && (
+              <button
+                className={jump}
+                onClick={() => m.decision(card, "switchRegistration")}
+              >
+                {t(
+                  card.kind === "client.find"
+                    ? "regCreateClient"
+                    : card.kind === "client.create"
+                      ? "regUseClient"
+                      : card.kind === "patient.find"
+                        ? "regCreatePatient"
+                        : "regUsePatient",
+                )}
+              </button>
+            )}
           <div className="flex flex-wrap gap-3 text-sm">
             {!deferred && (
               <button className={jump} onClick={() => m.select(card)}>

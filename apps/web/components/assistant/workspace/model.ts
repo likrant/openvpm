@@ -12,6 +12,10 @@ export type Preview = Api["assistantActions"]["preview"];
 export type Target = Pick<Card, "id" | "revision" | "status" | "title">;
 export type Selection = Target | null;
 export const supported = [
+  "client.update",
+  "patient.update",
+  "appointment.create",
+  "appointment.start",
   "client.find",
   "client.create",
   "patient.find",
