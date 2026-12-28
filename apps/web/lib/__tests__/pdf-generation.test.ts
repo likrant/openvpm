@@ -10,9 +10,13 @@ import {
 
 describe("localized medical summaries", () => {
   it.each(SUPPORTED_LANGUAGES)("renders %s with an embedded Unicode font", (locale) => {
-    const fontBase64 = readFileSync("public/fonts/NotoSans-Regular.ttf").toString("base64");
+    const font = {
+      regular: readFileSync("public/fonts/NotoSans-Regular.ttf").toString("base64"),
+      bold: readFileSync("public/fonts/NotoSans-Bold.ttf").toString("base64"),
+      italic: readFileSync("public/fonts/NotoSans-Italic.ttf").toString("base64"),
+    };
     const doc = generateMedicalSummaryPdf({
-      locale, fontBase64, practiceName: "Клініка", patientName: "Луна",
+      locale, font, practiceName: "Клініка", patientName: "Луна",
       species: "Тварина", clientName: "Власник", allergies: [], problems: [],
       vaccinations: [], recentNotes: [], prescriptions: [],
     });
@@ -20,6 +24,8 @@ describe("localized medical summaries", () => {
     expect(summaryText(locale, "page", { page: 1, total: 3 })).toContain("3");
     expect(doc.output()).toContain("/FontFile2");
     expect(doc.output()).toContain("/Identity-H");
+    expect(readFileSync("lib/pdf.ts", "utf8")).toContain("NotoSans-Bold.ttf");
+    expect(readFileSync("lib/pdf.ts", "utf8")).toContain("NotoSans-Italic.ttf");
   });
 });
 

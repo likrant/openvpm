@@ -773,7 +773,7 @@ export default function PatientDetailPage() {
       const soapNotes = soapNotesResult.data;
       const prescriptions = prescriptionsResult.data;
       const { generateMedicalSummaryPdf, loadMedicalSummaryFont } = await import("@/lib/pdf");
-      const fontBase64 = await loadMedicalSummaryFont();
+      const font = await loadMedicalSummaryFont();
       const pdfLocale = canonicalLanguage(locale) ?? DEFAULT_LANGUAGE;
       const pdfDate = (value: Parameters<typeof formatClinicalDate>[0], zone?: string | null, fallback = "—") => formatClinicalDate(value, zone, fallback, pdfLocale);
       const pdfDateTime = (value: Parameters<typeof formatClinicalDateTime>[0], zone?: string | null) => formatClinicalDateTime(value, zone, "—", pdfLocale);
@@ -781,7 +781,7 @@ export default function PatientDetailPage() {
 
       generateMedicalSummaryPdf({
         locale: pdfLocale,
-        fontBase64,
+        font,
         practiceName: recordsPracticeName,
         practicePhone: recordsPracticePhone ?? undefined,
         patientName: patientData.name,
