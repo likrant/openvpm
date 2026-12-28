@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cleanupArtifact } from "@/server/assistant-artifacts";
 import { cleanupExpiredRateLimitBuckets } from "@/lib/rate-limit";
 import { cronAuthError } from "@/lib/cron-auth";
 import { alertOps } from "@/lib/alerts";
@@ -58,6 +59,16 @@ export async function GET(request: Request) {
     const scribeTranscriptsDeleted = await purgeScribeTranscripts();
     const formUploadsDeleted = await purgeFormUploads();
     const assistantDraftsDeleted = await purgeAssistantDrafts();
+    try {
+      const deadline = Date.now() + 5000;
+      for (let i = 0; i < 50 && Date.now() < deadline; i++) {
+        const state = await withSystem(db, cleanupArtifact);
+        if (state === "empty") break;
+        if (state === "retry") throw new Error();
+      }
+    } catch {
+      void alertOps("Assistant attachment cleanup failed", "Retry pending");
+    }
     await reportCronHeartbeat({
       job: "rate-limit-cleanup",
       status: "ok",
