@@ -1,5 +1,7 @@
 {
   "workspace": {
+    "noSlots": "No hay horarios disponibles para este día y duración.",
+    "onlyChanges": "Completa solo los campos que quieras cambiar. Los campos vacíos no se modificarán.",
     "pending": "Pendiente",
     "cancelled": "Cancelada",
     "clientUpdate": "Editar cliente",

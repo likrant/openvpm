@@ -4,6 +4,7 @@ import { useReview } from "./use-review";
 import type { Card } from "./model";
 import type { Workspace } from "./use-workspace";
 import { primary, secondary, input } from "./styles";
+import { VisitFields, VisitPreview } from "./visit-fields";
 
 export function Review({ m, card }: { m: Workspace; card: Card }) {
   const r = useReview(m, card),
@@ -20,6 +21,7 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
     return (
       <div className="space-y-3 rounded-lg border border-primary/40 bg-background p-3">
         <strong>{t("regReview")}</strong>
+        <VisitPreview preview={r.preview} />
         {domain.owner && (
           <p>
             {t("ownerName")} · {domain.owner.firstName} {domain.owner.lastName}{" "}
@@ -29,8 +31,54 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
         {domain.selected && (
           <p>
             {t("patientName")} · {domain.selected.name} ·{" "}
-            {species(domain.selected.species)} · {domain.selected.id.slice(-8)}
+            {species(domain.selected.species)} · {domain.selected.breed} ·{" "}
+            {domain.selected.id.slice(-8)}
           </p>
+        )}
+        {command.kind === "client.update" && (
+          <div>
+            {m.w("clientUpdate")}
+            {command.values.firstName && (
+              <p>
+                {t("regFirstName")} · {domain.owner?.firstName} →{" "}
+                {command.values.firstName}
+              </p>
+            )}
+            {command.values.lastName && (
+              <p>
+                {t("regLastName")} · {domain.owner?.lastName} →{" "}
+                {command.values.lastName}
+              </p>
+            )}
+            {command.values.phone && (
+              <p>
+                {t("phone")} · {domain.owner?.phone} → {command.values.phone}
+              </p>
+            )}
+          </div>
+        )}
+        {command.kind === "patient.update" && (
+          <div>
+            {m.w("patientUpdate")}
+            {command.values.name && (
+              <p>
+                {t("patientName")} · {domain.selected?.name} →{" "}
+                {command.values.name}
+              </p>
+            )}
+            {command.values.species && (
+              <p>
+                {t("species")} ·{" "}
+                {domain.selected && species(domain.selected.species)} →{" "}
+                {species(command.values.species)}
+              </p>
+            )}
+            {command.values.breed && (
+              <p>
+                {t("breed")} · {domain.selected?.breed} → {command.values.breed}
+              </p>
+            )}
+          </div>
         )}
         {command.kind === "client.create" && (
           <p>
@@ -76,10 +124,31 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
   }
   return (
     <div className="space-y-3">
-      {card.kind !== "client.create" && (
+      {r.boundOwner && (
+        <p>
+          {t("regUseClient")} · {r.boundOwner.slice(-8)}
+        </p>
+      )}
+      {r.boundPatient && (
+        <p>
+          {t("regUsePatient")} · {r.boundPatient.slice(-8)}
+        </p>
+      )}
+      {card.kind !== "client.create" && !r.boundOwner && !r.boundPatient && (
         <div className="space-y-2">
+          {r.suggestion && (
+            <button
+              className={secondary}
+              aria-pressed={r.selection === r.suggestion}
+              onClick={() => r.setSelection(r.suggestion!)}
+            >
+              {r.selection === r.suggestion && "✓ "}
+              {t(r.patientSearch ? "regUsePatient" : "regUseClient")} ·{" "}
+              {r.suggestion.slice(-8)}
+            </button>
+          )}
           <label>
-            {card.kind === "patient.find" ? t("patientName") : t("ownerName")}
+            {r.patientSearch ? t("patientName") : t("ownerName")}
             <input
               className={input}
               value={r.query}
@@ -105,11 +174,11 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
                 onChange={(e) => r.setSelection(e.target.value)}
               >
                 <option value="">{t("regNotChosen")}</option>
-                {card.kind === "patient.find"
+                {r.patientSearch
                   ? r.results.patientMatches.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} · {p.species} · {p.firstName} {p.lastName} ·{" "}
-                        {p.id.slice(-8)}
+                        {p.name} · {species(p.species)} · {p.firstName}{" "}
+                        {p.lastName} · {p.id.slice(-8)}
                       </option>
                     ))
                   : r.results.clientMatches.map((c) => (
@@ -123,7 +192,11 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
           )}
         </div>
       )}
-      {card.kind === "client.create" &&
+      {(r.schedule.booking || r.schedule.starting) && r.selection && (
+        <VisitFields schedule={r.schedule} />
+      )}
+      {card.kind.endsWith(".update") && <p>{m.w("onlyChanges")}</p>}
+      {(card.kind === "client.create" || card.kind === "client.update") &&
         (["firstName", "lastName", "phone"] as const).map((k) => (
           <label key={k} className="block">
             {t(
@@ -140,7 +213,7 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
             />
           </label>
         ))}
-      {card.kind === "patient.create" && (
+      {(card.kind === "patient.create" || card.kind === "patient.update") && (
         <>
           <label className="block">
             {t("patientName")}

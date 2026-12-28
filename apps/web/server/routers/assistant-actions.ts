@@ -22,6 +22,8 @@ import {
 } from "../trpc";
 import { lockedThread } from "../assistant-workspace";
 import { dependencyInputs } from "../assistant-plan-graph";
+import { publishIdentity } from "../assistant-identity";
+import type { TRPCContext } from "../trpc";
 import {
   command,
   inspectAction,
@@ -147,6 +149,7 @@ async function inspect(
   c: Command,
   user: User,
   key: string,
+  session: TRPCContext["session"],
 ) {
   if (
     c.kind !== task.kind ||
@@ -248,7 +251,17 @@ async function inspect(
   const inputs = await dependencyInputs(db, task);
   if (task.clientId && inputs.clientId && task.clientId !== inputs.clientId)
     stale();
-  const domain = await inspectAction(db, task.practiceId, c, inputs.clientId);
+  const domain = await inspectAction(
+    db,
+    task.practiceId,
+    c,
+    session,
+    inputs.clientId,
+  );
+  if (inputs.patientId && domain.selected?.id !== inputs.patientId) stale();
+  if (inputs.appointmentId && domain.visit?.id !== inputs.appointmentId)
+    stale();
+  if (task.appointmentId && domain.visit?.id !== task.appointmentId) stale();
   if (task.clientId && domain.owner?.id !== task.clientId) stale();
   if (task.patientId && domain.selected?.id !== task.patientId) stale();
   const hash = createHash("sha256")
@@ -332,9 +345,11 @@ async function finish(
     .where(and(eq(ops.id, op.id), eq(ops.status, op.status)))
     .returning();
   if (!done) stale();
+  const identity = await publishIdentity(db, task, verified.result);
   const [saved] = await db
     .update(tasks)
     .set({
+      ...identity,
       status: "completed",
       output: verified.result,
       completedAt: now,
@@ -382,6 +397,7 @@ export const assistantActionsRouter = createRouter({
           input.command,
           ctx.user,
           key,
+          ctx.session,
         );
         const until = Math.min(
           task.expiresAt!.getTime(),
@@ -429,7 +445,14 @@ export const assistantActionsRouter = createRouter({
         if (v.matchesFound && !input.acknowledgeMatches) stale();
         if (op) return receipt(op);
         if (task.status !== "ready" || v.until <= Date.now()) stale();
-        const check = await inspect(db, task, v.command, ctx.user, v.key);
+        const check = await inspect(
+          db,
+          task,
+          v.command,
+          ctx.user,
+          v.key,
+          ctx.session,
+        );
         if (
           check.hash !== v.hash ||
           (check.domain.matches.length && !input.acknowledgeMatches)
@@ -440,6 +463,16 @@ export const assistantActionsRouter = createRouter({
           .update(tasks)
           .set({
             status: "executing",
+            validation: {
+              ...z.record(z.string(), z.unknown()).parse(task.validation ?? {}),
+              matching: {
+                revision: task.revision,
+                clientId: check.domain.owner?.id,
+                patientId: check.domain.selected?.id,
+                candidateIds: check.domain.matches.map((row) => row.id),
+                acknowledged: input.acknowledgeMatches,
+              },
+            },
             approvedAt: now,
             approvedBy: ctx.user.id,
             approvedRevision: task.revision,

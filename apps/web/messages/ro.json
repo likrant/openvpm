@@ -1,5 +1,7 @@
 {
   "workspace": {
+    "noSlots": "Nu există intervale libere pentru această zi și durată.",
+    "onlyChanges": "Completează doar câmpurile de modificat. Cele goale rămân neschimbate.",
     "pending": "În așteptare",
     "cancelled": "Anulată",
     "clientUpdate": "Modificare client",

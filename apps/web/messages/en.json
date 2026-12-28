@@ -1,5 +1,7 @@
 {
   "workspace": {
+    "noSlots": "No free slots for this day and duration.",
+    "onlyChanges": "Enter only the fields to change. Blank fields stay unchanged.",
     "pending": "Pending",
     "cancelled": "Cancelled",
     "clientUpdate": "Edit client",
