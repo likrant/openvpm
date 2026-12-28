@@ -9,6 +9,7 @@ import {
   assistantTasks as tasks,
   assistantTaskSources as sources,
   assistantTaskDependencies as edges,
+  assistantOperations as ops,
 } from "@openpims/db";
 import { db as root, type Database } from "@openpims/db/client";
 import {
@@ -18,7 +19,11 @@ import {
   requireRole,
 } from "../trpc";
 import { lockedThread } from "../assistant-workspace";
-import { connectTasks, applyPlanChange } from "../assistant-plan-graph";
+import {
+  connectTasks,
+  applyPlanChange,
+  decideTask,
+} from "../assistant-plan-graph";
 import { readArtifact } from "../assistant-artifacts";
 import {
   configuredModel,
@@ -143,6 +148,57 @@ async function snapshot(
 }
 
 export const assistantPlannerRouter = createRouter({
+  list: procedure.query(async ({ ctx }) => {
+    await ctx.db.execute(
+      sql`select set_config('app.assistant_actor_id',${ctx.user.id},true)`,
+    );
+    return ctx.db
+      .select({
+        id: threads.id,
+        title: threads.title,
+        lastActivityAt: threads.lastActivityAt,
+      })
+      .from(threads)
+      .where(
+        and(
+          eq(threads.createdBy, ctx.user.id),
+          eq(threads.practiceId, ctx.practiceId),
+          eq(threads.status, "active"),
+          gt(threads.expiresAt, new Date()),
+        ),
+      )
+      .orderBy(desc(threads.lastActivityAt), threads.id);
+  }),
+  decide: procedure
+    .input(
+      z
+        .object({
+          threadId: uuid,
+          taskId: uuid,
+          status: z.string(),
+          revision: z.number().int().positive(),
+          threadRevision: z.number().int().positive(),
+          decision: z.enum(["withdraw", "defer", "resume"]),
+        })
+        .strict(),
+    )
+    .mutation(({ ctx, input }) =>
+      lockedThread(ctx, input.threadId, async (db, t) => {
+        const change = await decideTask(db, t, input);
+        await db.insert(events).values({
+          practiceId: t.practiceId,
+          threadId: t.id,
+          taskId: change.taskId,
+          taskRevision: change.taskRevision,
+          sequence: await nextSequence(db, t.id),
+          eventType: "task." + change.action,
+          actorType: "user",
+          actorId: ctx.user.id,
+          expiresAt: t.expiresAt,
+        });
+        return change;
+      }),
+    ),
   get: procedure
     .input(z.object({ threadId: uuid }).strict())
     .query(({ ctx, input }) =>
@@ -158,7 +214,21 @@ export const assistantPlannerRouter = createRouter({
           .select()
           .from(tasks)
           .where(and(eq(tasks.threadId, t.id), gt(tasks.expiresAt, new Date())))
-          .orderBy(tasks.sortOrder);
+          .orderBy(tasks.sortOrder, tasks.id);
+        const operations = await db
+          .select({
+            taskId: ops.taskId,
+            revision: ops.taskRevision,
+            sequence: ops.sequence,
+            status: ops.status,
+            entityId: ops.entityId,
+            entityType: ops.entityType,
+            key: ops.idempotencyKey,
+            hash: ops.requestHash,
+          })
+          .from(ops)
+          .where(and(eq(ops.threadId, t.id), eq(ops.executedBy, ctx.user.id)))
+          .orderBy(ops.sequence);
         const dependencies = await db
           .select()
           .from(edges)
@@ -170,6 +240,7 @@ export const assistantPlannerRouter = createRouter({
         return {
           revision: t.revision,
           timeline,
+          operations,
           cards,
           dependencies,
           sources: evidence.filter((s) =>
@@ -200,20 +271,18 @@ export const assistantPlannerRouter = createRouter({
           input.index,
           input.revision,
         );
-        await db
-          .insert(events)
-          .values({
-            practiceId: t.practiceId,
-            threadId: t.id,
-            actorType: "user",
-            actorId: ctx.user.id,
-            eventType: "task." + decision.action,
-            sequence: await nextSequence(db, t.id),
-            parentEventId: input.proposalId,
-            taskId: decision.taskId,
-            taskRevision: decision.taskRevision,
-            expiresAt: t.expiresAt,
-          });
+        await db.insert(events).values({
+          practiceId: t.practiceId,
+          threadId: t.id,
+          actorType: "user",
+          actorId: ctx.user.id,
+          eventType: "task." + decision.action,
+          sequence: await nextSequence(db, t.id),
+          parentEventId: input.proposalId,
+          taskId: decision.taskId,
+          taskRevision: decision.taskRevision,
+          expiresAt: t.expiresAt,
+        });
         return decision;
       }),
     ),
@@ -297,18 +366,16 @@ export const assistantPlannerRouter = createRouter({
           )
           .returning({ id: events.id });
         if (!source) throw conflict();
-        await db
-          .insert(events)
-          .values({
-            practiceId: ctx.practiceId,
-            threadId: t.id,
-            actorType: "user",
-            actorId: ctx.user.id,
-            eventType: "speech.transcribed",
-            sequence: await nextSequence(db, t.id),
-            parentEventId: source.id,
-            expiresAt: t.expiresAt,
-          });
+        await db.insert(events).values({
+          practiceId: ctx.practiceId,
+          threadId: t.id,
+          actorType: "user",
+          actorId: ctx.user.id,
+          eventType: "speech.transcribed",
+          sequence: await nextSequence(db, t.id),
+          parentEventId: source.id,
+          expiresAt: t.expiresAt,
+        });
         await db
           .update(threads)
           .set({ updatedAt: new Date(), revision: t.revision + 1 })
@@ -317,7 +384,13 @@ export const assistantPlannerRouter = createRouter({
       }),
     ),
   propose: procedure
-    .input(message.extend({ selectedId: uuid.optional() }))
+    .input(
+      message.extend({
+        selectedId: uuid.optional(),
+        selectedRevision: z.number().int().optional(),
+        selectedStatus: z.string().optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       // Use a short independent read transaction so provider latency holds no row locks.
       const reader = { db: root, practiceId: ctx.practiceId, user: ctx.user };
@@ -327,6 +400,13 @@ export const assistantPlannerRouter = createRouter({
       const { event, attachments, cards } = before;
       const selected = cards.findIndex((c) => c.id === input.selectedId);
       if (input.selectedId && selected < 0) throw conflict();
+      if (
+        (input.selectedRevision !== undefined &&
+          cards[selected]?.revision !== input.selectedRevision) ||
+        (input.selectedStatus !== undefined &&
+          cards[selected]?.status !== input.selectedStatus)
+      )
+        throw conflict();
       const files = await Promise.all(
         attachments.map((a) => readArtifact(reader, input.threadId, a.id)),
       );
@@ -446,18 +526,16 @@ export const assistantPlannerRouter = createRouter({
             })
             .returning({ id: tasks.id });
           if (!task) throw conflict();
-          await db
-            .insert(sources)
-            .values(
-              change.sources.map((s) => ({
-                ...common,
-                ...s,
-                taskId: task.id,
-                taskRevision: 1,
-                sourceRole: "primary",
-                disposition: s.artifactId ? "undecided" : null,
-              })),
-            );
+          await db.insert(sources).values(
+            change.sources.map((s) => ({
+              ...common,
+              ...s,
+              taskId: task.id,
+              taskRevision: 1,
+              sourceRole: "primary",
+              disposition: s.artifactId ? "undecided" : null,
+            })),
+          );
           added.push(task.id);
         }
         await connectTasks(db, t, added);

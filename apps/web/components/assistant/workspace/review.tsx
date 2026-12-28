@@ -1,0 +1,188 @@
+import { useTranslations } from "next-intl";
+import { PATIENT_SPECIES } from "@/lib/patients/species";
+import { useReview } from "./use-review";
+import type { Card } from "./model";
+import type { Workspace } from "./use-workspace";
+import { primary, secondary, input } from "./styles";
+
+export function Review({ m, card }: { m: Workspace; card: Card }) {
+  const r = useReview(m, card),
+    species = useTranslations("species");
+  const { t } = m;
+  if (!r.open)
+    return (
+      <button className={primary} onClick={() => r.setOpen(true)}>
+        {t("regPreview")}
+      </button>
+    );
+  if (r.preview) {
+    const { command, domain } = r.preview;
+    return (
+      <div className="space-y-3 rounded-lg border border-primary/40 bg-background p-3">
+        <strong>{t("regReview")}</strong>
+        {domain.owner && (
+          <p>
+            {t("ownerName")} · {domain.owner.firstName} {domain.owner.lastName}{" "}
+            · {domain.owner.phone} · {domain.owner.id.slice(-8)}
+          </p>
+        )}
+        {domain.selected && (
+          <p>
+            {t("patientName")} · {domain.selected.name} ·{" "}
+            {species(domain.selected.species)} · {domain.selected.id.slice(-8)}
+          </p>
+        )}
+        {command.kind === "client.create" && (
+          <p>
+            {t("regCreateClient")} · {command.values.firstName}{" "}
+            {command.values.lastName} · {command.values.phone}
+          </p>
+        )}
+        {command.kind === "patient.create" && (
+          <p>
+            {t("regCreatePatient")} · {command.values.name} ·{" "}
+            {species(command.values.species)} · {command.values.breed}
+          </p>
+        )}
+        {domain.matches.length > 0 && (
+          <div className="space-y-2">
+            <strong>{t("regDuplicates")}</strong>
+            {domain.matches.map((row) => (
+              <p key={row.id}>
+                {row.firstName} {row.lastName} ·{" "}
+                {"name" in row ? row.name : row.phone} · {row.id.slice(-8)}
+              </p>
+            ))}
+            <label>
+              <input
+                type="checkbox"
+                checked={r.ack}
+                onChange={(e) => r.setAck(e.target.checked)}
+              />{" "}
+              {t("regAcknowledge")}
+            </label>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button className={secondary} onClick={r.edit}>
+            {t("regEdit")}
+          </button>
+          <button className={primary} disabled={!r.ready} onClick={r.approve}>
+            {t("regConfirm")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3">
+      {card.kind !== "client.create" && (
+        <div className="space-y-2">
+          <label>
+            {card.kind === "patient.find" ? t("patientName") : t("ownerName")}
+            <input
+              className={input}
+              value={r.query}
+              disabled={r.searching}
+              maxLength={128}
+              onChange={(e) => r.changeQuery(e.target.value)}
+            />
+          </label>
+          <button
+            className={secondary}
+            onClick={r.search}
+            disabled={r.searching || r.query.trim().length < 2}
+          >
+            {t("regSearch")}
+          </button>
+          {r.failed && <p role="alert">{t("regError")}</p>}
+          {r.results && (
+            <label className="block">
+              {t("regSearchResults")}
+              <select
+                className={input}
+                value={r.selection}
+                onChange={(e) => r.setSelection(e.target.value)}
+              >
+                <option value="">{t("regNotChosen")}</option>
+                {card.kind === "patient.find"
+                  ? r.results.patientMatches.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {p.species} · {p.firstName} {p.lastName} ·{" "}
+                        {p.id.slice(-8)}
+                      </option>
+                    ))
+                  : r.results.clientMatches.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.firstName} {c.lastName} · {c.phone} ·{" "}
+                        {c.id.slice(-8)}
+                      </option>
+                    ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+      {card.kind === "client.create" &&
+        (["firstName", "lastName", "phone"] as const).map((k) => (
+          <label key={k} className="block">
+            {t(
+              k === "firstName"
+                ? "regFirstName"
+                : k === "lastName"
+                  ? "regLastName"
+                  : "phone",
+            )}
+            <input
+              className={input}
+              value={r.values[k]}
+              onChange={(e) => r.set(k, e.target.value)}
+            />
+          </label>
+        ))}
+      {card.kind === "patient.create" && (
+        <>
+          <label className="block">
+            {t("patientName")}
+            <input
+              className={input}
+              value={r.values.name}
+              onChange={(e) => r.set("name", e.target.value)}
+            />
+          </label>
+          <label className="block">
+            {t("species")}
+            <select
+              className={input}
+              value={r.values.species}
+              onChange={(e) => r.set("species", e.target.value)}
+            >
+              <option value="">{t("regChooseSpecies")}</option>
+              {PATIENT_SPECIES.map((s) => (
+                <option key={s} value={s}>
+                  {species(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            {t("breed")}
+            <input
+              className={input}
+              value={r.values.breed}
+              onChange={(e) => r.set("breed", e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button className={secondary} onClick={() => r.setOpen(false)}>
+          {t("close")}
+        </button>
+        <button className={primary} disabled={!r.valid} onClick={r.review}>
+          {t("regPreview")}
+        </button>
+      </div>
+    </div>
+  );
+}
