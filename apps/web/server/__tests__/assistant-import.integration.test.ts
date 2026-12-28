@@ -149,7 +149,7 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       const request = { ...first.ticket, ...yes };
       await expect(api.confirm(request)).rejects.toThrow();
       await api.reserveImport(request);
-      await owner`alter table assistant_operations add constraint synthetic_interrupt check(operation_type <> 'document.upload')`;
+      await owner`alter table assistant_operations add constraint synthetic_interrupt check(operation_type <> 'document.upload') not valid`;
       await expect(api.confirm(request)).rejects.toThrow();
       expect(
         await owner`select storage_status from files where practice_id=${scope}`,
