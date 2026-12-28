@@ -1,3 +1,7 @@
+import { isImport } from "@/lib/assistant/import-command";
+import { inspectImport, commitImport } from "../assistant-import";
+import { reserveOriginal } from "./assistant-documents";
+import { retireReview } from "@/lib/assistant/retention";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -63,6 +67,7 @@ const review = z
     hash: z.string(),
     reviewer: uuid,
     matchesFound: z.boolean(),
+    uploadKey: uuid.optional(),
     command,
     until: z.number(),
   })
@@ -150,6 +155,7 @@ async function inspect(
   user: User,
   key: string,
   session: TRPCContext["session"],
+  uploadKey?: string,
 ) {
   if (
     c.kind !== task.kind ||
@@ -195,6 +201,7 @@ async function inspect(
     ? await db
         .select({
           id: files.id,
+          eventId: files.eventId,
           version: files.objectVersionId,
           checksum: files.checksumSha256,
           verified: files.verifiedAt,
@@ -211,9 +218,21 @@ async function inspect(
           ),
         )
         .orderBy(files.id)
-        .for("share")
+        .for("update")
     : [];
   if (attachments.length !== ids.length) stale();
+  for (const { source } of evidence)
+    if (
+      source.artifactId &&
+      !attachments.some(
+        (a) =>
+          a.id === source.artifactId &&
+          a.eventId === source.eventId &&
+          a.verified &&
+          a.checksum,
+      )
+    )
+      stale();
   const dependencies = await db
     .select({
       edge: edges,
@@ -264,6 +283,15 @@ async function inspect(
   if (task.appointmentId && domain.visit?.id !== task.appointmentId) stale();
   if (task.clientId && domain.owner?.id !== task.clientId) stale();
   if (task.patientId && domain.selected?.id !== task.patientId) stale();
+  const document = isImport(c)
+    ? await inspectImport(
+        db,
+        task,
+        c,
+        evidence.map((e) => e.source),
+        uploadKey,
+      )
+    : undefined;
   const hash = createHash("sha256")
     .update(
       JSON.stringify({
@@ -282,12 +310,13 @@ async function inspect(
         c,
         evidence,
         attachments,
+        document: document?.summary,
         dependencies,
         domain,
       }),
     )
     .digest("hex");
-  return { domain, hash };
+  return { domain, hash, document };
 }
 async function log(db: Database, task: Task, action: string) {
   if (action !== "preview") {
@@ -337,6 +366,15 @@ async function finish(
   id: string,
 ) {
   const verified = await verifyResult(db, task.practiceId, c, id);
+  return complete(db, task, op, verified, verified.result);
+}
+async function complete(
+  db: Database,
+  task: Task,
+  op: Operation,
+  verified: { entityType: string; entityId: string; result: unknown },
+  ids: unknown,
+) {
   if (op.entityType && verified.entityType !== op.entityType) stale();
   const now = new Date();
   const [done] = await db
@@ -345,7 +383,7 @@ async function finish(
     .where(and(eq(ops.id, op.id), eq(ops.status, op.status)))
     .returning();
   if (!done) stale();
-  const identity = await publishIdentity(db, task, verified.result);
+  const identity = await publishIdentity(db, task, ids);
   const [saved] = await db
     .update(tasks)
     .set({
@@ -391,13 +429,19 @@ export const assistantActionsRouter = createRouter({
           stale();
         if (await existing(db, task)) stale();
         const key = randomUUID();
-        const { domain, hash } = await inspect(
+        await retireReview(db, t.practiceId, task.expectedVersion);
+        const uploadKey =
+          isImport(input.command) && input.command.use.disposition === "attach"
+            ? randomUUID()
+            : undefined;
+        const { domain, hash, document } = await inspect(
           db,
           task,
           input.command,
           ctx.user,
           key,
           ctx.session,
+          uploadKey,
         );
         const until = Math.min(
           task.expiresAt!.getTime(),
@@ -408,7 +452,8 @@ export const assistantActionsRouter = createRouter({
           key,
           hash,
           reviewer: ctx.user.id,
-          matchesFound: domain.matches.length > 0,
+          matchesFound: domain.matches.length > 0 || !!document?.summary.repeat,
+          uploadKey,
           until,
         });
         await db
@@ -419,6 +464,8 @@ export const assistantActionsRouter = createRouter({
         return {
           domain,
           until,
+          repeat: !!document?.summary.repeat,
+          referenceName: document?.summary.reference?.name,
           command: input.command,
           ticket: {
             threadId: t.id,
@@ -428,6 +475,48 @@ export const assistantActionsRouter = createRouter({
             hash,
           },
         };
+      }),
+    ),
+  // Commit a pending manifest before the first external write. A retry
+  // checks the same review and uses the same managed storage key.
+  reserveImport: procedure
+    .input(
+      ticket.extend({
+        reviewed: z.literal(true),
+        acknowledgeMatches: z.boolean(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      lockedThread(ctx, input.threadId, async (db, t) => {
+        const task = await load(db, t.practiceId, ctx.user, input);
+        const op = await existing(db, task);
+        const v = checkTicket(task, input, ctx.user, op);
+        if (
+          !isImport(v.command) ||
+          v.command.use.disposition !== "attach" ||
+          !v.uploadKey ||
+          (v.matchesFound && !input.acknowledgeMatches)
+        )
+          stale();
+        if (op) return;
+        if (task.status !== "ready" || v.until <= Date.now()) stale();
+        const check = await inspect(
+          db,
+          task,
+          v.command,
+          ctx.user,
+          v.key,
+          ctx.session,
+          v.uploadKey,
+        );
+        if (check.hash !== v.hash || !check.document) stale();
+        await reserveOriginal(
+          db,
+          t.practiceId,
+          ctx.user.id,
+          v.uploadKey,
+          check.document.reviewed,
+        );
       }),
     ),
   confirm: procedure
@@ -452,6 +541,7 @@ export const assistantActionsRouter = createRouter({
           ctx.user,
           v.key,
           ctx.session,
+          v.uploadKey,
         );
         if (
           check.hash !== v.hash ||
@@ -517,6 +607,21 @@ export const assistantActionsRouter = createRouter({
           .returning();
         if (!claim) stale();
         await log(db, task, "approved");
+        if (isImport(v.command)) {
+          if (!check.document || !check.domain.owner) stale();
+          const verified = await commitImport(
+            { ...ctx, db },
+            approved,
+            claim,
+            v.command,
+            check.document,
+          );
+          return complete(db, approved, claim, verified, {
+            clientId: check.domain.owner.id,
+            patientId: v.command.plan.patientId,
+            appointmentId: v.command.plan.appointmentId,
+          });
+        }
         const id = await executeAction({ ...ctx, db }, v.command);
         return finish(db, approved, claim, v.command, id);
       }),

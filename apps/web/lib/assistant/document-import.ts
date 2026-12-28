@@ -2,7 +2,7 @@ import { ASSISTANT_FILE_MAX, ASSISTANT_FILE_TYPES } from "./proposal";
 import { z } from "zod";
 
 /** A clinician chooses one patient per source and approves these exact fields. */
-const documentImportBaseSchema = z.object({
+export const documentImportBaseSchema = z.object({
   patientId: z.string().uuid(),
   appointmentId: z.string().uuid().optional(),
   original: z.object({

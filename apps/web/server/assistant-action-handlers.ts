@@ -1,3 +1,4 @@
+import { importCommand } from "@/lib/assistant/import-command";
 import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { clients, patients, appointments } from "@openpims/db";
@@ -21,6 +22,7 @@ type Context = Parameters<typeof createClientRecord>[0] & TRPCContext;
 const uuid = z.string().uuid();
 // Only reviewed fields reach native validators. Model evidence is never a command.
 export const command = z.discriminatedUnion("kind", [
+  importCommand,
   z
     .object({
       kind: z.literal("client.update"),
@@ -174,6 +176,22 @@ export async function inspectAction(
   boundClient?: string,
 ) {
   switch (c.kind) {
+    case "document.attach":
+    case "laboratory.import": {
+      const selected = await patient(db, scope, c.plan.patientId);
+      const owner = await client(db, scope, selected.clientId);
+      const visit = c.plan.appointmentId
+        ? await visitRecord(db, scope, c.plan.appointmentId)
+        : undefined;
+      if (
+        visit &&
+        (visit.patientId !== selected.id ||
+          visit.clientId !== owner.id ||
+          visit.status !== "in_exam")
+      )
+        stale();
+      return { selected, owner, visit, matches: [] };
+    }
     case "appointment.create":
     case "appointment.start": {
       await takeAppointmentSchedulingLock(db, scope);
@@ -274,6 +292,9 @@ export async function inspectAction(
 
 export async function executeAction(ctx: Context, c: Command) {
   switch (c.kind) {
+    case "document.attach":
+    case "laboratory.import":
+      return stale();
     case "client.update":
       return (
         await clientsRouter
@@ -324,6 +345,9 @@ export async function verifyResult(
   id: string,
 ) {
   switch (c.kind) {
+    case "document.attach":
+    case "laboratory.import":
+      return stale();
     case "appointment.create":
     case "appointment.start": {
       const visit = await visitRecord(db, scope, id);
