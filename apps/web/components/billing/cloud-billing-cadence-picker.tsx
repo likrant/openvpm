@@ -14,6 +14,7 @@ import {
   CLOUD_BILLING_OPTIONS,
   type BillingCadence,
 } from "@/lib/billing/catalog";
+import { firstMonthPrice } from "@/lib/billing/first-charge-note";
 import { cn } from "@/lib/utils";
 
 interface CloudBillingCadencePickerProps {
@@ -21,6 +22,8 @@ interface CloudBillingCadencePickerProps {
   onValueChange: (cadence: BillingCadence) => void;
   locationCount?: number;
   availableCadences?: BillingCadence[];
+  /** The monthly plan starts with the low first month for this clinic. */
+  firstMonthOffer?: boolean;
   disabled?: boolean;
 }
 
@@ -33,6 +36,7 @@ export function CloudBillingCadencePicker({
   onValueChange,
   locationCount = 1,
   availableCadences = ["month", "year"],
+  firstMonthOffer = false,
   disabled = false,
 }: CloudBillingCadencePickerProps) {
   const tr = useTranslations("billingCloudBillingCadencePicker");
@@ -88,7 +92,11 @@ export function CloudBillingCadencePicker({
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
                     {savings > 0 ? (
-                      <Badge variant="success">{tr("annualSavings", { amount: dollars(savings) })}</Badge>
+                      <Badge variant="success">Save {dollars(savings)} vs. 12 regular months</Badge>
+                    ) : firstMonthOffer && option.cadence === "month" ? (
+                      <Badge variant="success">
+                        First month {firstMonthPrice(normalizedLocationCount)}
+                      </Badge>
                     ) : null}
                   </div>
                   <div>

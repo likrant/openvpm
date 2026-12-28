@@ -8,7 +8,7 @@ export default function TermsPage() {
   return (
     <>
       <h1>{tr("termsOfService")}</h1>
-      <p>{tr("lastUpdatedJuly72026")}</p>
+      <p>Last updated: December 22, 2026</p>
 
       <p>
         {tr("theseTermsCoverOpenVPMCloudTheHosted")}
@@ -36,7 +36,12 @@ export default function TermsPage() {
       <h2>{tr("subscriptionFees")}</h2>
       <ul>
         <li>
-          {tr("monthlyTerms")}
+          A clinic that is new to OpenVPM Cloud pays $0.99 per active location
+          for its first month on the monthly plan. So does a clinic whose free
+          trial ended without a subscription. The plan then renews
+          automatically at $99 per location per month. Clinics that already had
+          a subscription pay $99 from the start. Cancel in Plan &amp; Billing
+          before your next renewal to avoid further subscription charges.
         </li>
         <li>
           {tr("paidPlansAreBilledThroughStripeAt")}
