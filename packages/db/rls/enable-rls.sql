@@ -63,6 +63,8 @@ DO $$
 DECLARE
   t text;
   tbls text[] := array[
+    'assistant_threads','assistant_events','assistant_tasks','assistant_task_dependencies',
+    'assistant_artifacts','assistant_task_sources','assistant_operations',
     'offline_field_batches','assistant_chats','assistant_document_drafts','assistant_registration_drafts','scribe_recordings','scribe_transcript_segments','api_keys','appointment_types','appointment_waitlist','appointments','audit_log','booking_pages',
     'capture_sessions','care_reminders','cases','client_contacts','clients','clinical_notes','clinical_record_corrections','communications','consent_forms','consent_receipt_capabilities','consent_requests','controlled_substance_log','dispense_charge_queue','email_suppressions',
     'external_lab_observations','external_lab_reports','form_submissions','form_uploads','forms','external_prescription_fills','external_prescriptions','files','financial_closes','historical_appointments','historical_documents','insurance_claims','inventory_stock_adjustments','insurance_policies','invoices','lab_report_receipts','lab_report_decisions','lab_result_events','lab_result_replacements','lab_results','legacy_financial_allocations','legacy_financial_documents','legacy_financial_line_items','legacy_financial_payments','location_messaging','messaging_registration_events','messaging_registrations','migration_runs',

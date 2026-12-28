@@ -61,3 +61,4 @@ export * from "./assistant-registration";
 export * from './assistant-documents';
 
 export * from './assistant-chats';
+export * from "./assistant-workspace";
