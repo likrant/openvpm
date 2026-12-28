@@ -1,5 +1,17 @@
 # Assistant workspace foundation (#37)
 
+## Reviewed execution (#40)
+
+Use assistantActions.preview with threadId, taskId, revision and an explicit command. The first handlers accept client.find and patient.find with a selected native ID, or client.create and patient.create with validated form values. A find verifies a selected record. It never picks a search result. All other commands are rejected. Opening a native form or returning from one supplies no proof of creation. Only a native return ID checked against the practice and reviewed fields can finish creation.
+
+Display the normalized command, current record, evidence, uncertainty and possible duplicates. Ask the clinician to review them and explicitly acknowledge matches. Send the returned ticket to confirm with reviewed and acknowledgeMatches. A new preview replaces the ticket. Tickets expire after ten minutes or earlier with the task. Re-preview after an edit, permission change, file expiry or conflict. Never pass model output directly to confirm.
+
+Each current command has one database effect at sequence 1. Its reservation, claim, native operation, audit, task output and receipt commit together. Native webhook scheduling stays on the outer post-commit queue. The receipt covers the database change, not external webhook delivery. Additional independently retryable effects need separate sequence numbers and keys. External storage and booking handlers must supply their own authoritative reconciliation before enabling writes.
+
+After a lost response use status or unresolved without dispatching writes. Use reconcile with the original ticket to check receipt evidence. An uncommitted transaction has no durable write. Retry only after explicit user action with the original ticket. A reconciling operation without a server-recorded entity ID stays blocked. Never infer success from name or phone, auto-retry on page load or reverse a completed action.
+
+Run assistant-actions.integration.test.ts only against the isolated disposable database described in #38. It injects a temporary receipt constraint failure, holds a competing native row lock, changes synthetic permissions and simulates incomplete receipts. It mocks outbound webhooks.
+
 ## Planning and review (#39)
 
 Use assistantPlanner.start and receive before uploading files or sending audio to Scribe. Reserve an empty voice event first and fill it exactly once via transcript. Call propose after uploads finish. Reload with get and order by message sequence, placing delayed results at their parent event. Each plan uses only evidence from that turn. File quotes and page numbers are model claims requiring manual review. Text locators are zero-based UTF-16 offsets with an exclusive end.

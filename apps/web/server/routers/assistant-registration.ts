@@ -23,7 +23,7 @@ const activeClient = (practiceId: string) => and(eq(clients.practiceId, practice
 const activePatient = (practiceId: string) => and(eq(patients.practiceId, practiceId), isNull(patients.deletedAt));
 const searchPattern = (value: string) => clientSearchContainsPattern(value.trim());
 
-async function lookupClients(db: Database, practiceId: string, name: string, phone = "") {
+export async function lookupClients(db: Database, practiceId: string, name: string, phone = "") {
   const terms = [];
   if (name.trim()) {
     const pattern = searchPattern(name);
@@ -49,7 +49,7 @@ async function lookupClients(db: Database, practiceId: string, name: string, pho
   return rows;
 }
 
-async function lookupPatients(db: Database, practiceId: string, name: string) {
+export async function lookupPatients(db: Database, practiceId: string, name: string) {
   if (!name.trim()) return [];
   const pattern = patientSearchContainsPattern(name.trim());
   const rows = await db.select({ id: patients.id, name: patients.name, species: patients.species, breed: patients.breed, sex: patients.sex, dob: patients.dob, status: patients.status, clientId: patients.clientId, firstName: clients.firstName, lastName: clients.lastName })

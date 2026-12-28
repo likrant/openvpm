@@ -596,6 +596,7 @@ export const protectedProcedure = t.procedure.use(
             "assistantRegistration.discard",
           ].includes(path) ||
             path.startsWith("assistantPlanner.") ||
+            path.startsWith("assistantActions.") ||
             path.startsWith("labReports.")) &&
           !result.ok
         ) {
@@ -654,6 +655,7 @@ export const protectedProcedure = t.procedure.use(
       result.ok &&
       !path.startsWith("assistantArtifacts.") &&
       !path.startsWith("assistantPlanner.") &&
+      !path.startsWith("assistantActions.") &&
       !["assistant.prepare", "assistantChats.delete", "assistantChats.selectPatient", "assistantDocuments.reserve", "assistantDocuments.preview", "assistantDocuments.confirm", "assistantDocuments.discard", "assistantRegistration.search", "assistantRegistration.preview", "assistantRegistration.confirm", "assistantRegistration.discard", "patientNotes.create", "offline.saveSoapDraft", "offlineField.prepare", "offlineField.sync", "scribe.draftFromTranscript", "scribe.transcribeSegment", "scribe.transcribeVisitSegment", "scribe.draftVisitNote", "scribe.correctionRecovery", "scribe.proposeVisitCorrection", "scribe.proposeOwnerSummary"].includes(path) &&
       !path.startsWith("labReports.")
     ) {
