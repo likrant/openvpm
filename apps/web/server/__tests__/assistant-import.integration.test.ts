@@ -18,9 +18,15 @@ import type { TRPCContext } from "../trpc";
 
 const webhook = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/webhook-dispatcher", () => ({ dispatchWebhookEvent: webhook }));
-it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
-  "imports independent reviewed originals and retains chart receipts after staging expires",
-  async () => {
+it
+  .skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")
+  .each(
+    process.env.ASSISTANT_S3_TEST === "1"
+      ? ["filesystem", "s3"]
+      : ["filesystem"],
+  )(
+  "imports independent reviewed originals and retains chart receipts after staging expires with %s",
+  async (provider) => {
     const options = {
       host: "127.0.0.1",
       port: 64807,
@@ -51,10 +57,15 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
         "@127.0.0.1:64807/artifacts_test",
     );
     const root = await mkdtemp(join(tmpdir(), "assistant-import-"));
-    vi.stubEnv("FILE_STORAGE_PROVIDER", "filesystem").stubEnv(
+    vi.stubEnv("FILE_STORAGE_PROVIDER", provider).stubEnv(
       "FILE_STORAGE_PATH",
       root,
     );
+    if (provider === "s3")
+      vi.stubEnv("S3_ENDPOINT", "http://127.0.0.1:64808")
+        .stubEnv("S3_BUCKET", "synthetic")
+        .stubEnv("S3_ACCESS_KEY", "synthetic")
+        .stubEnv("S3_SECRET_KEY", "synthetic-secret");
     try {
       const scope = user.practiceId,
         threadId = randomUUID(),
@@ -94,6 +105,23 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       });
       const patientId = (await api.confirm({ ...patient.ticket, ...yes }))
         .entityId!;
+      const { patientsRouter } = await import("../routers/patients");
+      const native = patientsRouter.createCaller({
+        db,
+        session: { user, expires: "2099-01-01" },
+      } as TRPCContext);
+      const alias = await native.create({
+        clientId,
+        name: "Duplicate",
+        species: "canine",
+      });
+      const pair = { keepId: patientId, mergeId: alias.id };
+      await native.previewMerge(pair);
+      await native.merge({
+        ...pair,
+        operationId: randomUUID(),
+        reason: "Synthetic duplicate registration",
+      });
       const ctx = { db, user, practiceId: scope };
       async function stage(
         ordinal: number,
@@ -265,7 +293,7 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       expect(
         await owner`select id from files where practice_id=${scope} and storage_status='pending_upload'`,
       ).toHaveLength(0);
-      await owner`update assistant_events set content=null,payload=null where thread_id=${threadId}`;
+
       await owner`update assistant_artifacts set expires_at=now()-interval '1 minute' where thread_id=${threadId}`;
       for (let i = 0; i < 3; i++) await withSystem(db, cleanupArtifact);
       expect(
@@ -274,9 +302,14 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       await expect(readArtifact(ctx, threadId, a)).rejects.toThrow();
       const [manifest] =
         await owner`select file_key from files where id=${fileId} and storage_status='available'`;
-      expect(
-        await readPrimaryObject(manifest!.file_key, { maxBytes: 100 }),
-      ).toMatchObject({ status: "available", body: pdf });
+      async function verifyOriginal() {
+        const result = await readPrimaryObject(manifest!.file_key, {
+          maxBytes: 100,
+        });
+        if (result.status !== "available") throw Error("Missing original");
+        expect(Buffer.from(result.body)).toEqual(pdf);
+      }
+      await verifyOriginal();
       const colleague = randomUUID();
       await owner`insert into users(id,practice_id,email,name,password_hash,role) values(${colleague},${scope},${colleague + "@example.invalid"},'Other','unused','veterinarian')`;
       const { assistantDocumentsRouter } =
@@ -288,6 +321,8 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
           expires: "2099-01-01",
         },
       } as TRPCContext);
+      expect(await withSystem(db, cleanupArtifact)).toBe("empty");
+      expect(await api.confirm(request)).toEqual(saved);
       const reports = await docs.reports({ patientId });
       expect(reports).toHaveLength(3);
       expect(reports).toContainEqual(
@@ -315,6 +350,23 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
           })
         ).result,
       ).toMatchObject({ fileId: null });
+      const { purgeExpiredAssistantChats } =
+        await import("@/lib/assistant/retention");
+      await owner`update assistant_threads set expires_at=now()-interval '1 minute' where id=${threadId}`;
+      await owner`update assistant_operations set status='reconciling' where task_id=${one.taskId} and sequence=1`;
+      await withSystem(db, (tx) => purgeExpiredAssistantChats(tx));
+      expect(
+        await owner`select content from assistant_events where id=${event}`,
+      ).toEqual([{ content: "Synthetic A" }]);
+      await owner`update assistant_operations set status='completed' where task_id=${one.taskId} and sequence=1`;
+      for (let i = 0; i < 2; i++)
+        await withSystem(db, (tx) => purgeExpiredAssistantChats(tx));
+      await expect(planner.get({ threadId })).rejects.toThrow();
+      expect(
+        await owner`select content from assistant_events where id=${event}`,
+      ).toEqual([{ content: null }]);
+      expect(await docs.reports({ patientId })).toHaveLength(4);
+      await verifyOriginal();
     } finally {
       await Promise.all([app.end(), owner.end()]);
       vi.unstubAllEnvs();

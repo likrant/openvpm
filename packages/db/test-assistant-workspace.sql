@@ -85,3 +85,51 @@ BEGIN
  END LOOP;
 END $$;
 ROLLBACK;
+
+-- Use a separate, rolled-back volume fixture. No planner switches.
+BEGIN;
+DO $$
+DECLARE
+ p uuid := gen_random_uuid();
+ u uuid := gen_random_uuid();
+ t uuid;
+ a uuid;
+ query text;
+ plan json;
+BEGIN
+ INSERT INTO practices(id,name) VALUES(p,'Synthetic plan test');
+ INSERT INTO users(id,email,password_hash,name,role,practice_id)
+ VALUES(u,u::text || '@example.invalid','unused','Synthetic','admin',p);
+ INSERT INTO assistant_threads(practice_id,created_by,language)
+ SELECT p,u,'en' FROM generate_series(1,100);
+ INSERT INTO assistant_events(practice_id,thread_id,sequence,event_type,actor_type)
+ SELECT p,id,n,'message.received','system' FROM assistant_threads CROSS JOIN generate_series(1,40) n WHERE practice_id=p;
+ INSERT INTO assistant_tasks(practice_id,thread_id,created_by,origin_event_id,kind,title,sort_order,expires_at)
+ SELECT p,thread_id,u,id,'patient.find','Synthetic',sequence,
+   now()+case when sequence=1 then interval '-1 minute' else interval '1 day' end
+ FROM assistant_events WHERE practice_id=p;
+ INSERT INTO assistant_task_dependencies(practice_id,thread_id,task_id,depends_on_task_id,dependency_type)
+ SELECT p,x.thread_id,x.id,y.id,'required' FROM assistant_tasks x JOIN assistant_tasks y
+ ON x.thread_id=y.thread_id AND x.sort_order=y.sort_order+1
+ WHERE x.practice_id=p AND x.sort_order%2=0;
+ INSERT INTO assistant_operations(practice_id,thread_id,task_id,task_revision,operation_type,sequence,idempotency_key,executed_by,request_hash,status)
+ SELECT p,thread_id,id,1,kind,1,gen_random_uuid(),u,repeat('a',64),
+   case when sort_order=1 then 'reconciling' else 'cancelled' end FROM assistant_tasks WHERE practice_id=p;
+ ANALYZE assistant_tasks;
+ ANALYZE assistant_events;
+ ANALYZE assistant_task_dependencies;
+ ANALYZE assistant_operations;
+ SELECT thread_id,id INTO t,a FROM assistant_tasks WHERE practice_id=p AND sort_order=1 LIMIT 1;
+ FOREACH query IN ARRAY ARRAY[
+   format('select * from assistant_events where thread_id=%L order by sequence limit 10',t),
+   format('select * from assistant_tasks where thread_id=%L order by sort_order,id limit 10',t),
+   format('select task_id from assistant_task_dependencies where depends_on_task_id=%L',a),
+   'select id from assistant_tasks where expires_at<=now() and status in (''draft'',''blocked'',''needs_input'',''ready'',''approved'',''failed'') order by expires_at limit 10',
+   'select task_id from assistant_operations where status=''reconciling'' order by updated_at limit 10'
+ ] LOOP
+   EXECUTE 'explain (analyze,format json) ' || query INTO plan;
+   IF plan::text NOT LIKE '%Index Name%' THEN RAISE EXCEPTION 'Missing indexed access %',query; END IF;
+   RAISE NOTICE 'Indexed plan %', query;
+ END LOOP;
+END $$;
+ROLLBACK;
