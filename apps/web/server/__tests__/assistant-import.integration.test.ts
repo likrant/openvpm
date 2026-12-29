@@ -173,6 +173,10 @@ it
       await expect(
         api.preview({ ...one, command: command(b, "A") }),
       ).rejects.toThrow();
+      // A partially transcribed report must not silently discard individual rows.
+      const partial = command(a, "A");
+      partial.plan.findings.push({ ...partial.plan.findings[0]!, value: "" });
+      await expect(api.preview({ ...one, command: partial })).rejects.toThrow();
       const first = await api.preview({ ...one, command: command(a, "A") });
       const request = { ...first.ticket, ...yes };
       await expect(api.confirm(request)).rejects.toThrow();
@@ -188,6 +192,18 @@ it
       await owner`alter table assistant_operations drop constraint synthetic_interrupt`;
       await api.reserveImport(request);
       const saved = await api.confirm(request);
+      await owner`update assistant_operations set status='executing',result=null,entity_id=null where task_id=${request.taskId} and sequence=1`;
+      await owner`update assistant_tasks set status='executing',output=null where id=${request.taskId}`;
+      expect(
+        await api.reconcile({
+          threadId,
+          taskId: request.taskId,
+          revision: 1,
+          key: request.key,
+          hash: request.hash,
+        }),
+      ).toEqual(saved);
+
       expect(await api.confirm(request)).toEqual(saved);
       const second = await api.preview({ ...two, command: command(b, "B") });
       const next = { ...second.ticket, ...yes };

@@ -1,3 +1,4 @@
+import { recoverNative } from "../assistant-recovery";
 import { isClinical } from "@/lib/assistant/clinical";
 import { commitClinical } from "../assistant-clinical";
 import { isImport } from "@/lib/assistant/import-command";
@@ -328,7 +329,11 @@ export const assistantActionsRouter = createRouter({
       const v = checkTicket(task, input, ctx.user, op);
       if (!op) return { status: "uncommitted" as const };
       if (!["executing", "reconciling"].includes(op.status)) return receipt(op);
-      if (op.entityId) return finish(db, task, op, v.command, op.entityId);
+      if (isClinical(v.command) || isImport(v.command)) {
+        const proof = await recoverNative(db, task, op, v.command, v.uploadKey);
+        if (proof) return complete(db, task, op, proof.verified, proof.ids);
+      } else if (op.entityId)
+        return finish(db, task, op, v.command, op.entityId);
       if (op.status === "reconciling") return receipt(op);
       // Unknown outcome without authoritative proof stays blocked. Never reissue a write.
       await db

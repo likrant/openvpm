@@ -44,14 +44,23 @@ it.each([
   ["Booked tomorrow", "Tomorrow if free"],
 ])("rejects a fabricated action: %s", (plan, quote) => {
   expect(() =>
-    reviewNote({ note: { ...note, objective: "", plan }, evidence: [{ section: "plan", quote }] }, quote),
+    reviewNote(
+      {
+        note: { ...note, objective: "", plan },
+        evidence: [{ section: "plan", quote }],
+      },
+      quote,
+    ),
   ).toThrow();
 });
 
 it("marks ambiguous weights even when the draft discarded the second reading", () => {
   const quote = "Вага 44,30 кг.\nВага дорослого 47 кг.";
   const result = reviewNote(
-    { note: { ...note, objective: "44,30 кг" }, evidence: [{ section: "objective", quote }] },
+    {
+      note: { ...note, objective: "44,30 кг" },
+      evidence: [{ section: "objective", quote }],
+    },
     quote,
   );
   expect(result.objective).toContain("[confirm] 44,30 кг / 47 кг");
@@ -117,21 +126,44 @@ it("checks explicit corrections for a non-weight measurement", () => {
   const text = "2 ml, correction, 3 ml";
   expect(() =>
     reviewNote(
-      { note: { ...note, objective: "2 ml" }, evidence: [{ section: "objective", quote: text }] },
+      {
+        note: { ...note, objective: "2 ml" },
+        evidence: [{ section: "objective", quote: text }],
+      },
       text,
     ),
   ).toThrow();
   expect(() => checkSource("2.5 mg/kg", "2,5 мг/кг")).not.toThrow();
 });
 
-it("binds a negative reply to its question without reversing the answer",()=>{
- const transcript="Were drops given? No.";
- const draft=(subjective:string)=>reviewNote({note:{...note,objective:"",subjective},evidence:[{section:"subjective",quote:2}]},transcript);
- expect(draft("No drops given.").subjective).toBe("No drops given.");
- expect(()=>draft("Drops given.")).toThrow();
- expect(()=>checkSource("Scratching on the right. No drops given.","Scratching on the right, no drops given.")).not.toThrow();
+it("binds a negative reply to its question without reversing the answer", () => {
+  const transcript = "Were drops given? No.";
+  const draft = (subjective: string) =>
+    reviewNote(
+      {
+        note: { ...note, objective: "", subjective },
+        evidence: [{ section: "subjective", quote: 2 }],
+      },
+      transcript,
+    );
+  expect(draft("No drops given.").subjective).toBe("No drops given.");
+  expect(() => draft("Drops given.")).toThrow();
+  expect(() =>
+    checkSource("Scratching on the right. No drops given.", "Scratching on the right, no drops given."),
+  ).not.toThrow();
 });
-it("recognizes the full kilogram unit without allowing a change of weight",()=>{
- expect(()=>checkSource("5.2 kg","5.2 kilograms")).not.toThrow();
- expect(()=>checkSource("5.3 kilograms","5.2 kg")).toThrow();
+it("recognizes the full kilogram unit without allowing a change of weight", () => {
+  expect(() => checkSource("5.2 kg", "5.2 kilograms")).not.toThrow();
+  expect(() => checkSource("5.3 kilograms", "5.2 kg")).toThrow();
+});
+
+it("distinguishes a question's subject from incidental details", () => {
+  const source = "Has anyone put drops in the ear at home? No. Scratching started on the way home.";
+  expect(() => checkSource("Scratching started on the way home. No drops given.", source)).not.toThrow();
+  expect(() => checkSource("Drops were given.", source)).toThrow();
+  expect(() => checkSource("Vomiting reported.", "Any vomiting since Tuesday? No.")).toThrow();
+});
+
+it("keeps an affirmative clause after a negative answer", () => {
+  expect(() => checkSource("She still plays.", "No, she still plays.")).not.toThrow();
 });

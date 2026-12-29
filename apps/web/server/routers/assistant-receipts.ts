@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   assistantTasks as tasks,
@@ -107,6 +108,19 @@ export async function complete(
     )
     .returning({ id: tasks.id });
   if (!saved) stale();
-  await log(db, task, "completed");
+  // Keep only identifiers for recovery, never duplicate the chart content.
+  const refs = z
+    .object({
+      revision: z.number().optional(),
+      labIds: z.array(z.string().uuid()).optional(),
+      fileId: z.string().uuid().nullable().optional(),
+    })
+    .parse(verified.result);
+  await log(db, task, "completed", {
+    key: op.idempotencyKey,
+    hash: op.requestHash,
+    entityId: verified.entityId,
+    ...refs,
+  });
   return receipt(done);
 }
