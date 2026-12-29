@@ -772,12 +772,24 @@ export default function PatientDetailPage() {
       const vaccinations = vaccinationsResult.data;
       const soapNotes = soapNotesResult.data;
       const prescriptions = prescriptionsResult.data;
-      const { generateMedicalSummaryPdf, loadMedicalSummaryFont } = await import("@/lib/pdf");
-      const font = await loadMedicalSummaryFont();
+      const { generateMedicalSummaryPdf, loadMedicalSummaryFont, medicalSummaryNeedsUnicodeFont } = await import("@/lib/pdf");
       const pdfLocale = canonicalLanguage(locale) ?? DEFAULT_LANGUAGE;
       const pdfDate = (value: Parameters<typeof formatClinicalDate>[0], zone?: string | null, fallback = "—") => formatClinicalDate(value, zone, fallback, pdfLocale);
       const pdfDateTime = (value: Parameters<typeof formatClinicalDateTime>[0], zone?: string | null) => formatClinicalDateTime(value, zone, "—", pdfLocale);
       const pdfLabel = (key: SummaryLabel, values?: Record<string, string | number>) => summaryText(pdfLocale, key, values);
+      // English summaries can stay on jsPDF's compact built-in font when the
+      // record contains only Western-1252 text. Translated labels themselves
+      // are Unicode, so non-English summaries still opt into Noto Sans.
+      const needsUnicodeFont = pdfLocale !== "en" || medicalSummaryNeedsUnicodeFont({
+        practiceName: recordsPracticeName,
+        patient: patientData,
+        problems,
+        vaccinations,
+        soapNotes,
+        prescriptions,
+        chartNotes: chartNotesResult,
+      });
+      const font = needsUnicodeFont ? await loadMedicalSummaryFont() : null;
 
       generateMedicalSummaryPdf({
         locale: pdfLocale,

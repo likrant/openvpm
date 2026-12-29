@@ -547,6 +547,16 @@ export async function loadMedicalSummaryFont(): Promise<MedicalSummaryFonts | nu
   }
 }
 
+/** Whether any value that will be written to a summary needs the Unicode font. */
+export function medicalSummaryNeedsUnicodeFont(value: unknown): boolean {
+  if (typeof value === "string") return builtInFontLacks(value);
+  if (Array.isArray(value)) return value.some(medicalSummaryNeedsUnicodeFont);
+  if (!value || typeof value !== "object") return false;
+  return Object.values(value as Record<string, unknown>).some(
+    medicalSummaryNeedsUnicodeFont,
+  );
+}
+
 export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
   const doc = createPdf();
   const locale = data.locale ?? "en";
