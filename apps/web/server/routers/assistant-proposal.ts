@@ -1,4 +1,4 @@
-import { auditMeaning } from "@/lib/assistant/meaning";
+import { auditMeaning, evidenceParts } from "@/lib/assistant/meaning";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -188,14 +188,7 @@ export const propose = procedure
                     })),
                   }),
                 },
-                ...files.flatMap((f, i) => [
-                  { type: "text" as const, text: "File " + (i + 1) },
-                  {
-                    type: "file" as const,
-                    data: f.body,
-                    mediaType: f.mimeType,
-                  },
-                ]),
+                ...evidenceParts(files),
               ],
             },
           ],
@@ -230,6 +223,7 @@ export const propose = procedure
               }))
             : [{ reply: plan.reply }],
           abortSignal,
+          files,
         ),
     );
     await recordUsageEvent(
