@@ -217,6 +217,11 @@ CREATE TABLE "assistant_threads" (
 	CONSTRAINT "assistant_threads_appointment_id_check" CHECK ("assistant_threads"."appointment_id" is null or "assistant_threads"."patient_id" is not null)
 );
 --> statement-breakpoint
+-- Composite foreign keys below require these unique indexes first.
+CREATE UNIQUE INDEX "assistant_artifacts_practice_thread_id_uq" ON "assistant_artifacts" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_events_practice_thread_id_uq" ON "assistant_events" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_tasks_practice_thread_id_uq" ON "assistant_tasks" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_threads_practice_id_uq" ON "assistant_threads" USING btree ("practice_id","id");--> statement-breakpoint
 ALTER TABLE "assistant_registration_drafts" ADD CONSTRAINT "assistant_registration_drafts_practice_id_practices_id_fk" FOREIGN KEY ("practice_id") REFERENCES "public"."practices"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_registration_drafts" ADD CONSTRAINT "assistant_registration_drafts_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_registration_drafts" ADD CONSTRAINT "assistant_registration_creator_tenant_fk" FOREIGN KEY ("practice_id","created_by") REFERENCES "public"."users"("practice_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -268,12 +273,10 @@ CREATE UNIQUE INDEX "assistant_document_practice_id_uq" ON "assistant_document_d
 CREATE INDEX "assistant_document_creator_idx" ON "assistant_document_drafts" USING btree ("practice_id","created_by","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "assistant_chats_practice_id_uq" ON "assistant_chats" USING btree ("practice_id","id");--> statement-breakpoint
 CREATE INDEX "assistant_chats_creator_idx" ON "assistant_chats" USING btree ("practice_id","created_by","updated_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_artifacts_practice_thread_id_uq" ON "assistant_artifacts" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "assistant_artifacts_event_ordinal_uq" ON "assistant_artifacts" USING btree ("event_id","ordinal");--> statement-breakpoint
 CREATE UNIQUE INDEX "assistant_artifacts_practice_storage_key_uq" ON "assistant_artifacts" USING btree ("practice_id","storage_key") WHERE "assistant_artifacts"."storage_key" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_artifacts_practice_checksum_sha256_ix" ON "assistant_artifacts" USING btree ("practice_id","checksum_sha256");--> statement-breakpoint
 CREATE INDEX "assistant_artifacts_storage_status_expires_at_ix" ON "assistant_artifacts" USING btree ("storage_status","expires_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_events_practice_thread_id_uq" ON "assistant_events" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "assistant_events_thread_sequence_uq" ON "assistant_events" USING btree ("thread_id","sequence");--> statement-breakpoint
 CREATE INDEX "assistant_events_task_created_at_ix" ON "assistant_events" USING btree ("task_id","created_at") WHERE "assistant_events"."task_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_events_parent_event_ix" ON "assistant_events" USING btree ("parent_event_id") WHERE "assistant_events"."parent_event_id" IS NOT NULL;--> statement-breakpoint
@@ -290,13 +293,11 @@ CREATE INDEX "assistant_task_sources_task_task_revision_ix" ON "assistant_task_s
 CREATE INDEX "assistant_task_sources_artifact_ix" ON "assistant_task_sources" USING btree ("artifact_id") WHERE "assistant_task_sources"."artifact_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_task_sources_event_ix" ON "assistant_task_sources" USING btree ("event_id");--> statement-breakpoint
 CREATE INDEX "assistant_task_sources_file_ix" ON "assistant_task_sources" USING btree ("file_id") WHERE "assistant_task_sources"."file_id" IS NOT NULL;--> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_tasks_practice_thread_id_uq" ON "assistant_tasks" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
 CREATE INDEX "assistant_tasks_thread_sort_order_id_ix" ON "assistant_tasks" USING btree ("thread_id","sort_order","id");--> statement-breakpoint
 CREATE INDEX "assistant_tasks_thread_status_ix" ON "assistant_tasks" USING btree ("thread_id","status");--> statement-breakpoint
 CREATE INDEX "assistant_tasks_practice_patient_created_at_ix" ON "assistant_tasks" USING btree ("practice_id","patient_id","created_at") WHERE "assistant_tasks"."patient_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_tasks_practice_appointment_ix" ON "assistant_tasks" USING btree ("practice_id","appointment_id") WHERE "assistant_tasks"."appointment_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_tasks_expires_at_ix" ON "assistant_tasks" USING btree ("expires_at") WHERE "assistant_tasks"."expires_at" IS NOT NULL AND "assistant_tasks"."status" IN ('draft','blocked','needs_input','ready','approved','failed');--> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_threads_practice_id_uq" ON "assistant_threads" USING btree ("practice_id","id");--> statement-breakpoint
 CREATE INDEX "assistant_threads_practice_created_by_last_activity_at_ix" ON "assistant_threads" USING btree ("practice_id","created_by","last_activity_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "assistant_threads_practice_patient_ix" ON "assistant_threads" USING btree ("practice_id","patient_id") WHERE "assistant_threads"."patient_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_threads_practice_appointment_ix" ON "assistant_threads" USING btree ("practice_id","appointment_id") WHERE "assistant_threads"."appointment_id" IS NOT NULL;--> statement-breakpoint
