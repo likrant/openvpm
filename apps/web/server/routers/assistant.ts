@@ -202,38 +202,18 @@ export const assistantRouter = createRouter({
           scoped,
         );
         const proposal = identityReviewRequired ? clearCombinedIdentity(rawProposal) : rawProposal;
-        if (proposal.clinical)
-          proposal.clinical =
-            identityReviewRequired || documentChat ? [] : reviewActions(proposal.clinical, input.text || "").slice(0,proposal.clinical.length);
-        const suggestedNavigation = input.text
-          ? authorizeVoiceCommand(
-              proposal.navigation,
-              ctx.user.role,
-              input.context ?? "other",
-              input.files.length > 0,
-              input.text,
-            )
+        const actions = identityReviewRequired || documentChat ? [] : proposal.clinical ?? [];
+        // Never prefill from a document, an unresolved identity or a mixed clinical request.
+        const candidate = !actions.length && !identityReviewRequired && !input.files.length &&
+          proposal.navigation?.kind !== "none" ? proposal.navigation : null;
+        const candidates = candidate ? [candidate] : actions;
+        const audit = input.text && candidates.length
+          ? await auditMeaning("actions", input.text, candidates) : null;
+        if (proposal.clinical) proposal.clinical = reviewActions(actions, input.text ?? "", audit?.supported);
+        const navigation = candidate && audit?.supported[0]
+          ? authorizeVoiceCommand(candidate, ctx.user.role, input.context ?? "other", input.files.length > 0,
+              input.text, audit.supported[0])
           : null;
-        const actions = proposal.clinical ?? [];
-        const candidates = suggestedNavigation ? [...actions,suggestedNavigation] : actions;
-        const audit=candidates.length ? await auditMeaning("actions", input.text ?? "",candidates) : null;
-        if(proposal.clinical) proposal.clinical=actions.map((action,i)=>audit?.supported[i] || action.status==="cancelled" ? action : {...action,status:"uncertain",dosage:null,frequency:null});
-        // Never prefill a client or patient from a conversation containing
-        // multiple potentially unrelated source documents.
-        const navigation = !audit?.supported[actions.length] || proposal.clinical?.length
-          ? null
-          : identityReviewRequired &&
-              suggestedNavigation &&
-              [
-                "client_new",
-                "patient_new",
-                "fill_client",
-                "fill_patient",
-                "record_new",
-                "record_fill",
-              ].includes(suggestedNavigation.kind)
-            ? null
-            : suggestedNavigation;
         const documents = proposal.documents.map((document) => ({
           ...document,
           destination: documentDestination(document.type),

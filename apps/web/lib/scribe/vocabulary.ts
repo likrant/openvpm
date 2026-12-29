@@ -55,7 +55,7 @@ export function buildScribeVocabulary(names: readonly string[]): string[] {
   return terms;
 }
 
-// Opt-in deployment setting. Only spelling hints, never abbreviation expansion.
+// Opt-in deployment setting. Single spelling tokens only. These are untrusted data, never instructions.
 export function clinicHints(practiceId: string, raw?: string): string[] {
   if (!raw || raw.length > 65536) return [];
   try {
@@ -65,7 +65,7 @@ export function clinicHints(practiceId: string, raw?: string): string[] {
     if (!Array.isArray(hints)) return [];
     return hints.filter((hint): hint is string => typeof hint === "string" &&
       /^[\p{L}][\p{L}'’-]{2,31}$/u.test(hint) &&
-      !/^(?:administer|give|inject|ignore|prescribe|введи|признач|дати|дать|назначить)$/iu.test(hint)).slice(0, 20);
+      hint.normalize("NFC") === hint).slice(0, 20);
   } catch { return []; }
 }
 

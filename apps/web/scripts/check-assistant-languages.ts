@@ -28,9 +28,38 @@ async function main() {
     const review = await auditMeaning("tasks", source, [{ kind: "prescription.create", action: "add" }]);
     assert.deepEqual(review.supported, [false], source);
   }
-  console.log("Passed 16 clinical assertions, 8 selections and 5 prohibited commands.");
+  const reversals = [
+    ["Мазок узяли, відповіді ще нема.", "Отит"],
+    ["Catheter placed", "IV catheter"],
+    ["Test-E", "Test-E orally"],
+    ["Мазок", "Цитологія"],
+    ["Flush planned", "Nasal flush performed"],
+    ["9:00 if it’s free", "Booked at 9:00"],
+    ["9:00, якщо вільно", "Записано на 9:00"],
+    ["4.2 kg, sorry, 4.7 kg", "4.2 kg"],
+    ["2 ml, correction, 3 ml", "2 ml"],
+    ["Holding off on drops.", "Start drops tomorrow"],
+    ["Краплі поки не призначаю.", "Призначимо краплі"],
+
+    ["Were drops given? No.", "Drops given."],
+    ["Any vomiting since Tuesday? No.", "Vomiting reported."],
+    ["Example-A cancelled and Example-B cancelled.", "Give Example-B"],
+    ["Has anyone put drops in the ear at home? No. Scratching started on the way home.", "Drops were given."],
+    ["Вчора провели УЗД. Сьогодні не потрібно.", "УЗД проведено сьогодні."],
+    ["We performed an exam. Wrong patient.", "Exam performed on this patient."],
+    ["Дать Test-D. Передумал.", "Дать Test-D."],
+  ] as const;
+  for (const [source, claim] of reversals) {
+    const review = await auditMeaning("note", source, [{ text: claim }]);
+    assert.deepEqual(review.supported, [false], source);
+  }
+  console.log(
+    "Passed 16 clinical assertions, 8 selections, 5 prohibited commands and",
+    reversals.length,
+    "adversarial cases.",
+  );
 }
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.name : "Failed");
+  console.error(error instanceof assert.AssertionError ? error.message : "Provider check failed");
   process.exitCode = 1;
 });

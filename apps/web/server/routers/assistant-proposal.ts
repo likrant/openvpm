@@ -20,7 +20,7 @@ import {
   configuredModelId,
   thinkingProviderOptions,
 } from "@/lib/agent/runner";
-import { reviewGeneration } from "@/lib/assistant/review-generation";
+import { EvidenceConflict, reviewGeneration } from "@/lib/assistant/review-generation";
 import { recordUsageEvent } from "@/lib/billing/usage";
 import { assertMayCallProvider, recordScribeAudit } from "@/lib/scribe/guards";
 import { assistantModel } from "@/lib/assistant/model-policy";
@@ -225,7 +225,12 @@ export const propose = procedure
           abortSignal,
           files,
         ),
-    );
+    ).catch(error=>{
+      if(error instanceof EvidenceConflict || error instanceof TranscriptEvidenceError){
+        throw new TRPCError({code:"BAD_REQUEST",message:"Cannot verify this plan. Clarify the requested actions and sources."});
+      }
+      throw error;
+    });
     await recordUsageEvent(
       ctx.db,
       {

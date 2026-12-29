@@ -81,6 +81,7 @@ import {
   isScribeAudioConfigured,
   SCRIBE_PREVIOUS_TAIL_MAX_LENGTH,
   ScribeAudioUnsupportedError,
+  speechServerUrl,
   transcribeScribeSegment,
 } from "@/lib/scribe/transcribe";
 
@@ -275,7 +276,7 @@ export const scribeRouter = createRouter({
             previousTail: input.previousTail,
             patientName: input.patientName,
             species: input.species,
-            vocabulary: await loadScribeVocabulary(ctx.db, ctx.practiceId),
+            vocabulary: speechServerUrl() ? await loadScribeVocabulary(ctx.db, ctx.practiceId) : undefined,
           },
           { onUsage: (usage) => (model = usage) },
         );
