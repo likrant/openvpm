@@ -7,7 +7,7 @@ export async function reviewGeneration<T>(
   generate: () => Promise<{ output: unknown; usage: LanguageModelUsage }>,
   review: (output: unknown) => T,
   retryable: (error: unknown) => boolean,
-  verify?: (value: T) => Promise<{ supported: boolean[]; usage: ReturnType<typeof modelUsageFromSdk> }>,
+  verify: (value: T) => Promise<{ supported: boolean[]; usage: ReturnType<typeof modelUsageFromSdk> }>,
 ) {
   let usage: ReturnType<typeof modelUsageFromSdk> | undefined;
   async function attempt() {
@@ -15,11 +15,9 @@ export async function reviewGeneration<T>(
     const cost = modelUsageFromSdk(modelId, response.usage);
     usage = usage ? addModelUsage(usage, cost) : cost;
     const value = review(response.output);
-    if (verify) {
-      const audit = await verify(value);
-      usage = addModelUsage(usage, audit.usage);
-      if (!audit.supported.length || !audit.supported.every(Boolean)) throw new EvidenceConflict();
-    }
+    const audit = await verify(value);
+    usage = addModelUsage(usage, audit.usage);
+    if (!audit.supported.length || !audit.supported.every(Boolean)) throw new EvidenceConflict();
     return { value, usage };
   }
   try {
