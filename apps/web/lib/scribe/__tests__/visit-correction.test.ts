@@ -48,3 +48,5 @@ describe("owner summary", () => {
     await expect(proposeOwnerSummary("test plan", "uk")).rejects.toThrow();
   });
 });
+
+vi.mock("@/lib/assistant/meaning",()=>({auditMeaning:async (_kind:string,_source:string,items:unknown[])=>({supported:items.map(()=>true),usage:{}})}));

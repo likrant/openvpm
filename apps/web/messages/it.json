@@ -6574,6 +6574,8 @@
     "leave": "Uscire e perdere la bozza non confermata?"
   },
   "floatingAssistant": {
+    "speechLanguage": "Lingua parlata",
+    "speechAuto": "Rilevamento automatico",
     "docDiscard": "Elimina la revisione del documento",
     "docDiscardConfirm": "Eliminare la revisione del documento e le modifiche non confermate?",
     "docPendingNotice": "Nell’assistente c’è una revisione del documento incompleta. Verifica il paziente prima di completare la visita.",

@@ -1,3 +1,4 @@
+import {auditMeaning} from "@/lib/assistant/meaning";
 import { assistantModel } from "@/lib/assistant/model-policy";
 import { assistantPrompt, attachedDocumentRequest, documentLabel } from "@/lib/assistant/prompts";
 import { reviewActions } from "@/lib/assistant/clinical-actions";
@@ -6,7 +7,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createRouter, protectedProcedure, requireFeature, requireRole } from "../trpc";
 import { configuredModel, configuredModelId, thinkingProviderOptions } from "@/lib/agent/runner";
-import { modelUsageFromSdk } from "@/lib/ai/model-usage";
+import { addModelUsage,modelUsageFromSdk } from "@/lib/ai/model-usage";
 import { recordUsageEvent } from "@/lib/billing/usage";
 import { assertMayCallProvider, recordScribeAudit } from "@/lib/scribe/guards";
 import {
@@ -203,7 +204,7 @@ export const assistantRouter = createRouter({
         const proposal = identityReviewRequired ? clearCombinedIdentity(rawProposal) : rawProposal;
         if (proposal.clinical)
           proposal.clinical =
-            identityReviewRequired || documentChat ? [] : reviewActions(proposal.clinical, input.text || "");
+            identityReviewRequired || documentChat ? [] : reviewActions(proposal.clinical, input.text || "").slice(0,proposal.clinical.length);
         const suggestedNavigation = input.text
           ? authorizeVoiceCommand(
               proposal.navigation,
@@ -213,9 +214,13 @@ export const assistantRouter = createRouter({
               input.text,
             )
           : null;
+        const actions = proposal.clinical ?? [];
+        const candidates = suggestedNavigation ? [...actions,suggestedNavigation] : actions;
+        const audit=candidates.length ? await auditMeaning("actions", input.text ?? "",candidates) : null;
+        if(proposal.clinical) proposal.clinical=actions.map((action,i)=>audit?.supported[i] || action.status==="cancelled" ? action : {...action,status:"uncertain",dosage:null,frequency:null});
         // Never prefill a client or patient from a conversation containing
         // multiple potentially unrelated source documents.
-        const navigation = proposal.clinical?.length
+        const navigation = !audit?.supported[actions.length] || proposal.clinical?.length
           ? null
           : identityReviewRequired &&
               suggestedNavigation &&
@@ -239,7 +244,7 @@ export const assistantRouter = createRouter({
             practiceId: ctx.practiceId,
             feature: "agent",
             sourceKey: `assistant:${randomUUID()}`,
-            model: modelUsageFromSdk(modelId, result.usage),
+            model: audit ? addModelUsage(modelUsageFromSdk(modelId,result.usage),audit.usage):modelUsageFromSdk(modelId,result.usage),
           },
           { afterCommit: ctx.postCommitEffect },
         );

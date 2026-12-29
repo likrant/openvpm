@@ -6,7 +6,7 @@ import { soapDraftSchema, SOAP_DRAFT_EXAMPLE, SoapDraftUnavailableError } from "
 export function transcriptSpans(transcript: string) {
   return transcript
     .trim()
-    .split(/(?:\r?\n)+|(?<=[.!?;])\s+/u)
+    .split(/(?:\r?\n)+|(?<=[.!?;])\s+|(?<=[。！？])/u)
     .map((s) => s.trim())
     .filter(Boolean);
 }

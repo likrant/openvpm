@@ -1,11 +1,14 @@
-import { noteFormat, noteEvidence, drugSpelling, noteLanguage, evidenceExample } from "../assistant/prompts/visit-soap";
+import { auditMeaning } from "../assistant/meaning";
+import {
+  noteFormat,
+  noteEvidence,
+  drugSpelling,
+  noteLanguage,
+  evidenceExample,
+} from "../assistant/prompts/visit-soap";
 import { numberedNote, reviewNote, transcriptSpans } from "./source-review";
 import { Output, generateText } from "ai";
-import {
-  configuredModel,
-  configuredModelId,
-  thinkingProviderOptions,
-} from "@/lib/agent/runner";
+import { configuredModel, configuredModelId, thinkingProviderOptions } from "@/lib/agent/runner";
 import { reviewGeneration } from "../assistant/review-generation";
 import {
   SoapDraftUnavailableError,
@@ -56,10 +59,7 @@ export function buildScribePrompt(input: ScribeDraftInput): string {
   const species = input.species?.trim();
   if (input.chart) {
     prompt += "\nChart details on file (background, not today's findings):\n";
-    prompt += buildSoapChartContextBlock(
-      input.chart,
-      "Latest vitals on file (may be from an earlier visit)",
-    );
+    prompt += buildSoapChartContextBlock(input.chart, "Latest vitals on file (may be from an earlier visit)");
   } else if (patientName || species) {
     prompt += "\nPatient, as entered by the clinician:\n";
     if (patientName) prompt += `Name: ${patientName}\n`;
@@ -72,9 +72,9 @@ export function buildScribePrompt(input: ScribeDraftInput): string {
   prompt += `\nReference list of drug and product names, for spelling only:\n${names.join(", ")}\n`;
   // The transcript sits between triple quotes; anything spoken that would
   // close them early is flattened so it stays inside.
-  const transcript = transcriptSpans(input.transcript).map((text, index) =>
-    "[" + (index + 1) + "] " + text.replace(/"{3,}/g, '"'),
-  ).join("\n");
+  const transcript = transcriptSpans(input.transcript)
+    .map((text, index) => "[" + (index + 1) + "] " + text.replace(/"{3,}/g, '"'))
+    .join("\n");
   prompt += `\nTranscript:\n"""\n${transcript}\n"""\n`;
   prompt += evidenceExample;
   return prompt;
@@ -91,16 +91,29 @@ export async function draftScribeNote(
 ): Promise<SoapDraft> {
   const modelId = configuredModelId();
   const abortSignal = AbortSignal.timeout(SCRIBE_DRAFT_TIMEOUT_MS);
-  const result = await reviewGeneration(modelId, () => generateText({
-    model: configuredModel(),
-    output: Output.object({ schema: numberedNote }),
-    system: SCRIBE_SYSTEM_PROMPT,
-    prompt: buildScribePrompt(input),
-    maxOutputTokens: SCRIBE_MAX_OUTPUT_TOKENS,
-    abortSignal,
-    providerOptions: thinkingProviderOptions(modelId, "low"),
-  }), output => reviewNote(output, input.transcript),
-    error => error instanceof SoapDraftUnavailableError,
+  const result = await reviewGeneration(
+    modelId,
+    () =>
+      generateText({
+        model: configuredModel(),
+        output: Output.object({ schema: numberedNote }),
+        system: SCRIBE_SYSTEM_PROMPT,
+        prompt: buildScribePrompt(input),
+        maxOutputTokens: SCRIBE_MAX_OUTPUT_TOKENS,
+        abortSignal,
+        providerOptions: thinkingProviderOptions(modelId, "low"),
+      }),
+    (output) => reviewNote(output, input.transcript),
+    (error) => error instanceof SoapDraftUnavailableError,
+    (note) =>
+      auditMeaning(
+        "note",
+        input.transcript,
+        Object.entries(note)
+          .filter(([, v]) => v.trim())
+          .map(([section, text]) => ({ section, text })),
+        abortSignal,
+      ),
   );
   options.onUsage?.(result.usage);
   return result.value;
