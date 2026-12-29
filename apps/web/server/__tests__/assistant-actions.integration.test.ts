@@ -324,18 +324,16 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       expect(savedNote.entityType).toBe("soap_draft");
       await owner`update assistant_operations set status='executing',result=null,entity_id=null where task_id=${firstDraft.taskId} and sequence=1`;
       await owner`update assistant_tasks set status='executing',output=null where id=${firstDraft.taskId}`;
-      expect(
-        await api.reconcile({
-          threadId,
-          taskId: firstDraft.taskId,
-          revision: 1,
-          key: firstDraft.key,
-          hash: firstDraft.hash,
-        }),
-      ).toEqual(savedNote);
+      const pendingDraft = {threadId, taskId:firstDraft.taskId, revision:1, key:firstDraft.key, hash:firstDraft.hash};
+      expect(await api.reconcile(pendingDraft)).toEqual(savedNote);
 
       expect(await api.confirm(firstDraft)).toEqual(savedNote);
       await expect(api.confirm(staleDraft)).rejects.toThrow();
+      // A newer chart edit must never be treated as proof of the previous revision.
+      await owner`update soap_notes set revision=revision+1 where appointment_id=${appointmentId}`;
+      await owner`update assistant_operations set status='executing',result=null,entity_id=null where task_id=${firstDraft.taskId} and sequence=1`;
+      await owner`update assistant_tasks set status='executing',output=null where id=${firstDraft.taskId}`;
+      expect(await api.reconcile(pendingDraft)).toMatchObject({status:"reconciling"});
       const rx = {
         kind: "prescription.create" as const,
         patientId,

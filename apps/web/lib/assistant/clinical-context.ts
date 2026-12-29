@@ -18,3 +18,39 @@ export function numericText(text: string) {
     })
     .replace(/(\d)[,٫](?=\d)/gu, "$1.");
 }
+
+// Canonicalize spelling only. Never infer units or convert clinical values.
+const units = new Map([
+  ["ммоль", "mmol"],
+  ["мкг", "mcg"],
+  ["µg", "mcg"],
+  ["μg", "mcg"],
+  ["мл", "ml"],
+  ["кг", "kg"],
+  ["kilograms", "kg"],
+  ["kilogram", "kg"],
+  ["мг", "mg"],
+  ["г", "g"],
+  ["л", "l"],
+  ["дл", "dl"],
+  ["см", "cm"],
+  ["мм", "mm"],
+]);
+export function canonicalUnit(unit: string) {
+  return unit
+    .toLowerCase()
+    .split("/")
+    .map((part) => part.trim())
+    .map((part) => units.get(part) ?? part)
+    .join("/");
+}
+export function measurements(value: string) {
+  const pattern =
+    /(?<![\p{L}\d.,])([+-]?\d+(?:\.\d+)?)\s*(mmol|ммоль|mcg|мкг|[µμ]g|kilograms?|[km]g|[км]г|[md]l|[мд]л|[cm]m|[см]м|[glгл]|%|°[cfс])(?:\s*\/\s*(kg|кг|[mdмд]?[lл]))?(?![\p{L}/])/gu;
+
+  return Array.from(numericText(value).toLowerCase().matchAll(pattern), ([raw, amount, unit, per]) => ({
+    raw,
+    value: Number(amount),
+    unit: canonicalUnit(per ? unit + "/" + per : unit!),
+  }));
+}

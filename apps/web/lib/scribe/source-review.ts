@@ -1,4 +1,4 @@
-import { numericText, sourceSentences as transcriptSpans } from "../assistant/clinical-context";
+import { measurements, sourceSentences as transcriptSpans } from "../assistant/clinical-context";
 import { z } from "zod";
 import { soapDraftSchema, SOAP_DRAFT_EXAMPLE, SoapDraftUnavailableError } from "@/lib/ai/soap-draft";
 
@@ -35,34 +35,6 @@ const normalize = (text: string) =>
     .replace(/(\d),(\d)/g, "$1.$2")
     .replace(/\s+/g, " ")
     .trim();
-// Canonicalize spelling only. Never infer units or convert clinical values.
-const units = new Map([
-  ["ммоль", "mmol"],
-  ["мкг", "mcg"],
-  ["µg", "mcg"],
-  ["μg", "mcg"],
-  ["мл", "ml"],
-  ["кг", "kg"],
-  ["kilograms", "kg"],
-  ["kilogram", "kg"],
-  ["мг", "mg"],
-  ["г", "g"],
-  ["л", "l"],
-  ["дл", "dl"],
-  ["см", "cm"],
-  ["мм", "mm"],
-]);
-function measurements(value: string) {
-  const pattern =
-    /(?<![\p{L}\d.,])([+-]?\d+(?:\.\d+)?)\s*(mmol|ммоль|mcg|мкг|[µμ]g|kilograms?|[km]g|[км]г|[md]l|[мд]л|[cm]m|[см]м|[glгл]|%|°[cfс])(?:\s*\/\s*(kg|кг|[mdмд]?[lл]))?(?![\p{L}/])/gu;
-
-  return Array.from(numericText(value).toLowerCase().matchAll(pattern), ([raw, amount, unit, per]) => ({
-    raw,
-    value: Number(amount),
-    unit: [units.get(unit!) ?? unit, per && (units.get(per) ?? per)].join(":"),
-  }));
-}
-
 // Language-independent checks complement the mandatory full-source semantic review.
 export function checkSource(text: string, source: string) {
   const given = measurements(source);
