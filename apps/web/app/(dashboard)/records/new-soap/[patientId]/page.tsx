@@ -31,13 +31,16 @@ import { toast } from "sonner";
 import {
   hasSoapContent,
   normalizeSoapSection,
+  soapLengthMessage,
   soapSectionText,
 } from "@/lib/records/soap-content";
 import {
   SOAP_NOTE_TEMPLATES,
   applySoapTemplateToSections,
   getSoapTemplateById,
+  hasUnresolvedScribeReviewMarkers,
   hasUnresolvedSoapTemplatePrompts,
+  SCRIBE_REVIEW_MARKER_MESSAGE,
 } from "@/lib/records/soap-templates";
 import {
   guardedSoapNavigationDestination,
@@ -167,7 +170,21 @@ export default function NewSoapNotePage() {
     assessment,
     plan,
   });
-  const canSubmit = canSave && !hasTemplatePrompts;
+  // Scribe marks what it could not settle; each must be resolved first.
+  const hasReviewMarkers = hasUnresolvedScribeReviewMarkers({
+    subjective,
+    objective,
+    assessment,
+    plan,
+  });
+  const tooLong = soapLengthMessage({
+    subjective,
+    objective,
+    assessment,
+    plan,
+  });
+  const canSubmit =
+    canSave && !hasTemplatePrompts && !hasReviewMarkers && !tooLong;
   const selectedTemplate = getSoapTemplateById(selectedTemplateId);
 
   const {
@@ -326,9 +343,10 @@ export default function NewSoapNotePage() {
         } else {
           setSaveState("error");
           toast.error(
-            error instanceof Error
-              ? error.message
-              : tr("sOAPDraftCouldNotBeSaved"),
+            soapLengthMessage(sections) ??
+              (error instanceof Error
+                ? error.message
+                : tr("sOAPDraftCouldNotBeSaved")),
           );
         }
         return null;
@@ -456,6 +474,10 @@ export default function NewSoapNotePage() {
     }
     if (hasTemplatePrompts) {
       toast.error(tr("replaceOrDeleteEveryDraftPromptBefore"));
+      return;
+    }
+    if (hasReviewMarkers) {
+      toast.error(SCRIBE_REVIEW_MARKER_MESSAGE);
       return;
     }
     const saved = await persistDraft();
@@ -959,6 +981,7 @@ export default function NewSoapNotePage() {
         {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere ? (
           <VisitScribePanel
             appointmentId={appointmentId}
+            patientId={params.patientId}
             noteHasText={canSave}
             onDraft={applyAiDraft}
             disabled={!isOnline}
@@ -1114,6 +1137,15 @@ export default function NewSoapNotePage() {
           >
             {tr("thisDraftStillContainsTemplatePromptsReplace")}
           </div>
+        ) : hasReviewMarkers ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+          >
+            Scribe marked what it could not confirm. Fill in each [add], check
+            each [confirm] against the visit, and replace each [inaudible],
+            then remove the marker.
+          </div>
         ) : null}
 
         <div
@@ -1204,6 +1236,14 @@ export default function NewSoapNotePage() {
           ) : hasTemplatePrompts ? (
             <p className="text-sm text-amber-700 dark:text-amber-300">
               {tr("replaceOrDeleteEveryDraftPromptBefore2")}
+            </p>
+          ) : hasReviewMarkers ? (
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              {SCRIBE_REVIEW_MARKER_MESSAGE}
+            </p>
+          ) : tooLong ? (
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              {tooLong}
             </p>
           ) : null}
           <Button

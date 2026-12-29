@@ -4,6 +4,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { setLanguage, setPortalLanguage } from "@/i18n/actions";
+import { isLanguage } from "@/i18n/area-config";
+import { saveLanguage } from "@/i18n/saved-language";
 import { SUPPORTED_LANGUAGES } from "@/i18n/config";
 
 export function LanguageSwitcher({ compact = false, scope = "staff" }: { compact?: boolean; scope?: "staff" | "portal" } = {}) {
@@ -25,6 +27,7 @@ export function LanguageSwitcher({ compact = false, scope = "staff" }: { compact
     startTransition(async () => {
       try {
         await (scope === "portal" ? setPortalLanguage(next) : setLanguage(next));
+        if (scope === "staff" && isLanguage(next)) saveLanguage(next);
         router.refresh();
       } catch {
         setSelected(previous);
