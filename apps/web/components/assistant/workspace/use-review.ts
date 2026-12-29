@@ -1,6 +1,8 @@
+import { useClinical } from "./use-clinical";
+import { clinicalKind, isClinical } from "@/lib/assistant/clinical";
 import { isImport, isImportKind } from "@/lib/assistant/import-command";
 import { useImportReview } from "./use-import-review";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { PATIENT_SPECIES } from "@/lib/patients/species";
 import type { Command } from "@/server/assistant-action-handlers";
@@ -12,6 +14,7 @@ export function useReview(m: Workspace, card: Card) {
   const [open, setOpen] = useState(false),
     [ack, setAck] = useState(false);
   const patientSearch =
+    clinicalKind(card.kind) ||
     isImportKind(card) ||
     card.kind === "patient.find" ||
     card.kind === "patient.update" ||
@@ -27,10 +30,22 @@ export function useReview(m: Workspace, card: Card) {
   const defaults = m.query.data?.defaults;
   const suggestion = patientSearch ? defaults?.patientId : defaults?.clientId;
   const schedule = useSchedule(card, selection, open);
+  const clinical = useClinical(card, selection, open);
   const document = useImportReview(m, card, selection, open);
   const reserve = trpc.assistantActions.reserveImport.useMutation(),
     utils = trpc.useUtils();
   const [preview, setPreview] = useState<Preview>();
+  useEffect(() => {
+    if (!preview) return;
+    const timeout = setTimeout(
+      () => {
+        setAck(false);
+        setPreview(undefined);
+      },
+      Math.max(0, preview.until - Date.now()),
+    );
+    return () => clearTimeout(timeout);
+  }, [preview]);
   const [values, setValues] = useState({
     firstName: "",
     lastName: "",
@@ -51,6 +66,10 @@ export function useReview(m: Workspace, card: Card) {
     setValues({ ...values, [key]: value });
   function build(): Command | undefined {
     switch (card.kind) {
+      case "soap.prepare":
+      case "soap.update":
+      case "prescription.create":
+        return clinical.command;
       case "document.attach":
       case "laboratory.import":
         return document.command;
@@ -151,6 +170,11 @@ export function useReview(m: Workspace, card: Card) {
       setPreview(undefined);
       setOpen(false);
       setAck(false);
+      if (isClinical(preview.command))
+        await Promise.all([
+          utils.records.invalidate(),
+          utils.encounters.invalidate(),
+        ]);
       if (isImport(preview.command))
         await Promise.all([
           utils.assistantDocuments.reports.invalidate(),
@@ -180,14 +204,17 @@ export function useReview(m: Workspace, card: Card) {
     boundPatient,
     patientSearch,
     schedule,
+    clinical,
     document,
     setSelection: (id: string) => {
+      clinical.select("");
       document.reset();
       schedule.choose("");
       setSelection(id);
     },
     query,
     changeQuery: (q: string) => {
+      clinical.select("");
       document.reset();
       setQuery(q);
       schedule.choose("");

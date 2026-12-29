@@ -1,0 +1,104 @@
+import { useState } from "react";
+import { useLocale } from "next-intl";
+import { skipToken } from "@tanstack/react-query";
+import { trpc } from "@/lib/trpc";
+import { scribeLanguageForTag } from "@/lib/scribe/language";
+import {
+  clinicalKind,
+  soapCommand,
+  prescriptionCommand,
+  sections,
+} from "@/lib/assistant/clinical";
+import { fields, type Card } from "./model";
+
+const blank = { subjective: "", objective: "", assessment: "", plan: "" };
+const emptyRx = {
+  medicationName: "",
+  dosage: "",
+  frequency: "",
+  startDate: "",
+  endDate: "",
+  instructions: "",
+};
+export function useClinical(card: Card, patientId: string, open: boolean) {
+  const active = clinicalKind(card.kind);
+  const language = scribeLanguageForTag(useLocale());
+  const prescribing = card.kind === "prescription.create";
+  const [choice, choose] = useState("");
+  const [edited, setEdited] = useState<
+    typeof blank & { expectedRevision: number; noteId?: string }
+  >();
+  const [rx, setRx] = useState(emptyRx);
+  const visits = trpc.appointments.listByPatient.useQuery(
+    active && open && patientId ? { patientId, limit: 100 } : skipToken,
+  );
+  const options = visits.data?.filter(
+    (v) =>
+      v.status === "in_exam" &&
+      (!card.appointmentId || card.appointmentId === v.id),
+  );
+  const appointmentId = options?.find(
+    (v) => v.id === (card.appointmentId || choice),
+  )?.id;
+  const current = trpc.records.getSoapDraft.useQuery(
+    appointmentId && !prescribing ? { patientId, appointmentId } : skipToken,
+  );
+  const scribe = trpc.scribe.draftFromTranscript.useMutation();
+  const transcript = fields(card.input)
+    .filter((row) => row.file === null)
+    .map((row) => row.quote)
+    .join("\n");
+  const base = current.data;
+  const note = edited ?? {
+    subjective: base?.subjective ?? "",
+    objective: base?.objective ?? "",
+    assessment: base?.assessment ?? "",
+    plan: base?.plan ?? "",
+    noteId: base?.id,
+    expectedRevision: base?.revision ?? 0,
+  };
+  const target = { patientId, appointmentId, kind: card.kind };
+  const parsed = prescribing
+    ? prescriptionCommand.safeParse({
+        ...target,
+        ...rx,
+        endDate: rx.endDate || undefined,
+      })
+    : current.isSuccess && edited
+      ? soapCommand.safeParse({ ...target, ...note })
+      : undefined;
+  function select(id: string) {
+    choose(id);
+    setEdited(undefined);
+    setRx(emptyRx);
+    scribe.reset();
+  }
+  return {
+    active,
+    prescribing,
+    options,
+    appointmentId,
+    select,
+    note,
+    rx,
+    loaded: current.isSuccess,
+    failed: current.isError || scribe.isError,
+    command: parsed?.success ? parsed.data : undefined,
+    change: (k: keyof typeof blank, text: string) =>
+      setEdited({ ...note, [k]: text }),
+    set: (k: keyof typeof emptyRx, text: string) => setRx({ ...rx, [k]: text }),
+    transcript,
+    propose: () => scribe.mutate({ transcript, language }),
+    pending: scribe.isPending,
+    proposal: scribe.data,
+    apply: () => {
+      const p = scribe.data;
+      if (!p) return;
+      const next = { ...note };
+      for (const k of sections)
+        if (p[k]) next[k] = [note[k], p[k]].filter(Boolean).join("\n");
+      setEdited(next);
+      scribe.reset();
+    },
+  };
+}

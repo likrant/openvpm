@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, ne } from "drizzle-orm";
+import { sql, and, eq, inArray, isNull, lt, ne } from "drizzle-orm";
 import { files, assistantChats, assistantDocumentDrafts, assistantRegistrationDrafts } from "@openpims/db";
 import type { Database } from "@openpims/db/client";
 import { assistantTasks } from "@openpims/db";
@@ -55,8 +55,8 @@ export async function purgeExpiredAssistantRegistrations(db: Database, now = new
     .where(
       and(
         lt(assistantTasks.expiresAt, now),
-        eq(assistantTasks.status, "ready"),
-        inArray(assistantTasks.kind, ["document.attach", "laboratory.import"]),
+        inArray(assistantTasks.status, ["draft", "ready", "approved", "blocked", "needs_input", "failed", "rejected", "superseded"]),
+        sql`not exists (select 1 from assistant_operations o where o.task_id=${assistantTasks.id} and o.status in ('pending','executing','reconciling'))`,
       ),
     )
     .limit(100)
@@ -65,7 +65,7 @@ export async function purgeExpiredAssistantRegistrations(db: Database, now = new
   if (expired.length)
     await db
       .update(assistantTasks)
-      .set({ status: "expired", expectedVersion: null, updatedAt: now })
+      .set({ status: "expired", title: "Expired", input: {}, validation: null, expectedVersion: null, updatedAt: now })
       .where(
         inArray(
           assistantTasks.id,
@@ -87,5 +87,28 @@ export async function purgeExpiredAssistantChats(db: Database, now = new Date())
     .delete(assistantChats)
     .where(lt(assistantChats.expiresAt, now))
     .returning({ id: assistantChats.id });
-  return rows.length;
+  // Keep the audit graph, promoted chart data and immutable receipts. Only
+  // retire a conversation when no effect still needs its evidence.
+  const retired = await db.execute(sql`
+    with due as (
+      select id from assistant_threads t
+      where expires_at <= ${now.toISOString()}::timestamptz and status <> 'expired'
+        and not exists (select 1 from assistant_operations o where o.thread_id=t.id
+          and o.status in ('pending','executing','reconciling'))
+        and not exists (select 1 from assistant_tasks a where a.thread_id=t.id
+          and a.status in ('ready','executing','reconciling'))
+      order by expires_at limit 20 for update skip locked
+    ), messages as (
+      update assistant_events set content=null, payload=null
+      where thread_id in (select id from due) and (content is not null or payload is not null)
+    ), evidence as (
+      update assistant_task_sources set locator=null where thread_id in (select id from due)
+    ), drafts as (
+      update assistant_tasks set title='Expired', input='{}', validation=null, expected_version=null
+      where thread_id in (select id from due)
+    )
+    update assistant_threads set title=null, context='{}', status='expired'
+    where id in (select id from due) returning id
+  `);
+  return rows.length + retired.length;
 }

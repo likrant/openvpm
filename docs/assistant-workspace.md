@@ -18,7 +18,7 @@ Booking uses the clinic timezone, active location and unassigned capacity from a
 
 ## Staff workspace (#41)
 
-Open Assistant workspace from the floating panel or visit /assistant. Start explicitly or choose an active conversation. The URL contains only the thread UUID. Reload reads the ordered timeline, current task sources, operations and attachment metadata. It never submits drafts, replays writes or sends a provider request. Unsent input and local review forms are not persisted. Reopen review after a reload.
+Open Assistant workspace from the floating shortcut or visit /assistant. Start explicitly or choose an active conversation. The URL contains only the thread UUID. Reload reads the ordered timeline, current task sources, operations and attachment metadata. It never submits drafts, replays writes or sends a provider request. Unsent input and local review forms are not persisted. Reopen review after a reload.
 
 Select Correct task before typing or dictating a replacement. Review the transcript before sending. Apply draft changes only after checking the diff and affected tasks. Reject, defer and resume check both the thread and task versions. They revise pending dependents and clear previous approvals. Attachments open on demand. File promotion follows in #43. Check result reconciles a server receipt without re-execution.
 
@@ -50,8 +50,28 @@ Use a private S3 bucket or private filesystem root. Keep the provider, bucket an
 
 Integration test assistant-artifacts.integration.test.ts requires ASSISTANT_ARTIFACT_TEST=1 and a disposable migrated artifacts_test on loopback port 64807 with RLS, POSTGRES_PASSWORD and OPENPIMS_APP_DB_PASSWORD. The S3 fixture exercises the SDK against loopback only.
 
-The seven assistant tables are additive. Existing UI routes still use their legacy tables until the new handlers and views are ready. No legacy data is copied. The new proposal path creates independent tasks under a thread lock. Supply server-owned schemas and the authenticated staff context. Call lockedThread inside a protected procedure for existing threads. Set transaction-local app.assistant_actor_id from the authenticated user before thread creation or listing. Keep explicit ownership predicates even with RLS. Never use a database owner for application requests.
+## Schema prerequisites
+
+The seven assistant tables are additive. Compatibility routes for native views and prior reports retain their legacy tables. No legacy data is copied. The new proposal path creates independent tasks under a thread lock. Supply server-owned schemas and the authenticated staff context. Call lockedThread inside a protected procedure for existing threads. Set transaction-local app.assistant_actor_id from the authenticated user before thread creation or listing. Keep explicit ownership predicates even with RLS. Never use a database owner for application requests.
 
 Review the journal against the target environment first. The upstream journal through 0127 is identical on all branches. Fork migration 0128 creates the seven workspace tables and three compatibility tables still used by legacy routes. It includes their tenant policies and workspace triggers. No license migration or transfer is included. Before upgrading an existing deployment, run db:migrations:conformance in prefix mode. Stop on any mismatch. The SQL guard also rejects known earlier fork timestamps. Never edit ledger entries to force a match. Test the journal on disposable PostgreSQL 16, install db:rls, then run packages/db/test-assistant-workspace.sql as owner with ON_ERROR_STOP. The test switches to openpims_app and rolls back synthetic fixtures.
 
-Before a live rollout verify a restorable backup, RLS and the migration ledger. Roll back the application to the prior compatible image with the unused new tables intact. Preserve original files, old tables and receipts. No down migration, ledger edits or destructive cleanup. File staging, planner, execution and UI wiring follow in #38 through #45.
+## Rollback
+
+Before a live rollout verify a restorable backup, RLS and the migration ledger. Roll back the application to the prior compatible image with the unused new tables intact. Preserve original files, old tables and receipts. No down migration, ledger edits or destructive cleanup.
+
+## Clinical review (#44)
+
+Choose an active exam for the patient. Scribe receives only the quoted text for the selected task. Review its proposal before appending, edit the four sections and check the previous values before confirmation. Saving calls records.saveSoapDraft with the reviewed revision. Signing, clinical finalization and completion each stay in the native UI with their own checks. Opening a link never satisfies a dependency.
+
+Only external prescriptions are submitted here. Enter medication, dose, frequency and start date from the source. There is no stock deduction or automatic charge. Use the native prescription form for dispensing. The prescription creates a visit work item. Check reconciliation in the encounter before completion. Changes to the patient, exam, closeout revision, unresolved work or safety warnings require a new review. Native creation also verifies the warning digest. The receipt key is the prescription operation ID.
+
+## Retention and recovery (#45)
+
+Review tickets last at most ten minutes. Leaving a tab idle invalidates the review when its ticket expires. Refresh and review again. This does not delete drafts. Draft and staging expiry is capped at 24 hours, conversation expiry at 30 days from creation. Reads enforce expiry independently of job success. Staff workspaces require an authorized actor in the same practice. Never expose staff transcripts, previews or staging paths to the owner portal.
+
+Run the authenticated rate-limit-cleanup cron regularly. Each run retires up to 100 expired workspace drafts and redacts up to 20 expired conversations. The attachment loop attempts up to 50 deletions in five seconds. Check cron heartbeat, assistant alerts, overdue artifacts and cleanup_pending manifests separately. Repair provider access or the private mount, wait five minutes after a failed staging deletion and retry the job until the backlog drains. Use the native managed-file cleanup for retired pending manifests. Never remove an available original. Keep provider credentials and version support consistent during retries.
+
+Pending, executing and reconciling effects protect their evidence. Investigate these with the original operation key and native identity before releasing any reservation. Never replay a write to clear a backlog. After conversation expiry the thread is inaccessible. Receipts and chart reports persist independently. Verify by running cleanup twice and checking the managed original, staff reports and receipt count.
+
+On isolated PostgreSQL run test-assistant-workspace.sql and the five assistant integration suites serially with the #38 environment. For real S3 protocol coverage set ASSISTANT_S3_TEST=1 and start a disposable SeaweedFS mini server with bucket synthetic, access ID synthetic and secret synthetic-secret on loopback port 64808. Never point fixtures at production. The catalog test compares temporary Drizzle-derived definitions to migrated tables. The SQL test verifies isolation and indexed access on synthetic data and rolls back both fixtures.

@@ -452,6 +452,7 @@ const createPrescriptionInput = z
       PRESCRIPTION_INSTRUCTIONS_MAX_LENGTH,
     ),
     acknowledgeSafetyWarnings: z.boolean().default(false),
+    expectedWarningsHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   })
   .superRefine((input, ctx) => {
     if (
@@ -3161,6 +3162,16 @@ export const recordsRouter = createRouter({
           }
         }
 
+        if (
+          input.expectedWarningsHash &&
+          input.expectedWarningsHash !==
+            createHash("sha256").update(JSON.stringify(safety.warnings)).digest("hex")
+        ) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "Prescription warnings changed. Review safety again.",
+          });
+        }
         if (safety.requiresOverride && !input.acknowledgeSafetyWarnings) {
           throw new TRPCError({
             code: "PRECONDITION_FAILED",
@@ -3243,7 +3254,7 @@ export const recordsRouter = createRouter({
         return { rx: rx!, replayed: false as const };
       });
       if (!result.replayed) {
-        await dispatchWebhookEvent(ctx.practiceId, "prescription.created", {
+        const sendCreated = () => dispatchWebhookEvent(ctx.practiceId, "prescription.created", {
           id: result.rx.id,
           patientId: result.rx.patientId,
           appointmentId: result.rx.appointmentId,
@@ -3252,6 +3263,13 @@ export const recordsRouter = createRouter({
           productId: result.rx.productId,
           source: "dashboard",
         });
+        if (ctx.postCommitEffect) {
+          ctx.postCommitEffect(async () => {
+            await sendCreated();
+          });
+        } else {
+          await sendCreated();
+        }
       }
       return result.rx;
     }),

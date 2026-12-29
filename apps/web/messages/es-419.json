@@ -1,5 +1,9 @@
 {
   "workspace": {
+    "externalRx": "Receta externa sin descuento de inventario ni cargo automático. Para dispensar usa el formulario habitual.",
+    "draftOnly": "Guarda solo el borrador. Revisa y firma en la visita.",
+    "appendProposal": "Agregar propuesta",
+    "blockers": "Cargos por resolver",
     "noSlots": "No hay horarios disponibles para este día y duración.",
     "onlyChanges": "Completa solo los campos que quieras cambiar. Los campos vacíos no se modificarán.",
     "pending": "Pendiente",
