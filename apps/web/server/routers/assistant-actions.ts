@@ -1,3 +1,5 @@
+import { isClinical } from "@/lib/assistant/clinical";
+import { inspectClinical, commitClinical } from "../assistant-clinical";
 import { isImport } from "@/lib/assistant/import-command";
 import { inspectImport, commitImport } from "../assistant-import";
 import { reserveOriginal } from "./assistant-documents";
@@ -67,6 +69,7 @@ const review = z
     hash: z.string(),
     reviewer: uuid,
     matchesFound: z.boolean(),
+    closeoutRevision: z.number().int().nonnegative().optional(),
     uploadKey: uuid.optional(),
     command,
     until: z.number(),
@@ -292,6 +295,9 @@ async function inspect(
         uploadKey,
       )
     : undefined;
+  const clinical = isClinical(c)
+    ? await inspectClinical({ db, session }, task.practiceId, c)
+    : undefined;
   const hash = createHash("sha256")
     .update(
       JSON.stringify({
@@ -310,15 +316,21 @@ async function inspect(
         c,
         evidence,
         attachments,
+        clinical,
         document: document?.summary,
         dependencies,
         domain,
       }),
     )
     .digest("hex");
-  return { domain, hash, document };
+  return { domain, hash, document, clinical };
 }
-async function log(db: Database, task: Task, action: string) {
+async function log(
+  db: Database,
+  task: Task,
+  action: string,
+  payload?: Record<string, unknown>,
+) {
   if (action !== "preview") {
     const [last] = await db
       .select({ n: sql<number>`coalesce(max(${events.sequence}),0)` })
@@ -333,6 +345,7 @@ async function log(db: Database, task: Task, action: string) {
       actorType: "user",
       actorId: task.createdBy,
       eventType: "task." + action,
+      payload,
       expiresAt: task.expiresAt,
     });
   }
@@ -434,7 +447,7 @@ export const assistantActionsRouter = createRouter({
           isImport(input.command) && input.command.use.disposition === "attach"
             ? randomUUID()
             : undefined;
-        const { domain, hash, document } = await inspect(
+        const { domain, hash, document, clinical } = await inspect(
           db,
           task,
           input.command,
@@ -451,8 +464,12 @@ export const assistantActionsRouter = createRouter({
           command: input.command,
           key,
           hash,
+          closeoutRevision: clinical?.closeoutRevision,
           reviewer: ctx.user.id,
-          matchesFound: domain.matches.length > 0 || !!document?.summary.repeat,
+          matchesFound:
+            !!clinical?.warnings.length ||
+            domain.matches.length > 0 ||
+            !!document?.summary.repeat,
           uploadKey,
           until,
         });
@@ -464,6 +481,7 @@ export const assistantActionsRouter = createRouter({
         return {
           domain,
           until,
+          clinical,
           repeat: !!document?.summary.repeat,
           referenceName: document?.summary.reference?.name,
           command: input.command,
@@ -606,7 +624,25 @@ export const assistantActionsRouter = createRouter({
           )
           .returning();
         if (!claim) stale();
-        await log(db, task, "approved");
+        await log(db, task, "approved", {
+          reviewHash: v.hash,
+          acknowledged: input.acknowledgeMatches,
+          warningCount: check.clinical?.warnings.length,
+        });
+        if (isClinical(v.command)) {
+          if (!check.clinical || !check.domain.owner) stale();
+          const verified = await commitClinical(
+            { ...ctx, db },
+            v.command,
+            v.key,
+            check.clinical.warnings,
+          );
+          return complete(db, approved, claim, verified, {
+            clientId: check.domain.owner.id,
+            patientId: v.command.patientId,
+            appointmentId: v.command.appointmentId,
+          });
+        }
         if (isImport(v.command)) {
           if (!check.document || !check.domain.owner) stale();
           const verified = await commitImport(

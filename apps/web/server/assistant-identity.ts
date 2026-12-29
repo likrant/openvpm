@@ -1,3 +1,4 @@
+import { clinicalKind } from "@/lib/assistant/clinical";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   assistantTasks as tasks,
@@ -108,9 +109,13 @@ export async function publishIdentity(
       })
       .where(and(eq(tasks.id, child.id), eq(tasks.revision, child.revision)));
   }
-  // Registration uses paper evidence for extraction only. Other tasks may
+  // Registration and clinical drafting use paper evidence for extraction only. Other tasks may
   // independently retain an original through their own source rows.
-  if (parent.kind.startsWith("client.") || parent.kind.startsWith("patient.")) {
+  if (
+    clinicalKind(parent.kind) ||
+    parent.kind.startsWith("client.") ||
+    parent.kind.startsWith("patient.")
+  ) {
     await db
       .update(sources)
       .set({ disposition: "extract_only" })

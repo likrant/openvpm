@@ -1,5 +1,9 @@
 {
   "workspace": {
+    "externalRx": "Ricetta esterna senza scarico del magazzino o addebito automatico. Per la dispensazione usa il modulo standard.",
+    "draftOnly": "Salva solo la bozza. Verifica e firma nella visita.",
+    "appendProposal": "Aggiungi proposta",
+    "blockers": "Voci di fatturazione da risolvere",
     "noSlots": "Nessun orario libero per questo giorno e questa durata.",
     "onlyChanges": "Compila solo i campi da modificare. I campi vuoti restano invariati.",
     "pending": "In attesa",
