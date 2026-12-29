@@ -3,7 +3,7 @@
 | Task | Instructions | Contract or data |
 | --- | --- | --- |
 | Chat and navigation | assistant.ts | proposal.ts and voice-command.ts in the parent directory |
-| Reviewable task planning | planning.ts | plan.ts in the parent directory |
+| Reviewable task planning | planning.ts | Numbered transcript references resolved by plan.ts in the parent directory |
 | Clinical commands | voice-command.ts | clinical-actions.ts |
 | Documents | document-import.ts | handwrittenExample in proposal.ts |
 | Proposed corrections | visit-correction.ts | scribe/visit-correction.ts |

@@ -1,7 +1,7 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { z } from "zod";
-import { planSchema } from "@/lib/assistant/plan";
+import { kinds, planSchema } from "@/lib/assistant/plan";
 import { taskVersion } from "@/lib/assistant/workspace";
 
 type Api = inferRouterOutputs<AppRouter>;
@@ -11,21 +11,7 @@ export type Attachment = Api["assistantArtifacts"]["list"][number];
 export type Preview = Api["assistantActions"]["preview"];
 export type Target = Pick<Card, "id" | "revision" | "status" | "title">;
 export type Selection = Target | null;
-export const supported = [
-  "soap.prepare",
-  "soap.update",
-  "prescription.create",
-  "document.attach",
-  "laboratory.import",
-  "client.update",
-  "patient.update",
-  "appointment.create",
-  "appointment.start",
-  "client.find",
-  "client.create",
-  "patient.find",
-  "patient.create",
-];
+export const supported: readonly string[] = kinds;
 export const evidence = planSchema.shape.changes.element.shape.evidence;
 export const fields = (value: unknown) =>
   z.object({ evidence }).safeParse(value).data?.evidence ?? [];
@@ -119,4 +105,26 @@ export function anchor(id: string) {
   const node = document.getElementById(id);
   node?.scrollIntoView({ block: "center" });
   node?.focus({ preventScroll: true });
+}
+
+export function reviewContext(card: Card, data?: Conversation) {
+  const ids = new Set(
+    data?.sources
+      .filter((s) => s.taskId === card.id && s.taskRevision === card.revision)
+      .map((s) => s.eventId),
+  );
+  const messages =
+    data?.timeline
+      .filter(
+        (e) =>
+          ids.has(e.id) &&
+          e.eventType === "message.received" &&
+          e.actorType === "user",
+      )
+      .map((e) => e.content)
+      .filter(Boolean) ?? [];
+  const extracts = fields(card.input)
+    .filter((row) => row.file !== null)
+    .map((row) => row.quote);
+  return [...messages, ...extracts].join("\n");
 }

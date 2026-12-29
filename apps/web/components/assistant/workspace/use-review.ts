@@ -30,7 +30,7 @@ export function useReview(m: Workspace, card: Card) {
   const defaults = m.query.data?.defaults;
   const suggestion = patientSearch ? defaults?.patientId : defaults?.clientId;
   const schedule = useSchedule(card, selection, open);
-  const clinical = useClinical(card, selection, open);
+  const clinical = useClinical(card, selection, open, m.query.data);
   const document = useImportReview(m, card, selection, open);
   const reserve = trpc.assistantActions.reserveImport.useMutation(),
     utils = trpc.useUtils();

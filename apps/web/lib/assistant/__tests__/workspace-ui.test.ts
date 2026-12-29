@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
 import {
+  reviewContext,
   cardState,
   canConfirm,
   correctionTarget,
@@ -97,4 +98,27 @@ it("reads replacement diffs from server evidence and rejects malformed targets",
   expect(
     changeSet.safeParse({ changes: [{ ...correction, target: 1 }] }).success,
   ).toBe(false);
+});
+
+it("uses the current task's messages and file extracts only", () => {
+  const card = {
+    ...owner,
+    input: { evidence: [{ name: "Test", quote: "Result", file: 1, page: 1 }] },
+  };
+  const source = {
+    taskId: card.id,
+    taskRevision: card.revision,
+    eventId: "current",
+  };
+  const message = {
+    actorType: "user",
+    eventType: "message.received",
+    id: "current",
+    content: "Keep ambiguity",
+  };
+  const conversation = {
+    sources: [source, { ...source, taskRevision: 0, eventId: "old" }],
+    timeline: [message, { ...message, id: "old", content: "Other patient" }],
+  } as unknown as Conversation;
+  expect(reviewContext(card, conversation)).toBe("Keep ambiguity\nResult");
 });

@@ -24,7 +24,7 @@ import { recordUsageEvent } from "@/lib/billing/usage";
 import { assertMayCallProvider, recordScribeAudit } from "@/lib/scribe/guards";
 import { assistantModel } from "@/lib/assistant/model-policy";
 import { ASSISTANT_FILES_MAX } from "@/lib/assistant/proposal";
-import { planSchema, reviewPlan } from "@/lib/assistant/plan";
+import { planSchema, reviewPlan, transcriptLines } from "@/lib/assistant/plan";
 import { workspacePayload } from "@/lib/assistant/workspace";
 import { planningPrompt } from "@/lib/assistant/prompts/planning";
 import { randomUUID } from "node:crypto";
@@ -167,7 +167,9 @@ export const propose = procedure
             {
               type: "text",
               text: JSON.stringify({
-                message: event.content,
+                message: transcriptLines(event.content ?? "").map(
+                  (line, i) => ({ ref: "#" + (i + 1), text: line.text }),
+                ),
                 selected: selected + 1 || null,
                 cards: cards.map(({ kind, status }, i) => ({
                   position: i + 1,
@@ -184,7 +186,7 @@ export const propose = procedure
         },
       ],
       providerOptions: thinkingProviderOptions(modelId, "low"),
-      maxOutputTokens: 4096,
+      maxOutputTokens: 8192,
       abortSignal: AbortSignal.timeout(60000),
     }).catch(() => {
       throw new TRPCError({

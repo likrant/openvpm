@@ -123,3 +123,15 @@ it("checks explicit corrections for a non-weight measurement", () => {
   ).toThrow();
   expect(() => checkSource("2.5 mg/kg", "2,5 мг/кг")).not.toThrow();
 });
+
+it("binds a negative reply to its question without reversing the answer",()=>{
+ const transcript="Were drops given? No.";
+ const draft=(subjective:string)=>reviewNote({note:{...note,objective:"",subjective},evidence:[{section:"subjective",quote:2}]},transcript);
+ expect(draft("No drops given.").subjective).toBe("No drops given.");
+ expect(()=>draft("Drops given.")).toThrow();
+ expect(()=>checkSource("Scratching on the right. No drops given.","Scratching on the right, no drops given.")).not.toThrow();
+});
+it("recognizes the full kilogram unit without allowing a change of weight",()=>{
+ expect(()=>checkSource("5.2 kg","5.2 kilograms")).not.toThrow();
+ expect(()=>checkSource("5.3 kilograms","5.2 kg")).toThrow();
+});

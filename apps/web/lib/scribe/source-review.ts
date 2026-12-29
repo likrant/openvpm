@@ -26,6 +26,10 @@ export const sourcedNote = z
       .max(80),
   })
   .strict();
+// Generation uses only sentence numbers. The reader also supports older responses.
+export const numberedNote = sourcedNote.extend({
+  evidence: sourcedNote.shape.evidence.element.extend({quote:z.number().int().positive()}).array().max(80),
+});
 export const sourcedExample = {
   note: SOAP_DRAFT_EXAMPLE,
   evidence: soapDraftSchema.keyof().options.map((section) => ({ section, quote: 1 })),
@@ -42,7 +46,7 @@ const normalize = (text: string) =>
 // A quote proves provenance, not clinical entailment. Reject known unsupported
 // additions even when the model returned a real but insufficient quotation.
 const withheld =
-  /\b(?:no|withhold|withheld|deferred|holding off|hold off|not|cancelled|canceled|defer|without)\b|не признач|не будуть признач|не дава|не застос|поки без|відклад|скасован|утрим|не назнач/u;
+  /\b(?:no|nu|withhold|withheld|deferred|holding off|hold off|not|cancelled|canceled|defer|without)\b|(?<!\p{L})(?:ні|нет)(?!\p{L})|не признач|не будуть признач|не дава|не застос|поки без|відклад|скасован|утрим|не назнач/u;
 const protectedTerms = [
   /\bdrops?\b|крапл|капл/u,
   /\botitis\b|(?<!\p{L})отит/u,
@@ -60,6 +64,8 @@ const units = new Map([
   ["μg", "mcg"],
   ["мл", "ml"],
   ["кг", "kg"],
+  ["kilograms", "kg"],
+  ["kilogram", "kg"],
   ["мг", "mg"],
   ["г", "g"],
   ["л", "l"],
@@ -69,7 +75,7 @@ const units = new Map([
 ]);
 function measurements(value: string) {
   const pattern =
-    /(?<![\p{L}\d.,])([+-]?\d+(?:\.\d+)?)\s*(mmol|ммоль|mcg|мкг|[µμ]g|[km]g|[км]г|[md]l|[мд]л|[cm]m|[см]м|[glгл]|%|°[cfс])(?:\s*\/\s*(kg|кг|[mdмд]?[lл]))?(?![\p{L}/])/gu;
+    /(?<![\p{L}\d.,])([+-]?\d+(?:\.\d+)?)\s*(mmol|ммоль|mcg|мкг|[µμ]g|kilograms?|[km]g|[км]г|[md]l|[мд]л|[cm]m|[см]м|[glгл]|%|°[cfс])(?:\s*\/\s*(kg|кг|[mdмд]?[lл]))?(?![\p{L}/])/gu;
   return Array.from(value.matchAll(pattern), ([, amount, unit, per]) =>
     [Number(amount), units.get(unit!) ?? unit, per && (units.get(per) ?? per)].join(":"),
   );
@@ -82,14 +88,18 @@ export function checkSource(text: string, source: string) {
   if (measurements(proposed).some((value) => !supported.has(value))) throw new SoapDraftUnavailableError();
 
   // Match a negation to its subject, not to an unrelated sentence in the same visit.
-  const statements = (value: string) => value.split(/(?<=[.!?;])\s+|\n+/u).map(normalize);
+  const statements = (value: string) => value.replace(/\?\s+(no|ні|нет|nu)(?=[.!]|$)/giu, " $1").split(/(?<=[.!?;])\s+|\n+/u).map(normalize);
   const claims = statements(text);
   for (const statement of statements(source)) {
     if (!withheld.test(statement)) continue;
     // Bound a generic match to the words adjacent to the negation.
     const parts = statement.split(withheld);
     const words = (part = "") => part.match(/[\p{L}][\p{L}\d-]{3,}/gu) ?? [];
-    const subjects = parts.flatMap((part, i) => (i ? [words(parts[i - 1]).at(-1), words(part)[0]] : []));
+    const subjects = parts.flatMap((part, i) => {
+      if (!i) return [];
+      const before = parts[i - 1]?.trimEnd();
+      return [before?.endsWith(",") ? undefined : words(before).at(-1), words(part)[0]];
+    });
     for (const claim of claims) {
       const mentionsSubject =
         subjects.some((word) => word && claim.split(/[^\p{L}\d-]+/u).includes(word)) ||
@@ -115,6 +125,12 @@ export function reviewNote(raw: unknown, transcript: string) {
     const quote = ref ? spans[Number(ref[1] ?? ref[3]) - 1] : String(item.quote);
     if (!quote || (ref?.[2] && normalize(ref[2]) !== normalize(quote))) {
       throw new SoapDraftUnavailableError();
+    }
+    // A standalone answer has no subject without its immediately preceding question.
+    const index = ref ? Number(ref[1] ?? ref[3]) - 1 : -1;
+    const question = spans[index - 1];
+    if (question?.endsWith("?") && /^(no|ні|нет|nu)[.!]?$/iu.test(quote)) {
+      return { section: item.section, quote: question + " " + quote };
     }
     return { section: item.section, quote };
   });

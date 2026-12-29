@@ -9,7 +9,7 @@ import {
   prescriptionCommand,
   sections,
 } from "@/lib/assistant/clinical";
-import { fields, type Card } from "./model";
+import { reviewContext, type Conversation, type Card } from "./model";
 
 const blank = { subjective: "", objective: "", assessment: "", plan: "" };
 const emptyRx = {
@@ -20,7 +20,12 @@ const emptyRx = {
   endDate: "",
   instructions: "",
 };
-export function useClinical(card: Card, patientId: string, open: boolean) {
+export function useClinical(
+  card: Card,
+  patientId: string,
+  open: boolean,
+  data?: Conversation,
+) {
   const active = clinicalKind(card.kind);
   const language = scribeLanguageForTag(useLocale());
   const prescribing = card.kind === "prescription.create";
@@ -44,10 +49,9 @@ export function useClinical(card: Card, patientId: string, open: boolean) {
     appointmentId && !prescribing ? { patientId, appointmentId } : skipToken,
   );
   const scribe = trpc.scribe.draftFromTranscript.useMutation();
-  const transcript = fields(card.input)
-    .filter((row) => row.file === null)
-    .map((row) => row.quote)
-    .join("\n");
+  const [source, setSource] = useState<string>();
+  const transcript = source ?? (active ? reviewContext(card, data) : "");
+  const [checked, check] = useState(false);
   const base = current.data;
   const note = edited ?? {
     subjective: base?.subjective ?? "",
@@ -69,6 +73,8 @@ export function useClinical(card: Card, patientId: string, open: boolean) {
       : undefined;
   function select(id: string) {
     choose(id);
+    setSource(undefined);
+    check(false);
     setEdited(undefined);
     setRx(emptyRx);
     scribe.reset();
@@ -88,6 +94,13 @@ export function useClinical(card: Card, patientId: string, open: boolean) {
       setEdited({ ...note, [k]: text }),
     set: (k: keyof typeof emptyRx, text: string) => setRx({ ...rx, [k]: text }),
     transcript,
+    checked,
+    check,
+    correct: (value: string) => {
+      setSource(value);
+      check(false);
+      scribe.reset();
+    },
     propose: () => scribe.mutate({ transcript, language }),
     pending: scribe.isPending,
     proposal: scribe.data,

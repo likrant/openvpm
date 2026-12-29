@@ -1,5 +1,6 @@
 {
   "workspace": {
+    "reviewSources": "Revisa el mensaje y los fragmentos de archivos. Quita los datos ajenos antes de enviar a Scribe.",
     "externalRx": "Receta externa sin descuento de inventario ni cargo automático. Para dispensar usa el formulario habitual.",
     "draftOnly": "Guarda solo el borrador. Revisa y firma en la visita.",
     "appendProposal": "Agregar propuesta",

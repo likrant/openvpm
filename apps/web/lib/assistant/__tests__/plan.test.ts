@@ -70,3 +70,21 @@ it("uses only current completed IDs", () => {
   expect(() => bindVerifiedId("patientId", task, 2, result)).toThrow();
   expect(bindVerifiedId("patientId", task, 1, result)).toBe(result.patientId);
 });
+
+it("resolves repeated utterances by position and rejects ambiguous or invalid references", () => {
+  const turn = { ...event, text: "Sample.\n  Sample." };
+  const cite = (quote: string) =>
+    reviewPlan(
+      {
+        reply: "",
+        changes: [{ ...base, evidence: [{ ...base.evidence[0], quote }] }],
+      },
+      turn,
+      [],
+      [],
+    ).changes[0]!;
+  expect(cite("#2").sources[0]?.locator).toEqual({ start: 10, end: 17 });
+  expect(cite("#2").evidence[0]?.quote).toBe("Sample.");
+  expect(() => cite("#3")).toThrow();
+  expect(() => cite("Sample")).toThrow();
+});
