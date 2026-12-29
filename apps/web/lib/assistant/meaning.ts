@@ -1,6 +1,11 @@
+import { assistantModel } from "./model-policy";
 import { z } from "zod";
 import { generateText, Output } from "ai";
-import { configuredModel, configuredModelId, thinkingProviderOptions } from "@/lib/agent/runner";
+import {
+  configuredModel,
+  configuredModelId,
+  thinkingProviderOptions,
+} from "@/lib/agent/runner";
 import { modelUsageFromSdk } from "@/lib/ai/model-usage";
 import { meaningRules, ordinalRules } from "./prompts/meaning";
 
@@ -17,47 +22,77 @@ export function supportedItems(raw: unknown, count: number, lines: number) {
   if (rows.length !== count) throw Error("Incomplete semantic review");
   return rows.map(
     ({ position, verdict, sources }, i) =>
-      position === i + 1 && verdict === "supported" && sources.length > 0 && sources.every((n) => n <= lines),
+      position === i + 1 &&
+      verdict === "supported" &&
+      sources.length > 0 &&
+      sources.every((n) => n <= lines),
   );
 }
 
+type Original = { body: Uint8Array; mimeType: string };
+export function evidenceParts(files: readonly Original[]) {
+  return files.flatMap((f, i) => [
+    { type: "text" as const, text: "File " + (i + 1) },
+    { type: "file" as const, data: f.body, mediaType: f.mimeType },
+  ]);
+}
 async function classify<T extends z.ZodObject>(
   schema: T,
   system: string,
   data: unknown,
   abortSignal: AbortSignal,
+  files: readonly Original[] = [],
 ) {
-  const id = configuredModelId();
+  const id = files.length
+    ? assistantModel(configuredModelId(), true)
+    : configuredModelId();
   const result = await generateText({
-    model: configuredModel(),
+    model: configuredModel(id),
     system,
-    prompt: JSON.stringify(data),
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: JSON.stringify(data) },
+          ...evidenceParts(files),
+        ],
+      },
+    ],
     output: Output.object({ schema }),
     providerOptions: thinkingProviderOptions(id, "low"),
     abortSignal,
     temperature: 0,
     maxOutputTokens: 4096,
   });
-  return { output: schema.parse(result.output), usage: modelUsageFromSdk(id, result.usage) };
+  return {
+    output: schema.parse(result.output),
+    usage: modelUsageFromSdk(id, result.usage),
+  };
 }
 export async function auditMeaning(
   kind: "note" | "summary" | "tasks" | "actions",
   source: string,
   candidates: readonly unknown[],
   signal = AbortSignal.timeout(30000),
+  files: readonly Original[] = [],
 ) {
   const lines = source
     .split(/\r?\n|(?<=[.!?;])\s+|(?<=[。！？])/u)
     .map((s) => s.trim())
     .filter(Boolean);
-  const numbered = (items: readonly unknown[]) => items.map((value, i) => ({ position: i + 1, value }));
+  const numbered = (items: readonly unknown[]) =>
+    items.map((value, i) => ({ position: i + 1, value }));
   const { output, usage } = await classify(
     report,
     meaningRules,
     { kind, source: numbered(lines), candidates: numbered(candidates) },
     signal,
+    files,
   );
-  return { supported: supportedItems(output, candidates.length, lines.length), usage };
+  return {
+    supported: supportedItems(output, candidates.length, lines.length),
+    usage,
+  };
 }
 export async function spokenPosition(text: string, type: "patient" | "slot") {
   const { output, usage } = await classify(

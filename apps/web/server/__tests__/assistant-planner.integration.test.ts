@@ -240,4 +240,4 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
   },
 );
 
-vi.mock("@/lib/assistant/meaning",()=>({auditMeaning:async (_kind:string,_source:string,items:unknown[])=>({supported:items.map(()=>true),usage:{}})}));
+vi.mock("@/lib/assistant/meaning",async original=>({...await original<typeof import("@/lib/assistant/meaning")>(),auditMeaning:async (_kind:string,_source:string,items:unknown[])=>({supported:items.map(()=>true),usage:{}})}));
