@@ -1647,7 +1647,7 @@ export interface DischargeInstructionsData {
 /** Render only owner-facing fields from a signed closeout. No printing or sending. */
 export function ownerInstructionsPdf(data: DischargeInstructionsData, locale: string, font: string) {
   const uk = locale === "uk";
-  const doc = new jsPDF();
+  const doc = createPdf();
   doc.addFileToVFS("NotoSans-Regular.ttf", font);
   doc.addFont("NotoSans-Regular.ttf", "NotoSans", "normal", "Identity-H");
   doc.setFont("NotoSans");
