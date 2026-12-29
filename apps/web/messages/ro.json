@@ -1,5 +1,6 @@
 {
   "workspace": {
+    "reviewSources": "Verificați mesajul și extrasele din fișiere. Eliminați detaliile nerelevante înainte de a trimite către Scribe.",
     "externalRx": "Rețetă externă fără scăderea stocului sau taxare automată. Pentru eliberare folosiți formularul obișnuit.",
     "draftOnly": "Salvați doar o ciornă. Verificați și semnați în vizită.",
     "appendProposal": "Adăugați propunerea",

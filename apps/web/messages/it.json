@@ -1,5 +1,6 @@
 {
   "workspace": {
+    "reviewSources": "Verifica il messaggio e gli estratti dei file. Rimuovi i dettagli estranei prima di inviare a Scribe.",
     "externalRx": "Ricetta esterna senza scarico del magazzino o addebito automatico. Per la dispensazione usa il modulo standard.",
     "draftOnly": "Salva solo la bozza. Verifica e firma nella visita.",
     "appendProposal": "Aggiungi proposta",

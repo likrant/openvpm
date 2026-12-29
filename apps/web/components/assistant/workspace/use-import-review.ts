@@ -20,6 +20,7 @@ export function useImportReview(
   open: boolean,
 ) {
   const language = scribeLanguageForTag(useLocale());
+  const lab = card.kind === "laboratory.import";
   const active = isImportKind(card);
   const enabled = active && open && !!patientId;
   const artifactId =
@@ -40,7 +41,7 @@ export function useImportReview(
           .map((f) => ({
             ...empty,
             label: f.name,
-            value: f.quote,
+            value: lab ? "" : f.quote,
             page: f.page,
           }))
       : [],
@@ -61,7 +62,7 @@ export function useImportReview(
   );
   const appointmentId = card.appointmentId || visit || undefined;
   const selected = originals.data?.find((f) => f.id === fileId);
-  const lab = card.kind === "laboratory.import";
+
   const parsed =
     enabled &&
     (!appointmentId || options?.some((v) => v.id === appointmentId)) &&

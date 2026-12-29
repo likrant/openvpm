@@ -26,7 +26,7 @@ import {
   signature,
   reserveOriginal,
   writeReviewedChart,
-} from "./routers/assistant-documents";
+} from "./routers/assistant-chart";
 import { readArtifact } from "./assistant-artifacts";
 
 type Task = typeof assistantTasks.$inferSelect;

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { affectedTasks } from "./workspace";
 import { ASSISTANT_FILES_MAX } from "./proposal";
 
-const kinds = [
+export const kinds = [
   "client.find",
   "client.create",
   "client.update",
@@ -17,10 +17,11 @@ const kinds = [
   "soap.update",
   "prescription.create",
 ] as const;
+const quoteLimit = 500;
 const field = z
   .object({
     name: z.string().trim().min(1).max(80),
-    quote: z.string().trim().min(1).max(500),
+    quote: z.string().trim().min(1).max(quoteLimit),
     file: z.number().int().min(1).max(ASSISTANT_FILES_MAX).nullable(),
     page: z.number().int().positive().nullable(),
   })
@@ -77,6 +78,26 @@ const editable = new Set([
   "failed",
 ]);
 
+export function transcriptLines(text: string) {
+  const lines: { start: number; text: string }[] = [];
+  for (const match of text.matchAll(
+    /[^\r\n]+?(?:[.!?;](?=\s|$)|(?=[\r\n]|$))/gu,
+  )) {
+    let rest = match[0].trim();
+    let start = match.index! + match[0].indexOf(rest);
+    while (rest) {
+      const boundary =
+        rest.length > quoteLimit ? rest.lastIndexOf(" ", quoteLimit) : -1;
+      const chunk = rest.slice(0, boundary > 0 ? boundary : quoteLimit);
+      lines.push({ text: chunk, start });
+      const tail = rest.slice(chunk.length).trimStart();
+      start += rest.length - tail.length;
+      rest = tail;
+    }
+  }
+  return lines;
+}
+
 // Only a user-selected target can be amended. Provider ordinals are hints.
 export function reviewPlan(
   raw: unknown,
@@ -86,6 +107,7 @@ export function reviewPlan(
   selectedId?: string,
 ) {
   const plan = planSchema.parse(raw);
+  const lines = transcriptLines(message.text);
   const touched = new Set<string>();
   const changes = plan.changes.map((change) => {
     const target =
@@ -105,7 +127,13 @@ export function reviewPlan(
     }
     const sources = change.evidence.map((source) => {
       if (source.file === null) {
-        const start = message.text.indexOf(source.quote);
+        const ref = /^#([1-9]\d*)$/.exec(source.quote);
+        const line = ref ? lines[Number(ref[1]) - 1] : undefined;
+        if (ref && !line) throw Error("Invalid transcript reference");
+        const start = line?.start ?? message.text.indexOf(source.quote);
+        if (!line && start !== message.text.lastIndexOf(source.quote))
+          throw Error("Ambiguous transcript evidence");
+        if (line) source.quote = line.text;
         if (start < 0 || source.page !== null)
           throw Error("Missing transcript evidence");
         return {

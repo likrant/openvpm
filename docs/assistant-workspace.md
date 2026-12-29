@@ -38,7 +38,7 @@ Run assistant-actions.integration.test.ts only against the isolated disposable d
 
 ## Planning and review (#39)
 
-Use assistantPlanner.start and receive before uploading files or sending audio to Scribe. Reserve an empty voice event first and fill it exactly once via transcript. Call propose after uploads finish. Reload with get and order by message sequence, placing delayed results at their parent event. Each plan uses only evidence from that turn. File quotes and page numbers are model claims requiring manual review. Text locators are zero-based UTF-16 offsets with an exclusive end.
+Use assistantPlanner.start and receive before uploading files or sending audio to Scribe. Reserve an empty voice event first and fill it exactly once via transcript. Call propose after uploads finish. Reload with get and order by message sequence, placing delayed results at their parent event. Each plan uses only evidence from that turn. File quotes and page numbers are model claims requiring manual review. The planner cites numbered lines. The server resolves them to original text before storing the proposal. Ambiguous literal quotes fail closed. Text locators are zero-based UTF-16 offsets with an exclusive end.
 
 Show the entire replacement draft and its affected tasks before calling applyChange with the reviewed thread revision, proposal ID and zero-based change index. Corrections and withdrawals require an explicit selectedId. They never authorize clinical writes. Only unambiguous dependencies within a new batch are suggested. Check verified output IDs and subject identity at execution. Threads expire after 30 days and new drafts after at most 24 hours. Test the planner with the same isolated database as #38 and mocked provider responses.
 
@@ -62,7 +62,7 @@ Before a live rollout verify a restorable backup, RLS and the migration ledger. 
 
 ## Clinical review (#44)
 
-Choose an active exam for the patient. Scribe receives only the quoted text for the selected task. Review its proposal before appending, edit the four sections and check the previous values before confirmation. Saving calls records.saveSoapDraft with the reviewed revision. Signing, clinical finalization and completion each stay in the native UI with their own checks. Opening a link never satisfies a dependency.
+Choose an active exam for the patient. Review the full messages bound to the current task revision and any quoted file extracts. Remove unrelated patient details and verify measurements against the originals before checking the source box. Editing the source invalidates the proposal. Laboratory values require manual entry from the displayed evidence. Review its proposal before appending, edit the four sections and check the previous values before confirmation. Saving calls records.saveSoapDraft with the reviewed revision. Signing, clinical finalization and completion each stay in the native UI with their own checks. Opening a link never satisfies a dependency.
 
 Only external prescriptions are submitted here. Enter medication, dose, frequency and start date from the source. There is no stock deduction or automatic charge. Use the native prescription form for dispensing. The prescription creates a visit work item. Check reconciliation in the encounter before completion. Changes to the patient, exam, closeout revision, unresolved work or safety warnings require a new review. Native creation also verifies the warning digest. The receipt key is the prescription operation ID.
 
@@ -75,3 +75,7 @@ Run the authenticated rate-limit-cleanup cron regularly. Each run retires up to 
 Pending, executing and reconciling effects protect their evidence. Investigate these with the original operation key and native identity before releasing any reservation. Never replay a write to clear a backlog. After conversation expiry the thread is inaccessible. Receipts and chart reports persist independently. Verify by running cleanup twice and checking the managed original, staff reports and receipt count.
 
 On isolated PostgreSQL run test-assistant-workspace.sql and the five assistant integration suites serially with the #38 environment. For real S3 protocol coverage set ASSISTANT_S3_TEST=1 and start a disposable SeaweedFS mini server with bucket synthetic, access ID synthetic and secret synthetic-secret on loopback port 64808. Never point fixtures at production. The catalog test compares temporary Drizzle-derived definitions to migrated tables. The SQL test verifies isolation and indexed access on synthetic data and rolls back both fixtures.
+
+## Server navigation
+
+Start with assistant-planner for conversation reads and decisions, then assistant-proposal for the model call and atomic plan creation. For writes follow assistant-actions through assistant-tickets, assistant-inspection and assistant-receipts. Native chart helpers in assistant-chart are shared with the compatibility router. Keep authorization and transaction boundaries in these entry points. Never satisfy a dependency from a provider response alone.

@@ -61,19 +61,35 @@ export function ClinicalFields({ m, r }: Props) {
           d.loaded && (
             <>
               <p>{m.w("draftOnly")}</p>
-              {d.transcript && (
-                <>
-                  <pre className="whitespace-pre-wrap">{d.transcript}</pre>
-                  <button
-                    className={secondary}
-                    disabled={d.pending}
-                    onClick={d.propose}
-                  >
-                    Scribe · {t("draft")}
-                  </button>
-                </>
-              )}
-              {d.proposal && (
+              <label className="block">
+                {m.w("reviewSources")}
+                <textarea
+                  className={input}
+                  rows={7}
+                  disabled={d.pending}
+                  value={d.transcript}
+                  onChange={(e) => d.correct(e.target.value)}
+                />
+              </label>
+              <label className="block">
+                <input
+                  type="checkbox"
+                  disabled={d.pending}
+                  checked={d.checked}
+                  onChange={(e) => {
+                    d.check(e.target.checked);
+                  }}
+                />{" "}
+                {m.t("docVerifyOriginal")}
+              </label>
+              <button
+                className={secondary}
+                disabled={d.pending || !d.checked || !d.transcript.trim()}
+                onClick={d.propose}
+              >
+                Scribe · {t("draft")}
+              </button>
+              {d.checked && d.proposal && (
                 <div>
                   {sections.map((k) => (
                     <p key={k}>
