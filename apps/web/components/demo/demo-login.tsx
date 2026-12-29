@@ -1,27 +1,23 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
+import { signIn, useSession } from "next-auth/react";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
   HeartPulse,
-  LockKeyhole,
   Phone,
   ShieldCheck,
   Stethoscope,
 } from "lucide-react";
 import { PawMark } from "@/components/brand/paw-mark";
 import { DEMO_ROLE_OPTIONS } from "@/lib/demo-role-switcher";
-import { AUTH_EMAIL_MAX_LENGTH } from "@/lib/auth-input-policy";
 import { safeAuthNextPath } from "@/lib/auth-redirect";
 import { signInToDemo } from "@/lib/demo-sign-in";
-import { CURRENT_DEMO_DISCLOSURE_TEXT } from "@/lib/growth/demo-disclosure";
 import {
   buildDemoLoginSignupUrl,
   cloudSignupAppOrigin,
@@ -99,10 +95,24 @@ function ProductImage({
   );
 }
 
+/** Shown for the moment it takes to sign in from a link that names a role. */
+function OpeningDemo() {
+  return (
+    <main id="main-content" className={styles.page}>
+      <div className={styles.opening} role="status">
+        <span className={styles.openingMark}>
+          <PawMark className={styles.brandMark} />
+        </span>
+        <h1>Opening the sample clinic…</h1>
+        <p>The pets and people are made up, so click whatever you like.</p>
+      </div>
+    </main>
+  );
+}
+
 export function DemoLogin() {
   const tr = useTranslations("demoDemoLogin");
   const previewTabs = getPreviewTabsLabels(tr);
-  const router = useRouter();
   const searchParams = useSearchParams();
   const visitorId = useFunnelVisitorId();
   const nextPath = safeAuthNextPath(searchParams.get("next"), "/demo-start");
@@ -110,53 +120,60 @@ export function DemoLogin() {
     () => demoAttributionFromSearchParams(searchParams),
     [searchParams],
   );
+  // A link can name the role as well as the screen, so one click on a tool
+  // lands on the tool. If that fails, the visitor picks a role here instead.
+  const linkedRole = demoRoles.find(
+    ({ id }) => id === searchParams.get("role"),
+  );
+  const { data: session, status: sessionStatus } = useSession();
+  const linkFollowed = useRef(false);
   const landingTracked = useRef(false);
-  const [role, setRole] = useState<(typeof demoRoles)[number] | null>(null);
-  const [step, setStep] = useState<"role" | "email">("role");
-  const [email, setEmail] = useState("");
+  const gateTracked = useRef(false);
   const [previewTab, setPreviewTab] =
     useState<(ReturnType<typeof getPreviewTabsLabels>)[number]["id"]>("whiteboard");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-
+  const opening = Boolean(linkedRole) && !error;
   useEffect(() => {
     if (landingTracked.current) return;
     landingTracked.current = true;
     // The funnel endpoint drops query strings from paths, so where the
     // visitor came from travels as explicit, validated fields.
     trackFunnelEvent(FUNNEL_EVENTS.demoLand, attribution);
-    trackFunnelEvent(FUNNEL_EVENTS.demoGateViewed);
   }, [attribution]);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, [step]);
+    if (opening || gateTracked.current) return;
+    gateTracked.current = true;
+    trackFunnelEvent(FUNNEL_EVENTS.demoGateViewed);
+  }, [opening]);
+  useEffect(() => {
+    if (!linkedRole || sessionStatus === "loading" || linkFollowed.current) {
+      return;
+    }
+    linkFollowed.current = true;
+    // Already in as this person. Signing in again would only use up one of the
+    // sign-ins this address gets each hour.
+    if (session?.user.role === linkedRole.id) window.location.replace(nextPath);
+    else void enterDemo(linkedRole);
+  });
 
-  function chooseRole(selected: (typeof demoRoles)[number]) {
-    setRole(selected);
-    setError("");
-    setStep("email");
-  }
-
-  async function enterDemo(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!role || submitting.current) return;
+  async function enterDemo(role: (typeof demoRoles)[number]) {
+    if (submitting.current) return;
     submitting.current = true;
     setLoading(true);
     setError("");
     try {
       await signInToDemo(
         {
-          email,
           role: role.id,
           anonymousId: visitorId ?? getFunnelVisitorId() ?? undefined,
         },
         { fetch, signIn },
       );
-      setEmail("");
-      router.push(nextPath);
-      router.refresh();
+      // Going back should reach the page with the link, not open the demo again.
+      if (linkedRole) window.location.replace(nextPath);
+      else window.location.assign(nextPath);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -168,8 +185,7 @@ export function DemoLogin() {
       setLoading(false);
     }
   }
-  const RoleIcon = role?.icon ?? ShieldCheck;
-
+  if (opening) return <OpeningDemo />;
   return (
     <main id="main-content" className={styles.page}>
       <header className={styles.header}>
@@ -190,141 +206,49 @@ export function DemoLogin() {
       <div className={styles.split}>
         <section className={styles.formPanel} aria-label={tr("demoSetup")}>
           <div className={styles.formInner}>
-            <ol className={styles.progress} aria-label={tr("yourDemoSetup")}>
-              <li aria-current={step === "role" ? "step" : undefined}>
-                <span>
-                  {step === "email" ? (
-                    <Check size={13} aria-hidden="true" />
-                  ) : (
-                    "1"
-                  )}
-                </span>
-                {tr("chooseARole")}
-              </li>
-              <li className={styles.progressLine} aria-hidden="true" />
-              <li aria-current={step === "email" ? "step" : undefined}>
-                <span>2</span>{tr("yourEmail")}
-              </li>
-            </ol>
-
-            {step === "role" ? (
-              <>
-                <h1 ref={heading} tabIndex={-1}>
-                  {tr("aDayInYourShoes")}
-                </h1>
-                <p className={styles.intro}>
-                  {tr("walkThroughOpenVPMWithAClinicFull")}
-                </p>
-                <div className={styles.roles}>
-                  {demoRoles.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.id}
-                        className={styles.role}
-                        onClick={() => chooseRole(item)}
-                      >
-                        <span className={styles.roleIcon}>
-                          <Icon
-                            size={22}
-                            strokeWidth={1.7}
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <span>
-                          <strong>{item.label}</strong>
-                          <span className={styles.roleDescription}>
-                            {item.description}
-                          </span>
-                        </span>
-                        <ArrowRight
-                          size={18}
-                          className={styles.roleArrow}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className={styles.reassurance}>
-                  <Check size={15} aria-hidden="true" />
-                  {tr("noSetupNoCreditCardJustExplore")}
-                </p>
-              </>
-            ) : (
-              <>
-                <button
-                  className={styles.changeRole}
-                  disabled={loading}
-                  onClick={() => {
-                    setError("");
-                    setStep("role");
-                  }}
-                >
-                  <ArrowLeft size={15} aria-hidden="true" />
-                  {tr("chooseADifferentRole")}
-                </button>
-                <h1 ref={heading} tabIndex={-1}>
-                  {tr("oneLastThing")}
-                  <br />
-                  {tr("dropYourEmail")}
-                </h1>
-                <p className={styles.intro}>
-                  {tr("yourSampleClinicIsReadyLetsGet")}
-                </p>
-                <div className={styles.selectedRole}>
-                  <span className={styles.roleIcon}>
-                    <RoleIcon size={22} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <small>{tr("yOUREEXPLORINGAS")}</small>
-                    <strong>{role?.label}</strong>
-                  </div>
-                  <CheckCircle2 size={19} aria-hidden="true" />
-                </div>
-                <form
-                  onSubmit={enterDemo}
-                  className={styles.emailForm}
-                  aria-busy={loading}
-                >
-                  {error && (
-                    <p role="alert" className={styles.error}>
-                      {error}
-                    </p>
-                  )}
-                  <label htmlFor="demo-email">{tr("emailAddress")}</label>
-                  <input
-                    id="demo-email"
-                    type="email"
-                    name="email"
-                    required
-                    maxLength={AUTH_EMAIL_MAX_LENGTH}
-                    disabled={loading}
-                    autoComplete="email"
-                    inputMode="email"
-                    placeholder="you@yourclinic.com"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    aria-describedby="email-purpose"
-                  />
-                  <p id="email-purpose" className={styles.disclosure}>
-                    {CURRENT_DEMO_DISCLOSURE_TEXT}
-                  </p>
+            <h1>A day in your shoes.</h1>
+            <p className={styles.intro}>
+              Walk through OpenVPM with a clinic full of sample data. Who
+              would you like to be?
+            </p>
+            <div className={styles.roles}>
+              {demoRoles.map((item) => {
+                const Icon = item.icon;
+                return (
                   <button
-                    className={styles.primary}
-                    type="submit"
+                    key={item.id}
+                    className={styles.role}
                     disabled={loading}
+                    onClick={() => void enterDemo(item)}
                   >
-                    {loading ? tr("openingDemo") : tr("enterTheDemo")}
-                    <ArrowRight size={18} aria-hidden="true" />
+                    <span className={styles.roleIcon}>
+                      <Icon
+                        size={22}
+                        strokeWidth={1.7}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span>
+                      <strong>{item.label}</strong>
+                      <span className={styles.roleDescription}>
+                        {item.description}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      size={18}
+                      className={styles.roleArrow}
+                      aria-hidden="true"
+                    />
                   </button>
-                </form>
-                <p className={styles.reassurance}>
-                  <LockKeyhole size={14} aria-hidden="true" />
-                  {tr("noPasswordOrCreditCardNeeded")}
-                </p>
-              </>
-            )}
+                );
+              })}
+            </div>
+            <p className={styles.reassurance}>
+              <Check size={15} aria-hidden="true" />
+              No email or credit card required.
+            </p>
+            {loading && <p role="status">Opening demo…</p>}
+            {error && <p role="alert" className={styles.error}>{error}</p>}
             <p className={styles.startClinic}>
               {tr("readyForYourOwnWorkspace")}{" "}
               <a

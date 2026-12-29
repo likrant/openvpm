@@ -1,1 +1,0 @@
-ALTER TABLE "practices" ADD COLUMN "private_license_tier" smallint DEFAULT 0 NOT NULL;

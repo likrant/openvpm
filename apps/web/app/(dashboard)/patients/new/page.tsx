@@ -173,16 +173,16 @@ function NewPatientForm() {
 
   const createPatient = trpc.patients.create.useMutation({
     onSuccess: (patient) => {
-      toast.success(tr("patientCreated"));
       if (firstClinicDay) {
         trackFunnelEvent(FUNNEL_EVENTS.firstVisitStepCompleted, {
           step: "patient",
         });
         router.push(
-          `/schedule?setup=first-visit&patient=${encodeURIComponent(patient.name)}`,
+          `/schedule?setup=first-visit&patientId=${encodeURIComponent(patient.id)}`,
         );
         return;
       }
+      toast.success("Patient created");
       router.push(`/patients/${patient.id}`);
     },
     onError: (err) => {

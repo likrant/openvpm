@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { StartFreeTrial } from "@/components/layout/preview-allotments";
 import Link from "next/link";
 import { CalendarPlus, CreditCard, UserPlus } from "lucide-react";
+import { CommunityInvite } from "../community-invite";
 import { FirstDayRecommendations } from "@/components/onboarding/first-day-recommendations";
 import { trpc } from "@/lib/trpc";
 import type { JourneyState, StepHandle } from "../journey-types";
@@ -76,6 +77,7 @@ export function AllSetStep({
       </div>
 
       <FirstDayRecommendations hasImportedData={hasImportedData} />
+      <CommunityInvite dismissible />
     </div>
   );
 }

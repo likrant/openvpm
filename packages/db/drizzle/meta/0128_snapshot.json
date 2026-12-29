@@ -1,6 +1,6 @@
 {
-  "id": "0d67d1c7-90a9-40e2-a0bc-435caabf5c35",
-  "prevId": "df540690-e766-4028-bc55-c8b6c1ea3870",
+  "id": "7698bacb-54ff-4bcc-b20f-34ab7062f3b5",
+  "prevId": "3f4cf768-ed26-4a16-8261-b837838878fd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -233,13 +233,6 @@
           "primaryKey": false,
           "notNull": false,
           "default": "'{}'::jsonb"
-        },
-        "private_license_tier": {
-          "name": "private_license_tier",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "subscription_tier": {
           "name": "subscription_tier",
@@ -25990,6 +25983,18 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "updates_requested_at": {
+          "name": "updates_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updates_disclosure": {
+          "name": "updates_disclosure",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -33767,6 +33772,49 @@
       },
       "isRLSEnabled": false
     },
+    "public.community_checkins": {
+      "name": "community_checkins",
+      "schema": "",
+      "columns": {
+        "receipt_hash": {
+          "name": "receipt_hash",
+          "type": "varchar(64)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "country": {
+          "name": "country",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activity": {
+          "name": "activity",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "map_consent": {
+          "name": "map_consent",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "community_checkins_response": {
+          "name": "community_checkins_response",
+          "value": "(\"community_checkins\".\"country\" is null and \"community_checkins\".\"activity\" is null and not \"community_checkins\".\"map_consent\")\n        or (\"community_checkins\".\"country\" is not null and \"community_checkins\".\"country\" ~ '^[A-Z]{2}$'\n          and \"community_checkins\".\"activity\" is not null and \"community_checkins\".\"activity\" in ('exploring','building','piloting','running'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.form_submissions": {
       "name": "form_submissions",
       "schema": "",
@@ -35298,6 +35346,2245 @@
         "assistant_chats_turns_shape": {
           "name": "assistant_chats_turns_shape",
           "value": "jsonb_typeof(\"assistant_chats\".\"turns\") = 'array' and jsonb_array_length(\"assistant_chats\".\"turns\") <= 50"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assistant_artifacts": {
+      "name": "assistant_artifacts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "practice_id": {
+          "name": "practice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uploaded_by": {
+          "name": "uploaded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "original_name": {
+          "name": "original_name",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "storage_provider": {
+          "name": "storage_provider",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "varchar(512)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size_bytes": {
+          "name": "size_bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "checksum_sha256": {
+          "name": "checksum_sha256",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_status": {
+          "name": "storage_status",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending_upload'"
+        },
+        "object_version_id": {
+          "name": "object_version_id",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "verified_at": {
+          "name": "verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "assistant_artifacts_practice_thread_id_uq": {
+          "name": "assistant_artifacts_practice_thread_id_uq",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_artifacts_event_ordinal_uq": {
+          "name": "assistant_artifacts_event_ordinal_uq",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ordinal",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_artifacts_practice_storage_key_uq": {
+          "name": "assistant_artifacts_practice_storage_key_uq",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "storage_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"assistant_artifacts\".\"storage_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_artifacts_practice_checksum_sha256_ix": {
+          "name": "assistant_artifacts_practice_checksum_sha256_ix",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "checksum_sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_artifacts_storage_status_expires_at_ix": {
+          "name": "assistant_artifacts_storage_status_expires_at_ix",
+          "columns": [
+            {
+              "expression": "storage_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assistant_artifacts_practice_id_practices_id_fk": {
+          "name": "assistant_artifacts_practice_id_practices_id_fk",
+          "tableFrom": "assistant_artifacts",
+          "tableTo": "practices",
+          "columnsFrom": [
+            "practice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_artifacts_thread_id_fk": {
+          "name": "assistant_artifacts_thread_id_fk",
+          "tableFrom": "assistant_artifacts",
+          "tableTo": "assistant_threads",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_artifacts_event_id_fk": {
+          "name": "assistant_artifacts_event_id_fk",
+          "tableFrom": "assistant_artifacts",
+          "tableTo": "assistant_events",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "event_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_artifacts_uploaded_by_fk": {
+          "name": "assistant_artifacts_uploaded_by_fk",
+          "tableFrom": "assistant_artifacts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "practice_id",
+            "uploaded_by"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assistant_artifacts_ordinal_check": {
+          "name": "assistant_artifacts_ordinal_check",
+          "value": "\"assistant_artifacts\".\"ordinal\" > 0 and \"assistant_artifacts\".\"size_bytes\" > 0"
+        },
+        "assistant_artifacts_kind_check": {
+          "name": "assistant_artifacts_kind_check",
+          "value": "\"assistant_artifacts\".\"kind\" in ('image','pdf','document','audio')"
+        },
+        "assistant_artifacts_checksum_sha_check": {
+          "name": "assistant_artifacts_checksum_sha_check",
+          "value": "checksum_sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        "assistant_artifacts_storage_status_check": {
+          "name": "assistant_artifacts_storage_status_check",
+          "value": "\"assistant_artifacts\".\"storage_status\" in ('pending_upload','available','failed','corrupt','cleanup_pending','deleted')"
+        },
+        "assistant_artifacts_storage_status_available_check": {
+          "name": "assistant_artifacts_storage_status_available_check",
+          "value": "\"assistant_artifacts\".\"storage_status\" <> 'available' or num_nonnulls(\"assistant_artifacts\".\"storage_key\",\"assistant_artifacts\".\"verified_at\",\"assistant_artifacts\".\"expires_at\") = 3"
+        },
+        "assistant_artifacts_storage_status_deleted_check": {
+          "name": "assistant_artifacts_storage_status_deleted_check",
+          "value": "(\"assistant_artifacts\".\"storage_status\" = 'deleted') = (\"assistant_artifacts\".\"deleted_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assistant_events": {
+      "name": "assistant_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "practice_id": {
+          "name": "practice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_event_id": {
+          "name": "parent_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_type": {
+          "name": "actor_type",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_type": {
+          "name": "input_type",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content": {
+          "name": "content",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "task_revision": {
+          "name": "task_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "external_message_id": {
+          "name": "external_message_id",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "assistant_events_practice_thread_id_uq": {
+          "name": "assistant_events_practice_thread_id_uq",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_events_thread_sequence_uq": {
+          "name": "assistant_events_thread_sequence_uq",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sequence",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_events_task_created_at_ix": {
+          "name": "assistant_events_task_created_at_ix",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_events\".\"task_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_events_parent_event_ix": {
+          "name": "assistant_events_parent_event_ix",
+          "columns": [
+            {
+              "expression": "parent_event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_events\".\"parent_event_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_events_expires_at_ix": {
+          "name": "assistant_events_expires_at_ix",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_events\".\"expires_at\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_events_practice_external_message_uq": {
+          "name": "assistant_events_practice_external_message_uq",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_message_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"assistant_events\".\"external_message_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assistant_events_practice_id_practices_id_fk": {
+          "name": "assistant_events_practice_id_practices_id_fk",
+          "tableFrom": "assistant_events",
+          "tableTo": "practices",
+          "columnsFrom": [
+            "practice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_events_thread_id_fk": {
+          "name": "assistant_events_thread_id_fk",
+          "tableFrom": "assistant_events",
+          "tableTo": "assistant_threads",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_events_task_id_fk": {
+          "name": "assistant_events_task_id_fk",
+          "tableFrom": "assistant_events",
+          "tableTo": "assistant_tasks",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "task_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_events_parent_event_id_fk": {
+          "name": "assistant_events_parent_event_id_fk",
+          "tableFrom": "assistant_events",
+          "tableTo": "assistant_events",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "parent_event_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_events_actor_id_fk": {
+          "name": "assistant_events_actor_id_fk",
+          "tableFrom": "assistant_events",
+          "tableTo": "users",
+          "columnsFrom": [
+            "practice_id",
+            "actor_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assistant_events_sequence_check": {
+          "name": "assistant_events_sequence_check",
+          "value": "\"assistant_events\".\"sequence\" > 0 and \"assistant_events\".\"task_revision\" > 0"
+        },
+        "assistant_events_actor_type_check": {
+          "name": "assistant_events_actor_type_check",
+          "value": "\"assistant_events\".\"actor_type\" in ('user','assistant','provider','system') and (\"assistant_events\".\"actor_type\" <> 'user' or \"assistant_events\".\"actor_id\" is not null)"
+        },
+        "assistant_events_task_revision_check": {
+          "name": "assistant_events_task_revision_check",
+          "value": "\"assistant_events\".\"task_revision\" is null or \"assistant_events\".\"task_id\" is not null"
+        },
+        "assistant_events_parent_event_id_check": {
+          "name": "assistant_events_parent_event_id_check",
+          "value": "\"assistant_events\".\"parent_event_id\" <> \"assistant_events\".\"id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assistant_operations": {
+      "name": "assistant_operations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "practice_id": {
+          "name": "practice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_revision": {
+          "name": "task_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_type": {
+          "name": "operation_type",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "executed_by": {
+          "name": "executed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entity_type": {
+          "name": "entity_type",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempt_count": {
+          "name": "attempt_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assistant_operations_practice_idempotency_key_uq": {
+          "name": "assistant_operations_practice_idempotency_key_uq",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_operations_task_task_revision_sequence_uq": {
+          "name": "assistant_operations_task_task_revision_sequence_uq",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_revision",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sequence",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_operations_status_updated_at_ix": {
+          "name": "assistant_operations_status_updated_at_ix",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_operations_practice_entity_type_entity_ix": {
+          "name": "assistant_operations_practice_entity_type_entity_ix",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_operations\".\"entity_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assistant_operations_practice_id_practices_id_fk": {
+          "name": "assistant_operations_practice_id_practices_id_fk",
+          "tableFrom": "assistant_operations",
+          "tableTo": "practices",
+          "columnsFrom": [
+            "practice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_operations_thread_id_fk": {
+          "name": "assistant_operations_thread_id_fk",
+          "tableFrom": "assistant_operations",
+          "tableTo": "assistant_threads",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_operations_task_id_fk": {
+          "name": "assistant_operations_task_id_fk",
+          "tableFrom": "assistant_operations",
+          "tableTo": "assistant_tasks",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "task_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_operations_executed_by_fk": {
+          "name": "assistant_operations_executed_by_fk",
+          "tableFrom": "assistant_operations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "practice_id",
+            "executed_by"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assistant_operations_sequence_check": {
+          "name": "assistant_operations_sequence_check",
+          "value": "\"assistant_operations\".\"sequence\" > 0 and \"assistant_operations\".\"task_revision\" > 0 and \"assistant_operations\".\"attempt_count\" >= 0"
+        },
+        "assistant_operations_allowed_status_check": {
+          "name": "assistant_operations_allowed_status_check",
+          "value": "\"assistant_operations\".\"status\" in ('pending','executing','completed','failed','reconciling','cancelled')"
+        },
+        "assistant_operations_request_hash_check": {
+          "name": "assistant_operations_request_hash_check",
+          "value": "\"assistant_operations\".\"request_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "assistant_operations_completed_check": {
+          "name": "assistant_operations_completed_check",
+          "value": "\"assistant_operations\".\"status\" <> 'completed' or \"assistant_operations\".\"completed_at\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assistant_task_dependencies": {
+      "name": "assistant_task_dependencies",
+      "schema": "",
+      "columns": {
+        "practice_id": {
+          "name": "practice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "depends_on_task_id": {
+          "name": "depends_on_task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dependency_type": {
+          "name": "dependency_type",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "output_key": {
+          "name": "output_key",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_key": {
+          "name": "input_key",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bound_revision": {
+          "name": "bound_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assistant_task_dependencies_task_input_key_uq": {
+          "name": "assistant_task_dependencies_task_input_key_uq",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "input_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"assistant_task_dependencies\".\"input_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_task_dependencies_task_depends_on_task_uq": {
+          "name": "assistant_task_dependencies_task_depends_on_task_uq",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "depends_on_task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"assistant_task_dependencies\".\"input_key\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_task_dependencies_depends_on_task_task_ix": {
+          "name": "assistant_task_dependencies_depends_on_task_task_ix",
+          "columns": [
+            {
+              "expression": "depends_on_task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assistant_task_dependencies_practice_id_practices_id_fk": {
+          "name": "assistant_task_dependencies_practice_id_practices_id_fk",
+          "tableFrom": "assistant_task_dependencies",
+          "tableTo": "practices",
+          "columnsFrom": [
+            "practice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_task_dependencies_thread_id_fk": {
+          "name": "assistant_task_dependencies_thread_id_fk",
+          "tableFrom": "assistant_task_dependencies",
+          "tableTo": "assistant_threads",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_task_dependencies_task_id_fk": {
+          "name": "assistant_task_dependencies_task_id_fk",
+          "tableFrom": "assistant_task_dependencies",
+          "tableTo": "assistant_tasks",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "task_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_task_dependencies_depends_on_task_id_fk": {
+          "name": "assistant_task_dependencies_depends_on_task_id_fk",
+          "tableFrom": "assistant_task_dependencies",
+          "tableTo": "assistant_tasks",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "depends_on_task_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assistant_task_dependencies_task_id_check": {
+          "name": "assistant_task_dependencies_task_id_check",
+          "value": "\"assistant_task_dependencies\".\"task_id\" <> \"assistant_task_dependencies\".\"depends_on_task_id\" and \"assistant_task_dependencies\".\"bound_revision\" > 0"
+        },
+        "assistant_task_dependencies_input_key_check": {
+          "name": "assistant_task_dependencies_input_key_check",
+          "value": "(\"assistant_task_dependencies\".\"input_key\" is null) = (\"assistant_task_dependencies\".\"output_key\" is null) and (\"assistant_task_dependencies\".\"dependency_type\" = 'optional' or (\"assistant_task_dependencies\".\"dependency_type\" = 'data' and \"assistant_task_dependencies\".\"input_key\" is not null) or (\"assistant_task_dependencies\".\"dependency_type\" = 'required' and \"assistant_task_dependencies\".\"input_key\" is null))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assistant_task_sources": {
+      "name": "assistant_task_sources",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "practice_id": {
+          "name": "practice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_revision": {
+          "name": "task_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "artifact_id": {
+          "name": "artifact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_role": {
+          "name": "source_role",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field_path": {
+          "name": "field_path",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locator": {
+          "name": "locator",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disposition": {
+          "name": "disposition",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "assistant_task_sources_task_task_revision_ix": {
+          "name": "assistant_task_sources_task_task_revision_ix",
+          "columns": [
+            {
+              "expression": "task_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_revision",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_task_sources_artifact_ix": {
+          "name": "assistant_task_sources_artifact_ix",
+          "columns": [
+            {
+              "expression": "artifact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_task_sources\".\"artifact_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_task_sources_event_ix": {
+          "name": "assistant_task_sources_event_ix",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_task_sources_file_ix": {
+          "name": "assistant_task_sources_file_ix",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_task_sources\".\"file_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assistant_task_sources_practice_id_practices_id_fk": {
+          "name": "assistant_task_sources_practice_id_practices_id_fk",
+          "tableFrom": "assistant_task_sources",
+          "tableTo": "practices",
+          "columnsFrom": [
+            "practice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_task_sources_thread_id_fk": {
+          "name": "assistant_task_sources_thread_id_fk",
+          "tableFrom": "assistant_task_sources",
+          "tableTo": "assistant_threads",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_task_sources_task_id_fk": {
+          "name": "assistant_task_sources_task_id_fk",
+          "tableFrom": "assistant_task_sources",
+          "tableTo": "assistant_tasks",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "task_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_task_sources_event_id_fk": {
+          "name": "assistant_task_sources_event_id_fk",
+          "tableFrom": "assistant_task_sources",
+          "tableTo": "assistant_events",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "event_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_task_sources_artifact_id_fk": {
+          "name": "assistant_task_sources_artifact_id_fk",
+          "tableFrom": "assistant_task_sources",
+          "tableTo": "assistant_artifacts",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "artifact_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_task_sources_file_id_fk": {
+          "name": "assistant_task_sources_file_id_fk",
+          "tableFrom": "assistant_task_sources",
+          "tableTo": "files",
+          "columnsFrom": [
+            "practice_id",
+            "file_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assistant_task_sources_task_revision_check": {
+          "name": "assistant_task_sources_task_revision_check",
+          "value": "\"assistant_task_sources\".\"task_revision\" > 0"
+        },
+        "assistant_task_sources_source_role_check": {
+          "name": "assistant_task_sources_source_role_check",
+          "value": "\"assistant_task_sources\".\"source_role\" in ('primary','supporting','correction','reference')"
+        },
+        "assistant_task_sources_case_check": {
+          "name": "assistant_task_sources_case_check",
+          "value": "case when \"assistant_task_sources\".\"disposition\" is null then \"assistant_task_sources\".\"artifact_id\" is null and \"assistant_task_sources\".\"file_id\" is null when \"assistant_task_sources\".\"disposition\" = 'reference' then \"assistant_task_sources\".\"file_id\" is not null when \"assistant_task_sources\".\"disposition\" = 'attach' then \"assistant_task_sources\".\"artifact_id\" is not null when \"assistant_task_sources\".\"disposition\" in ('extract_only','undecided') then \"assistant_task_sources\".\"artifact_id\" is not null and \"assistant_task_sources\".\"file_id\" is null else false end"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assistant_tasks": {
+      "name": "assistant_tasks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "practice_id": {
+          "name": "practice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_event_id": {
+          "name": "origin_event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "patient_id": {
+          "name": "patient_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appointment_id": {
+          "name": "appointment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input": {
+          "name": "input",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "output": {
+          "name": "output",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "validation": {
+          "name": "validation",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_version": {
+          "name": "expected_version",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "schema_version": {
+          "name": "schema_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_revision": {
+          "name": "approved_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "assistant_tasks_practice_thread_id_uq": {
+          "name": "assistant_tasks_practice_thread_id_uq",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_tasks_thread_sort_order_id_ix": {
+          "name": "assistant_tasks_thread_sort_order_id_ix",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_tasks_thread_status_ix": {
+          "name": "assistant_tasks_thread_status_ix",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_tasks_practice_patient_created_at_ix": {
+          "name": "assistant_tasks_practice_patient_created_at_ix",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "patient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_tasks\".\"patient_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_tasks_practice_appointment_ix": {
+          "name": "assistant_tasks_practice_appointment_ix",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "appointment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_tasks\".\"appointment_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_tasks_expires_at_ix": {
+          "name": "assistant_tasks_expires_at_ix",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_tasks\".\"expires_at\" IS NOT NULL AND \"assistant_tasks\".\"status\" IN ('draft','blocked','needs_input','ready','approved','failed')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assistant_tasks_practice_id_practices_id_fk": {
+          "name": "assistant_tasks_practice_id_practices_id_fk",
+          "tableFrom": "assistant_tasks",
+          "tableTo": "practices",
+          "columnsFrom": [
+            "practice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_tasks_thread_id_fk": {
+          "name": "assistant_tasks_thread_id_fk",
+          "tableFrom": "assistant_tasks",
+          "tableTo": "assistant_threads",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_tasks_created_by_fk": {
+          "name": "assistant_tasks_created_by_fk",
+          "tableFrom": "assistant_tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "practice_id",
+            "created_by"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_tasks_origin_event_id_fk": {
+          "name": "assistant_tasks_origin_event_id_fk",
+          "tableFrom": "assistant_tasks",
+          "tableTo": "assistant_events",
+          "columnsFrom": [
+            "practice_id",
+            "thread_id",
+            "origin_event_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "thread_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_tasks_client_id_fk": {
+          "name": "assistant_tasks_client_id_fk",
+          "tableFrom": "assistant_tasks",
+          "tableTo": "clients",
+          "columnsFrom": [
+            "practice_id",
+            "client_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_tasks_patient_id_fk": {
+          "name": "assistant_tasks_patient_id_fk",
+          "tableFrom": "assistant_tasks",
+          "tableTo": "patients",
+          "columnsFrom": [
+            "practice_id",
+            "patient_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_tasks_appointment_id_fk": {
+          "name": "assistant_tasks_appointment_id_fk",
+          "tableFrom": "assistant_tasks",
+          "tableTo": "appointments",
+          "columnsFrom": [
+            "practice_id",
+            "appointment_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_tasks_approved_by_fk": {
+          "name": "assistant_tasks_approved_by_fk",
+          "tableFrom": "assistant_tasks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "practice_id",
+            "approved_by"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assistant_tasks_revision_check": {
+          "name": "assistant_tasks_revision_check",
+          "value": "\"assistant_tasks\".\"revision\" > 0 and \"assistant_tasks\".\"schema_version\" > 0"
+        },
+        "assistant_tasks_status_check": {
+          "name": "assistant_tasks_status_check",
+          "value": "\"assistant_tasks\".\"status\" in ('draft','blocked','needs_input','ready','approved','executing','completed','failed','reconciling','rejected','superseded','expired')"
+        },
+        "assistant_tasks_appointment_id_check": {
+          "name": "assistant_tasks_appointment_id_check",
+          "value": "\"assistant_tasks\".\"appointment_id\" is null or \"assistant_tasks\".\"patient_id\" is not null"
+        },
+        "assistant_tasks_num_nonnulls_check": {
+          "name": "assistant_tasks_num_nonnulls_check",
+          "value": "(num_nonnulls(\"assistant_tasks\".\"approved_by\",\"assistant_tasks\".\"approved_at\",\"assistant_tasks\".\"approved_revision\") = 0 and \"assistant_tasks\".\"status\" <> 'approved') or (num_nonnulls(\"assistant_tasks\".\"approved_by\",\"assistant_tasks\".\"approved_at\",\"assistant_tasks\".\"approved_revision\") = 3 and \"assistant_tasks\".\"approved_revision\" = \"assistant_tasks\".\"revision\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.assistant_threads": {
+      "name": "assistant_threads",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "practice_id": {
+          "name": "practice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "channel": {
+          "name": "channel",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'web'"
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "language": {
+          "name": "language",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "patient_id": {
+          "name": "patient_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appointment_id": {
+          "name": "appointment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "context": {
+          "name": "context",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_activity_at": {
+          "name": "last_activity_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "assistant_threads_practice_id_uq": {
+          "name": "assistant_threads_practice_id_uq",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_threads_practice_created_by_last_activity_at_ix": {
+          "name": "assistant_threads_practice_created_by_last_activity_at_ix",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_activity_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_threads_practice_patient_ix": {
+          "name": "assistant_threads_practice_patient_ix",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "patient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_threads\".\"patient_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_threads_practice_appointment_ix": {
+          "name": "assistant_threads_practice_appointment_ix",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "appointment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_threads\".\"appointment_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assistant_threads_expires_at_ix": {
+          "name": "assistant_threads_expires_at_ix",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assistant_threads\".\"expires_at\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "assistant_threads_practice_id_practices_id_fk": {
+          "name": "assistant_threads_practice_id_practices_id_fk",
+          "tableFrom": "assistant_threads",
+          "tableTo": "practices",
+          "columnsFrom": [
+            "practice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_threads_created_by_fk": {
+          "name": "assistant_threads_created_by_fk",
+          "tableFrom": "assistant_threads",
+          "tableTo": "users",
+          "columnsFrom": [
+            "practice_id",
+            "created_by"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_threads_client_id_fk": {
+          "name": "assistant_threads_client_id_fk",
+          "tableFrom": "assistant_threads",
+          "tableTo": "clients",
+          "columnsFrom": [
+            "practice_id",
+            "client_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_threads_patient_id_fk": {
+          "name": "assistant_threads_patient_id_fk",
+          "tableFrom": "assistant_threads",
+          "tableTo": "patients",
+          "columnsFrom": [
+            "practice_id",
+            "patient_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "assistant_threads_appointment_id_fk": {
+          "name": "assistant_threads_appointment_id_fk",
+          "tableFrom": "assistant_threads",
+          "tableTo": "appointments",
+          "columnsFrom": [
+            "practice_id",
+            "appointment_id"
+          ],
+          "columnsTo": [
+            "practice_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "assistant_threads_revision_check": {
+          "name": "assistant_threads_revision_check",
+          "value": "\"assistant_threads\".\"revision\" > 0"
+        },
+        "assistant_threads_status_check": {
+          "name": "assistant_threads_status_check",
+          "value": "\"assistant_threads\".\"status\" in ('active','closed','archived','expired')"
+        },
+        "assistant_threads_appointment_id_check": {
+          "name": "assistant_threads_appointment_id_check",
+          "value": "\"assistant_threads\".\"appointment_id\" is null or \"assistant_threads\".\"patient_id\" is not null"
         }
       },
       "isRLSEnabled": false

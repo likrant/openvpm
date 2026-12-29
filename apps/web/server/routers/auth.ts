@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { createRouter, publicProcedure, protectedProcedure } from "../trpc";
 import { users, practices, locations } from "@openpims/db";
 import type { Database } from "@openpims/db/client";
+import { nameFromEmail } from "@/lib/account-name";
 import { rateLimit } from "@/lib/rate-limit";
 import {
   clearLoginAccountLock,
@@ -70,18 +71,6 @@ import {
   FIRST_GOALS,
   onboardingIntentForGoal,
 } from "@/lib/onboarding/clinic-profile";
-
-/** Display name from explicit input, else derived from the email local-part. */
-function deriveName(name: string | undefined, email: string): string {
-  const trimmed = name?.trim();
-  if (trimmed) return trimmed;
-  const local = email.split("@")[0] ?? "";
-  const words = local
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((w) => w[0]!.toUpperCase() + w.slice(1));
-  return words.join(" ") || "Practice Owner";
-}
 
 function normalizeAuthEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -178,6 +167,7 @@ const acquisitionValueSchema = z
 const signupAcquisitionSchema = z
   .object({
     source: acquisitionValueSchema.optional(),
+    utmSource: acquisitionValueSchema.optional(),
     medium: acquisitionValueSchema.optional(),
     campaign: acquisitionValueSchema.optional(),
     funnelId: z.string().guid().optional(),
@@ -450,7 +440,7 @@ export const authRouter = createRouter({
             .values({
               email,
               passwordHash,
-              name: deriveName(input.name, email),
+              name: input.name?.trim() || nameFromEmail(email),
               role: "admin",
               practiceId: createdPractice.id,
               locationId: createdLocation.id,

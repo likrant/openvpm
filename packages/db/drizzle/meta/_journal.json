@@ -880,43 +880,29 @@
     {
       "idx": 125,
       "version": "7",
-      "when": 1797708889700,
-      "tag": "0125_assistant_registration",
+      "when": 1797970097933,
+      "tag": "0125_website_updates_requests",
       "breakpoints": true
     },
     {
       "idx": 126,
       "version": "7",
-      "when": 1797717923191,
-      "tag": "0126_assistant_documents",
+      "when": 1797991064855,
+      "tag": "0126_community_checkins",
       "breakpoints": true
     },
     {
       "idx": 127,
       "version": "7",
-      "when": 1797755881383,
-      "tag": "0127_assistant_chats",
+      "when": 1797999101151,
+      "tag": "0127_record_legacy_signed_consents",
       "breakpoints": true
     },
     {
       "idx": 128,
       "version": "7",
-      "when": 1797796729951,
-      "tag": "0128_private_clinic_license",
-      "breakpoints": true
-    },
-    {
-      "idx": 129,
-      "version": "7",
-      "when": 1797835129584,
-      "tag": "0129_retire_private_license",
-      "breakpoints": true
-    },
-    {
-      "idx": 130,
-      "version": "7",
-      "when": 1798453297069,
-      "tag": "0130_assistant_workspace",
+      "when": 1798521567157,
+      "tag": "0128_assistant_workspace",
       "breakpoints": true
     }
   ]
