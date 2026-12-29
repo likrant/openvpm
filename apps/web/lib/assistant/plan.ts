@@ -98,6 +98,8 @@ export function transcriptLines(text: string) {
   return lines;
 }
 
+export class TranscriptEvidenceError extends Error {}
+
 // Only a user-selected target can be amended. Provider ordinals are hints.
 export function reviewPlan(
   raw: unknown,
@@ -129,13 +131,13 @@ export function reviewPlan(
       if (source.file === null) {
         const ref = /^#([1-9]\d*)$/.exec(source.quote);
         const line = ref ? lines[Number(ref[1]) - 1] : undefined;
-        if (ref && !line) throw Error("Invalid transcript reference");
+        if (ref && !line) throw new TranscriptEvidenceError("Invalid transcript reference");
         const start = line?.start ?? message.text.indexOf(source.quote);
         if (!line && start !== message.text.lastIndexOf(source.quote))
-          throw Error("Ambiguous transcript evidence");
+          throw new TranscriptEvidenceError("Ambiguous transcript evidence");
         if (line) source.quote = line.text;
         if (start < 0 || source.page !== null)
-          throw Error("Missing transcript evidence");
+          throw new TranscriptEvidenceError("Missing transcript evidence");
         return {
           eventId: message.id,
           artifactId: null,
