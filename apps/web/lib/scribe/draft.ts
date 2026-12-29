@@ -6,8 +6,9 @@ import {
   configuredModelId,
   thinkingProviderOptions,
 } from "@/lib/agent/runner";
-import { modelUsageFromSdk } from "@/lib/ai/model-usage";
+import { reviewGeneration } from "../assistant/review-generation";
 import {
+  SoapDraftUnavailableError,
   buildSoapChartContextBlock,
   type ModelUsageOptions,
   type SoapDraft,
@@ -89,16 +90,18 @@ export async function draftScribeNote(
   options: ModelUsageOptions = {},
 ): Promise<SoapDraft> {
   const modelId = configuredModelId();
-  const result = await generateText({
+  const abortSignal = AbortSignal.timeout(SCRIBE_DRAFT_TIMEOUT_MS);
+  const result = await reviewGeneration(modelId, () => generateText({
     model: configuredModel(),
     output: Output.object({ schema: numberedNote }),
     system: SCRIBE_SYSTEM_PROMPT,
     prompt: buildScribePrompt(input),
     maxOutputTokens: SCRIBE_MAX_OUTPUT_TOKENS,
-    abortSignal: AbortSignal.timeout(SCRIBE_DRAFT_TIMEOUT_MS),
+    abortSignal,
     providerOptions: thinkingProviderOptions(modelId, "low"),
-  });
-  options.onUsage?.(modelUsageFromSdk(modelId, result.usage));
-
-  return reviewNote(result.output, input.transcript);
+  }), output => reviewNote(output, input.transcript),
+    error => error instanceof SoapDraftUnavailableError,
+  );
+  options.onUsage?.(result.usage);
+  return result.value;
 }

@@ -19,12 +19,17 @@ import {
   configuredModelId,
   thinkingProviderOptions,
 } from "@/lib/agent/runner";
-import { modelUsageFromSdk } from "@/lib/ai/model-usage";
+import { reviewGeneration } from "@/lib/assistant/review-generation";
 import { recordUsageEvent } from "@/lib/billing/usage";
 import { assertMayCallProvider, recordScribeAudit } from "@/lib/scribe/guards";
 import { assistantModel } from "@/lib/assistant/model-policy";
 import { ASSISTANT_FILES_MAX } from "@/lib/assistant/proposal";
-import { planSchema, reviewPlan, transcriptLines } from "@/lib/assistant/plan";
+import {
+  TranscriptEvidenceError,
+  planSchema,
+  reviewPlan,
+  transcriptLines,
+} from "@/lib/assistant/plan";
 import { workspacePayload } from "@/lib/assistant/workspace";
 import { planningPrompt } from "@/lib/assistant/prompts/planning";
 import { randomUUID } from "node:crypto";
@@ -156,51 +161,69 @@ export const propose = procedure
     });
     const modelId = assistantModel(configuredModelId(), files.length > 0);
     const requestId = randomUUID();
-    const result = await generateText({
-      model: configuredModel(modelId),
-      output: Output.object({ schema: planSchema }),
-      system: planningPrompt(before.language),
-      messages: [
-        {
-          role: "user",
-          content: [
+    const abortSignal = AbortSignal.timeout(60000);
+    const { value: plan, usage } = await reviewGeneration(
+      modelId,
+      () =>
+        generateText({
+          model: configuredModel(modelId),
+          output: Output.object({ schema: planSchema }),
+          system: planningPrompt(before.language),
+          messages: [
             {
-              type: "text",
-              text: JSON.stringify({
-                message: transcriptLines(event.content ?? "").map(
-                  (line, i) => ({ ref: "#" + (i + 1), text: line.text }),
-                ),
-                selected: selected + 1 || null,
-                cards: cards.map(({ kind, status }, i) => ({
-                  position: i + 1,
-                  kind,
-                  status,
-                })),
-              }),
+              role: "user",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    message: transcriptLines(event.content ?? "").map(
+                      (line, i) => ({ ref: "#" + (i + 1), text: line.text }),
+                    ),
+                    selected: selected + 1 || null,
+                    cards: cards.map(({ kind, status }, i) => ({
+                      position: i + 1,
+                      kind,
+                      status,
+                    })),
+                  }),
+                },
+                ...files.flatMap((f, i) => [
+                  { type: "text" as const, text: "File " + (i + 1) },
+                  {
+                    type: "file" as const,
+                    data: f.body,
+                    mediaType: f.mimeType,
+                  },
+                ]),
+              ],
             },
-            ...files.flatMap((f, i) => [
-              { type: "text" as const, text: "File " + (i + 1) },
-              { type: "file" as const, data: f.body, mediaType: f.mimeType },
-            ]),
           ],
-        },
-      ],
-      providerOptions: thinkingProviderOptions(modelId, "low"),
-      maxOutputTokens: 8192,
-      abortSignal: AbortSignal.timeout(60000),
-    }).catch(() => {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Planning failed.",
-      });
-    });
+          providerOptions: thinkingProviderOptions(modelId, "low"),
+          maxOutputTokens: 8192,
+          abortSignal,
+        }).catch(() => {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Planning failed.",
+          });
+        }),
+      (output) =>
+        reviewPlan(
+          workspacePayload(planSchema, output),
+          { id: event.id, text: event.content ?? "", attachments },
+          cards,
+          before.dependencies,
+          input.selectedId,
+        ),
+      (error) => error instanceof TranscriptEvidenceError,
+    );
     await recordUsageEvent(
       ctx.db,
       {
         practiceId: ctx.practiceId,
         feature: "agent",
         sourceKey: "assistant:" + requestId,
-        model: modelUsageFromSdk(modelId, result.usage),
+        model: usage,
       },
       { afterCommit: ctx.postCommitEffect },
     );
@@ -211,14 +234,6 @@ export const propose = procedure
     return lockedThread(ctx, input.threadId, async (db, t) => {
       const now = await snapshot(db, t, event.id);
       if (JSON.stringify(now) !== JSON.stringify(before)) throw conflict();
-      const parsed = workspacePayload(planSchema, result.output);
-      const plan = reviewPlan(
-        parsed,
-        { id: event.id, text: event.content ?? "", attachments },
-        cards,
-        before.dependencies,
-        input.selectedId,
-      );
       const common = { practiceId: ctx.practiceId, threadId: t.id };
       const sequence = await nextSequence(db, t.id);
       const [proposal] = await db

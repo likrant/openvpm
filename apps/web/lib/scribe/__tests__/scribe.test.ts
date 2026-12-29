@@ -163,6 +163,22 @@ describe("scribe drafting", () => {
     );
   });
 
+  it("regenerates once on bad citations and accounts for both attempts", async () => {
+    const note = { subjective: "Cough", objective: "", assessment: "", plan: "" };
+    const response = (quote: number) => ({
+      usage: { inputTokens: 10, outputTokens: 3 },
+      output: { note, evidence: [{ section: "subjective", quote }] },
+    });
+    const onUsage = vi.fn();
+    mocks.generateText.mockClear().mockResolvedValueOnce(response(9)).mockResolvedValueOnce(response(1));
+    await expect(draftScribeNote({ transcript: "Cough." }, { onUsage })).resolves.toEqual(note);
+    expect(mocks.generateText).toHaveBeenCalledTimes(2);
+    expect(onUsage).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 20, outputTokens: 6 }));
+    mocks.generateText.mockClear().mockResolvedValue(response(9));
+    await expect(draftScribeNote({ transcript: "Cough." })).rejects.toMatchObject({ name: "SoapDraftUnavailableError" });
+    expect(mocks.generateText).toHaveBeenCalledTimes(2);
+  });
+
   it("fails clearly when the response has no usable note", async () => {
     mocks.generateText.mockResolvedValue({ text: "I cannot help with that." });
     await expect(
