@@ -1,5 +1,5 @@
 {
-  "id": "842a87c4-df62-453a-91e4-34b5141782d2",
+  "id": "9317dadf-a1f1-4565-9a31-792cbaab7804",
   "prevId": "d8eb6a76-d53a-42f4-9b8e-ca7ced3f22d7",
   "version": "7",
   "dialect": "postgresql",
@@ -25983,6 +25983,18 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "updates_requested_at": {
+          "name": "updates_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updates_disclosure": {
+          "name": "updates_disclosure",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -34794,188 +34806,6 @@
         "preview_reservation_resource": {
           "name": "preview_reservation_resource",
           "value": "\"preview_reservations\".\"resource\" in ('ai', 'forms', 'email', 'uploadBytes')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.assistant_registration_drafts": {
-      "name": "assistant_registration_drafts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "practice_id": {
-          "name": "practice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "plan": {
-          "name": "plan",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "client_match_ids": {
-          "name": "client_match_ids",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "patient_match_ids": {
-          "name": "patient_match_ids",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "result_client_id": {
-          "name": "result_client_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "result_patient_id": {
-          "name": "result_patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "assistant_registration_practice_id_uq": {
-          "name": "assistant_registration_practice_id_uq",
-          "columns": [
-            {
-              "expression": "practice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "assistant_registration_creator_idx": {
-          "name": "assistant_registration_creator_idx",
-          "columns": [
-            {
-              "expression": "practice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "assistant_registration_drafts_practice_id_practices_id_fk": {
-          "name": "assistant_registration_drafts_practice_id_practices_id_fk",
-          "tableFrom": "assistant_registration_drafts",
-          "tableTo": "practices",
-          "columnsFrom": [
-            "practice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "assistant_registration_drafts_created_by_users_id_fk": {
-          "name": "assistant_registration_drafts_created_by_users_id_fk",
-          "tableFrom": "assistant_registration_drafts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "assistant_registration_creator_tenant_fk": {
-          "name": "assistant_registration_creator_tenant_fk",
-          "tableFrom": "assistant_registration_drafts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "practice_id",
-            "created_by"
-          ],
-          "columnsTo": [
-            "practice_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "assistant_registration_status_check": {
-          "name": "assistant_registration_status_check",
-          "value": "\"assistant_registration_drafts\".\"status\" in ('pending', 'completed', 'superseded')"
-        },
-        "assistant_registration_result_check": {
-          "name": "assistant_registration_result_check",
-          "value": "(\"assistant_registration_drafts\".\"status\" <> 'completed') or (\"assistant_registration_drafts\".\"result_client_id\" is not null)"
         }
       },
       "isRLSEnabled": false

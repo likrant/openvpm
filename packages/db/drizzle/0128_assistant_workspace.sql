@@ -1,3 +1,53 @@
+-- Earlier fork builds used the same migration numbers for different tables.
+-- Refuse to adopt or rewrite those installations automatically.
+DO $guard$
+BEGIN
+  IF EXISTS (SELECT 1 FROM drizzle.__drizzle_migrations WHERE created_at IN
+      (1797708889700,1797717923191,1797755881383,1797796729951,
+       1797835129584,1798452927644,1798453297069)) THEN
+    RAISE EXCEPTION 'Legacy fork migration history detected. Stop and reconcile on a restored copy before upgrading.';
+  END IF;
+END $guard$;
+--> statement-breakpoint
+CREATE TABLE "assistant_registration_drafts" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"practice_id" uuid NOT NULL,
+	"created_by" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"status" varchar(16) DEFAULT 'pending' NOT NULL,
+	"plan" jsonb,
+	"client_match_ids" jsonb NOT NULL,
+	"patient_match_ids" jsonb NOT NULL,
+	"result_client_id" uuid,
+	"result_patient_id" uuid,
+	CONSTRAINT "assistant_registration_status_check" CHECK ("assistant_registration_drafts"."status" in ('pending', 'completed', 'superseded')),
+	CONSTRAINT "assistant_registration_result_check" CHECK (("assistant_registration_drafts"."status" <> 'completed') or ("assistant_registration_drafts"."result_client_id" is not null))
+);
+--> statement-breakpoint
+CREATE TABLE "assistant_document_drafts" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"practice_id" uuid NOT NULL,
+	"created_by" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"status" varchar(16) DEFAULT 'pending' NOT NULL,
+	"plan" jsonb,
+	"result" jsonb,
+	CONSTRAINT "assistant_document_status_check" CHECK ("assistant_document_drafts"."status" in ('pending', 'completed', 'discarded'))
+);
+--> statement-breakpoint
+CREATE TABLE "assistant_chats" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"practice_id" uuid NOT NULL,
+	"created_by" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"turns" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	CONSTRAINT "assistant_chats_turns_shape" CHECK (jsonb_typeof("assistant_chats"."turns") = 'array' and jsonb_array_length("assistant_chats"."turns") <= 50)
+);
+--> statement-breakpoint
 CREATE TABLE "assistant_artifacts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"practice_id" uuid NOT NULL,
@@ -167,10 +217,15 @@ CREATE TABLE "assistant_threads" (
 	CONSTRAINT "assistant_threads_appointment_id_check" CHECK ("assistant_threads"."appointment_id" is null or "assistant_threads"."patient_id" is not null)
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_artifacts_practice_thread_id_uq" ON "assistant_artifacts" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_events_practice_thread_id_uq" ON "assistant_events" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_tasks_practice_thread_id_uq" ON "assistant_tasks" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
-CREATE UNIQUE INDEX "assistant_threads_practice_id_uq" ON "assistant_threads" USING btree ("practice_id","id");--> statement-breakpoint
+ALTER TABLE "assistant_registration_drafts" ADD CONSTRAINT "assistant_registration_drafts_practice_id_practices_id_fk" FOREIGN KEY ("practice_id") REFERENCES "public"."practices"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "assistant_registration_drafts" ADD CONSTRAINT "assistant_registration_drafts_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "assistant_registration_drafts" ADD CONSTRAINT "assistant_registration_creator_tenant_fk" FOREIGN KEY ("practice_id","created_by") REFERENCES "public"."users"("practice_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "assistant_document_drafts" ADD CONSTRAINT "assistant_document_drafts_practice_id_practices_id_fk" FOREIGN KEY ("practice_id") REFERENCES "public"."practices"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "assistant_document_drafts" ADD CONSTRAINT "assistant_document_drafts_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "assistant_document_drafts" ADD CONSTRAINT "assistant_document_creator_tenant_fk" FOREIGN KEY ("practice_id","created_by") REFERENCES "public"."users"("practice_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "assistant_chats" ADD CONSTRAINT "assistant_chats_practice_id_practices_id_fk" FOREIGN KEY ("practice_id") REFERENCES "public"."practices"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "assistant_chats" ADD CONSTRAINT "assistant_chats_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "assistant_chats" ADD CONSTRAINT "assistant_chats_creator_tenant_fk" FOREIGN KEY ("practice_id","created_by") REFERENCES "public"."users"("practice_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_artifacts" ADD CONSTRAINT "assistant_artifacts_practice_id_practices_id_fk" FOREIGN KEY ("practice_id") REFERENCES "public"."practices"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_artifacts" ADD CONSTRAINT "assistant_artifacts_thread_id_fk" FOREIGN KEY ("practice_id","thread_id") REFERENCES "public"."assistant_threads"("practice_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_artifacts" ADD CONSTRAINT "assistant_artifacts_event_id_fk" FOREIGN KEY ("practice_id","thread_id","event_id") REFERENCES "public"."assistant_events"("practice_id","thread_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -207,10 +262,18 @@ ALTER TABLE "assistant_threads" ADD CONSTRAINT "assistant_threads_created_by_fk"
 ALTER TABLE "assistant_threads" ADD CONSTRAINT "assistant_threads_client_id_fk" FOREIGN KEY ("practice_id","client_id") REFERENCES "public"."clients"("practice_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_threads" ADD CONSTRAINT "assistant_threads_patient_id_fk" FOREIGN KEY ("practice_id","patient_id") REFERENCES "public"."patients"("practice_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_threads" ADD CONSTRAINT "assistant_threads_appointment_id_fk" FOREIGN KEY ("practice_id","appointment_id") REFERENCES "public"."appointments"("practice_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_registration_practice_id_uq" ON "assistant_registration_drafts" USING btree ("practice_id","id");--> statement-breakpoint
+CREATE INDEX "assistant_registration_creator_idx" ON "assistant_registration_drafts" USING btree ("practice_id","created_by","created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_document_practice_id_uq" ON "assistant_document_drafts" USING btree ("practice_id","id");--> statement-breakpoint
+CREATE INDEX "assistant_document_creator_idx" ON "assistant_document_drafts" USING btree ("practice_id","created_by","created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_chats_practice_id_uq" ON "assistant_chats" USING btree ("practice_id","id");--> statement-breakpoint
+CREATE INDEX "assistant_chats_creator_idx" ON "assistant_chats" USING btree ("practice_id","created_by","updated_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_artifacts_practice_thread_id_uq" ON "assistant_artifacts" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "assistant_artifacts_event_ordinal_uq" ON "assistant_artifacts" USING btree ("event_id","ordinal");--> statement-breakpoint
 CREATE UNIQUE INDEX "assistant_artifacts_practice_storage_key_uq" ON "assistant_artifacts" USING btree ("practice_id","storage_key") WHERE "assistant_artifacts"."storage_key" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_artifacts_practice_checksum_sha256_ix" ON "assistant_artifacts" USING btree ("practice_id","checksum_sha256");--> statement-breakpoint
 CREATE INDEX "assistant_artifacts_storage_status_expires_at_ix" ON "assistant_artifacts" USING btree ("storage_status","expires_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_events_practice_thread_id_uq" ON "assistant_events" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "assistant_events_thread_sequence_uq" ON "assistant_events" USING btree ("thread_id","sequence");--> statement-breakpoint
 CREATE INDEX "assistant_events_task_created_at_ix" ON "assistant_events" USING btree ("task_id","created_at") WHERE "assistant_events"."task_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_events_parent_event_ix" ON "assistant_events" USING btree ("parent_event_id") WHERE "assistant_events"."parent_event_id" IS NOT NULL;--> statement-breakpoint
@@ -227,15 +290,35 @@ CREATE INDEX "assistant_task_sources_task_task_revision_ix" ON "assistant_task_s
 CREATE INDEX "assistant_task_sources_artifact_ix" ON "assistant_task_sources" USING btree ("artifact_id") WHERE "assistant_task_sources"."artifact_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_task_sources_event_ix" ON "assistant_task_sources" USING btree ("event_id");--> statement-breakpoint
 CREATE INDEX "assistant_task_sources_file_ix" ON "assistant_task_sources" USING btree ("file_id") WHERE "assistant_task_sources"."file_id" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_tasks_practice_thread_id_uq" ON "assistant_tasks" USING btree ("practice_id","thread_id","id");--> statement-breakpoint
 CREATE INDEX "assistant_tasks_thread_sort_order_id_ix" ON "assistant_tasks" USING btree ("thread_id","sort_order","id");--> statement-breakpoint
 CREATE INDEX "assistant_tasks_thread_status_ix" ON "assistant_tasks" USING btree ("thread_id","status");--> statement-breakpoint
 CREATE INDEX "assistant_tasks_practice_patient_created_at_ix" ON "assistant_tasks" USING btree ("practice_id","patient_id","created_at") WHERE "assistant_tasks"."patient_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_tasks_practice_appointment_ix" ON "assistant_tasks" USING btree ("practice_id","appointment_id") WHERE "assistant_tasks"."appointment_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_tasks_expires_at_ix" ON "assistant_tasks" USING btree ("expires_at") WHERE "assistant_tasks"."expires_at" IS NOT NULL AND "assistant_tasks"."status" IN ('draft','blocked','needs_input','ready','approved','failed');--> statement-breakpoint
+CREATE UNIQUE INDEX "assistant_threads_practice_id_uq" ON "assistant_threads" USING btree ("practice_id","id");--> statement-breakpoint
 CREATE INDEX "assistant_threads_practice_created_by_last_activity_at_ix" ON "assistant_threads" USING btree ("practice_id","created_by","last_activity_at" DESC NULLS LAST);--> statement-breakpoint
 CREATE INDEX "assistant_threads_practice_patient_ix" ON "assistant_threads" USING btree ("practice_id","patient_id") WHERE "assistant_threads"."patient_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_threads_practice_appointment_ix" ON "assistant_threads" USING btree ("practice_id","appointment_id") WHERE "assistant_threads"."appointment_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "assistant_threads_expires_at_ix" ON "assistant_threads" USING btree ("expires_at") WHERE "assistant_threads"."expires_at" IS NOT NULL;
+--> statement-breakpoint
+ALTER TABLE assistant_registration_drafts ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY tenant_isolation ON assistant_registration_drafts
+USING (coalesce(current_setting('app.rls_bypass', true), '') = 'on' OR practice_id = nullif(current_setting('app.current_practice_id', true), '')::uuid)
+WITH CHECK (coalesce(current_setting('app.rls_bypass', true), '') = 'on' OR practice_id = nullif(current_setting('app.current_practice_id', true), '')::uuid);
+--> statement-breakpoint
+ALTER TABLE assistant_document_drafts ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY tenant_isolation ON assistant_document_drafts
+USING (coalesce(current_setting('app.rls_bypass', true), '') = 'on' OR practice_id = nullif(current_setting('app.current_practice_id', true), '')::uuid)
+WITH CHECK (coalesce(current_setting('app.rls_bypass', true), '') = 'on' OR practice_id = nullif(current_setting('app.current_practice_id', true), '')::uuid);
+--> statement-breakpoint
+ALTER TABLE assistant_chats ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY tenant_isolation ON assistant_chats
+USING (coalesce(current_setting('app.rls_bypass', true), '') = 'on' OR practice_id = nullif(current_setting('app.current_practice_id', true), '')::uuid)
+WITH CHECK (coalesce(current_setting('app.rls_bypass', true), '') = 'on' OR practice_id = nullif(current_setting('app.current_practice_id', true), '')::uuid);
 --> statement-breakpoint
 -- Tenant policy is also installed by db:rls. Restrictive ownership survives its refresh.
 DO $workspace$

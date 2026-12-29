@@ -1,6 +1,6 @@
 {
-  "id": "66168be9-99f9-4563-8c08-994541f2f4ab",
-  "prevId": "df540690-e766-4028-bc55-c8b6c1ea3870",
+  "id": "7698bacb-54ff-4bcc-b20f-34ab7062f3b5",
+  "prevId": "3f4cf768-ed26-4a16-8261-b837838878fd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -25983,6 +25983,18 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "updates_requested_at": {
+          "name": "updates_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updates_disclosure": {
+          "name": "updates_disclosure",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -33756,6 +33768,49 @@
         "telemetry_settings_last_status_check": {
           "name": "telemetry_settings_last_status_check",
           "value": "\"telemetry_settings\".\"last_status\" is null or \"telemetry_settings\".\"last_status\" in ('sent', 'failed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.community_checkins": {
+      "name": "community_checkins",
+      "schema": "",
+      "columns": {
+        "receipt_hash": {
+          "name": "receipt_hash",
+          "type": "varchar(64)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "country": {
+          "name": "country",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activity": {
+          "name": "activity",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "map_consent": {
+          "name": "map_consent",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "community_checkins_response": {
+          "name": "community_checkins_response",
+          "value": "(\"community_checkins\".\"country\" is null and \"community_checkins\".\"activity\" is null and not \"community_checkins\".\"map_consent\")\n        or (\"community_checkins\".\"country\" is not null and \"community_checkins\".\"country\" ~ '^[A-Z]{2}$'\n          and \"community_checkins\".\"activity\" is not null and \"community_checkins\".\"activity\" in ('exploring','building','piloting','running'))"
         }
       },
       "isRLSEnabled": false
