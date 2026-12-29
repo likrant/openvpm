@@ -1,30 +1,25 @@
 # Private clinic plan upgrades and migrations
 
-This branch was based on upstream development 675a9ad2ed3a9aef6d3b3b2eeef37e25b2b9175d
-and AI Assistant d4440ade2af0a64d602c392f84dcc36a74cf42d9. Record the actual
-upstream and integration commit each time; this is not a guarantee of upstream
-compatibility. Never rewrite a migration already applied to any database.
+The integration baseline is upstream development 108c34fe47ef17590e9bd1e97a1906c25de315b1.
+Keep upstream SQL, journal entries and snapshots through 0127 byte-for-byte
+compatible. The fork appends 0128_assistant_workspace. It creates no license
+column and changes no subscription tier. Private gating uses subscription_tier.
 
-## Retiring the old private license column
+## Existing installations
 
-Migration 0128 was published and may already be applied. Keep its file and
-snapshot intact. Migration 0129 copies `private_license_tier=1` to
-`subscription_tier=enterprise`, then removes the column if present. Other
-tiers are left unchanged; an old `free` practice remains functional in private
-mode but cannot use AI or SMS. New registrations default to Cloud. The license
-status migration does not enable any provider or send a payment.
+The old fork used 0125–0127 for assistant tables and 0128–0129 for a private
+license column and its retirement. Its workspace migration was 0128 or 0130
+depending on the branch. Those numbers now have different meanings. The
+previous integration history is available at f7f8711b for diagnosis only.
 
-Before migration, take and verify a restorable backup, list the existing tier
-and old license for each clinic, and stop all old application instances and
-background workers. Old code still requires the column and must not run after
-0129. Confirm the database migration ledger matches this branch. If the column
-was added manually without recording 0128, the 0128 ADD may fail: investigate
-the actual schema and ledger before choosing a repair; do not blindly baseline
-or delete migration history. Run migrations from the intended integration build
-with an authorized schema-owner credential and `pnpm --filter @openpims/db db:migrate`.
-Verify values, schema and startup before restoring traffic. The SQL in 0129 can
-also be reviewed for a separately managed manual cleanup; do not run it while
-the previous application version is active.
+Before any rollout, compare the ledger hashes and timestamps with the target
+Linux image using db:migrations:conformance with MIGRATION_CONFORMANCE_MODE=prefix.
+Stop on mismatch. Never run automatic migration or startup against a divergent
+database. Do not delete ledger entries, drop tables, or transfer grants to force
+a match. Check for private_license_tier and compare the actual tables, policies
+and triggers on a restored backup. Plan a separately approved reconciliation
+for that installation. Verify exact conformance and test clinical access before
+using a reconciled copy. Keep the prior app and its matching backup together.
 
 ## Each upstream update
 
