@@ -550,7 +550,7 @@ describe("scribe recording", () => {
     expect(input.wav).toBeInstanceOf(Uint8Array);
     expect(input.wav.length).toBe(44 + SCRIBE_SAMPLE_RATE * 2);
     expect(input).toMatchObject({
-      vocabulary: ["Otomax"],
+      vocabulary: undefined,
       previousTail: "and he is off his food",
       species: "Dog",
     });

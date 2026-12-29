@@ -22,7 +22,8 @@ export const soapCommand = z
     plan: z.string(),
   })
   .strict()
-  .refine((c) => sections.some((k) => c[k].trim()));
+  .refine((c) => sections.some((k) => c[k].trim()))
+  .refine((c)=>sections.every(k=>!c[k].includes("[confirm]")));
 export const prescriptionCommand = z
   .object({
     ...target,

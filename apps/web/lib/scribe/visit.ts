@@ -23,6 +23,7 @@ import {
 } from "./policy";
 import {
   ScribeAudioUnsupportedError,
+  speechServerUrl,
   transcribeScribeSegment,
 } from "./transcribe";
 import {
@@ -320,7 +321,7 @@ export async function transcribeIntoVisit(
         previousTail: transcript.slice(-SCRIBE_PREVIOUS_TAIL_LENGTH) || undefined,
         patientName: visit.patientName,
         species: visit.species,
-        vocabulary: await loadScribeVocabulary(ctx.db, ctx.practiceId),
+        vocabulary: speechServerUrl() ? await loadScribeVocabulary(ctx.db, ctx.practiceId) : undefined,
       },
       { onUsage: (usage) => (model = usage) },
     );

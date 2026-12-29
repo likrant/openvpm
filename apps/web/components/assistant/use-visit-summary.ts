@@ -7,7 +7,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { actionProgress, progressEvent } from "@/lib/assistant/action-progress";
-import { reviewActions } from "@/lib/assistant/clinical-actions";
 import type { useVisitReview } from "./visit-review";
 
 type Props = {
@@ -48,8 +47,7 @@ export function useChatStatus({ userId, patientId, appointmentId }: Props) {
     )
       return [];
     const scope = actionScope(userId, id, (index + 1) * 2, patientId, appointmentId);
-    return reviewActions(items, turn.text ?? "")
-      .slice(0, items.length)
+    return items
       .map((card, i) => {
         const key = scope + "/" + i;
         const progress = actionProgress(key);

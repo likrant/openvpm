@@ -1,3 +1,4 @@
+import {sourceSentences} from "./clinical-context";
 import { assistantModel } from "./model-policy";
 import { z } from "zod";
 import { generateText, Output } from "ai";
@@ -76,10 +77,7 @@ export async function auditMeaning(
   signal = AbortSignal.timeout(30000),
   files: readonly Original[] = [],
 ) {
-  const lines = source
-    .split(/\r?\n|(?<=[.!?;])\s+|(?<=[。！？])/u)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const lines = sourceSentences(source);
   const numbered = (items: readonly unknown[]) =>
     items.map((value, i) => ({ position: i + 1, value }));
   const { output, usage } = await classify(
