@@ -67,10 +67,14 @@ it("never guesses a voice target and rejects a stale target", () => {
 });
 it("requires a matching ready task and acknowledgement of duplicate results", () => {
   const preview = {
+    until: Date.now() + 60000,
     ticket: { taskId: owner.id, revision: 1 },
     domain: { matches: [{}] },
   } as unknown as Preview;
   const ready = { ...owner, status: "ready" };
+  expect(canConfirm(ready, { ...preview, until: Date.now() - 1 }, true)).toBe(
+    false,
+  );
   expect(canConfirm(ready, preview, true)).toBe(true);
   expect(canConfirm(ready, preview, false)).toBe(false);
   expect(canConfirm(owner, preview, true)).toBe(false);

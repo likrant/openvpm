@@ -12,6 +12,9 @@ export type Preview = Api["assistantActions"]["preview"];
 export type Target = Pick<Card, "id" | "revision" | "status" | "title">;
 export type Selection = Target | null;
 export const supported = [
+  "soap.prepare",
+  "soap.update",
+  "prescription.create",
   "document.attach",
   "laboratory.import",
   "client.update",
@@ -100,10 +103,16 @@ export function canConfirm(
 ) {
   return (
     !!preview &&
+    preview.until > Date.now() &&
     card.status === "ready" &&
     card.id === preview.ticket.taskId &&
     card.revision === preview.ticket.revision &&
-    (!(preview.domain.matches.length || preview.repeat) || acknowledged)
+    (!(
+      preview.domain.matches.length ||
+      preview.repeat ||
+      preview.clinical?.warnings.length
+    ) ||
+      acknowledged)
   );
 }
 export function anchor(id: string) {

@@ -1,3 +1,4 @@
+import { ClinicalFields, ClinicalPreview } from "./clinical-fields";
 import { ImportFields, ImportPreview } from "./import-fields";
 import { useTranslations } from "next-intl";
 import { PATIENT_SPECIES } from "@/lib/patients/species";
@@ -22,6 +23,7 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
     return (
       <div className="space-y-3 rounded-lg border border-primary/40 bg-background p-3">
         <strong>{t("regReview")}</strong>
+        <ClinicalPreview m={m} r={r} />
         <VisitPreview preview={r.preview} />
         <ImportPreview m={m} r={r} />
         {domain.owner && (
@@ -194,6 +196,7 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
           )}
         </div>
       )}
+      {r.clinical.active && r.selection && <ClinicalFields m={m} r={r} />}
       {r.document.active && r.selection && <ImportFields m={m} r={r} />}
       {(r.schedule.booking || r.schedule.starting) && r.selection && (
         <VisitFields schedule={r.schedule} />

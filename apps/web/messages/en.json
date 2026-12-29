@@ -1,5 +1,9 @@
 {
   "workspace": {
+    "externalRx": "External prescription. No stock deduction or automatic charge. Use the native form for dispensing.",
+    "draftOnly": "Save a draft only. Review and sign in the visit.",
+    "appendProposal": "Append proposal",
+    "blockers": "Unresolved billing items",
     "noSlots": "No free slots for this day and duration.",
     "onlyChanges": "Enter only the fields to change. Blank fields stay unchanged.",
     "pending": "Pending",

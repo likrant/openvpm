@@ -125,16 +125,49 @@ export function TaskCard({
           )}{" "}
           {op.status === "completed" && op.entityId && (
             <p>
-              {op.entityType === "file"
-                ? w("attachFile")
-                : op.entityType === "chart_note"
-                  ? t("docImportTitle")
-                  : op.entityType === "appointment"
-                    ? appointmentLabel
-                    : op.entityType === "patient"
-                      ? t("patientName")
-                      : t("ownerName")}{" "}
+              {op.entityType === "soap_draft"
+                ? t("actionNote")
+                : op.entityType === "prescription"
+                  ? w("prescription")
+                  : op.entityType === "file"
+                    ? w("attachFile")
+                    : op.entityType === "chart_note"
+                      ? t("docImportTitle")
+                      : op.entityType === "appointment"
+                        ? appointmentLabel
+                        : op.entityType === "patient"
+                          ? t("patientName")
+                          : t("ownerName")}{" "}
               · {op.entityId}
+              {card.appointmentId &&
+                (op.entityType === "soap_draft" ||
+                  op.entityType === "prescription") && (
+                  <a
+                    className="block underline"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={"/encounters/" + card.appointmentId}
+                  >
+                    {w("visit")}
+                  </a>
+                )}
+              {card.patientId &&
+                card.appointmentId &&
+                op.entityType === "soap_draft" && (
+                  <a
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block underline"
+                    href={
+                      "/records/new-soap/" +
+                      card.patientId +
+                      "?appointmentId=" +
+                      card.appointmentId
+                    }
+                  >
+                    {w("editNote")}
+                  </a>
+                )}
             </p>
           )}
           {["reconciling", "executing"].includes(op.status) && (

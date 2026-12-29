@@ -1,3 +1,4 @@
+import { soapCommand, prescriptionCommand } from "@/lib/assistant/clinical";
 import { importCommand } from "@/lib/assistant/import-command";
 import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -23,6 +24,8 @@ const uuid = z.string().uuid();
 // Only reviewed fields reach native validators. Model evidence is never a command.
 export const command = z.discriminatedUnion("kind", [
   importCommand,
+  soapCommand,
+  prescriptionCommand,
   z
     .object({
       kind: z.literal("client.update"),
@@ -176,12 +179,17 @@ export async function inspectAction(
   boundClient?: string,
 ) {
   switch (c.kind) {
+    case "soap.prepare":
+    case "soap.update":
+    case "prescription.create":
     case "document.attach":
     case "laboratory.import": {
-      const selected = await patient(db, scope, c.plan.patientId);
+      const target = "patientId" in c ? c : c.plan;
+      const selected = await patient(db, scope, target.patientId);
       const owner = await client(db, scope, selected.clientId);
-      const visit = c.plan.appointmentId
-        ? await visitRecord(db, scope, c.plan.appointmentId)
+      if ("patientId" in c && selected.status !== "active") stale();
+      const visit = target.appointmentId
+        ? await visitRecord(db, scope, target.appointmentId)
         : undefined;
       if (
         visit &&
@@ -292,6 +300,9 @@ export async function inspectAction(
 
 export async function executeAction(ctx: Context, c: Command) {
   switch (c.kind) {
+    case "soap.prepare":
+    case "soap.update":
+    case "prescription.create":
     case "document.attach":
     case "laboratory.import":
       return stale();
@@ -345,6 +356,9 @@ export async function verifyResult(
   id: string,
 ) {
   switch (c.kind) {
+    case "soap.prepare":
+    case "soap.update":
+    case "prescription.create":
     case "document.attach":
     case "laboratory.import":
       return stale();

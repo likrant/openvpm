@@ -305,6 +305,60 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       expect(await schedule.listByPatient({ patientId })).toMatchObject([
         { id: appointmentId, status: "in_exam" },
       ]);
+      const soap = {
+        kind: "soap.prepare" as const,
+        patientId,
+        appointmentId,
+        expectedRevision: 0,
+        subjective: "Synthetic sample",
+        objective: "",
+        assessment: "",
+        plan: "",
+      };
+      const firstDraft = await reviewAction(soap);
+      const staleDraft = await reviewAction({
+        ...soap,
+        subjective: "Outdated",
+      });
+      const savedNote = await api.confirm(firstDraft);
+      expect(savedNote.entityType).toBe("soap_draft");
+      expect(await api.confirm(firstDraft)).toEqual(savedNote);
+      await expect(api.confirm(staleDraft)).rejects.toThrow();
+      const rx = {
+        kind: "prescription.create" as const,
+        patientId,
+        appointmentId,
+        medicationName: "Synthetic test",
+        frequency: "Test",
+        dosage: "Synthetic",
+        startDate: "2026-01-01",
+      };
+      await expect(reviewAction({ ...rx, dosage: "" })).rejects.toThrow();
+      const approvedRx = await reviewAction(rx);
+      await owner`insert into patient_allergies(patient_id,allergen) values(${patientId},${rx.medicationName})`;
+      await expect(api.confirm(approvedRx)).rejects.toThrow();
+      const warned = await reviewAction(rx);
+      await expect(api.confirm(warned)).rejects.toThrow();
+      const acknowledged = { ...warned, acknowledgeMatches: true };
+      const savedRx = await api.confirm(acknowledged);
+      expect(savedRx.entityType).toBe("prescription");
+      expect(await api.confirm(acknowledged)).toEqual(savedRx);
+      const pendingRx = await api.preview({
+        ...(await draft(rx.kind)),
+        command: rx,
+      });
+      expect(pendingRx.clinical?.blockers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ status: "unresolved" }),
+        ]),
+      );
+      expect(
+        await owner`select payload->>'acknowledged' as ack from assistant_events where task_id=${warned.taskId} and event_type='task.approved'`,
+      ).toEqual([{ ack: "true" }]);
+      await owner`insert into visit_closeouts(practice_id,appointment_id,revision) values(${scope},${appointmentId},1)`;
+      await expect(
+        api.confirm({ ...pendingRx.ticket, ...yes, acknowledgeMatches: true }),
+      ).rejects.toThrow();
       const another = await api.confirm(
         await reviewAction({
           kind: "patient.create",
