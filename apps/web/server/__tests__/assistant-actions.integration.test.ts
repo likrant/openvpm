@@ -322,6 +322,18 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       });
       const savedNote = await api.confirm(firstDraft);
       expect(savedNote.entityType).toBe("soap_draft");
+      await owner`update assistant_operations set status='executing',result=null,entity_id=null where task_id=${firstDraft.taskId} and sequence=1`;
+      await owner`update assistant_tasks set status='executing',output=null where id=${firstDraft.taskId}`;
+      expect(
+        await api.reconcile({
+          threadId,
+          taskId: firstDraft.taskId,
+          revision: 1,
+          key: firstDraft.key,
+          hash: firstDraft.hash,
+        }),
+      ).toEqual(savedNote);
+
       expect(await api.confirm(firstDraft)).toEqual(savedNote);
       await expect(api.confirm(staleDraft)).rejects.toThrow();
       const rx = {
@@ -342,6 +354,18 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
       const acknowledged = { ...warned, acknowledgeMatches: true };
       const savedRx = await api.confirm(acknowledged);
       expect(savedRx.entityType).toBe("prescription");
+      await owner`update assistant_operations set status='executing',result=null,entity_id=null where task_id=${acknowledged.taskId} and sequence=1`;
+      await owner`update assistant_tasks set status='executing',output=null where id=${acknowledged.taskId}`;
+      expect(
+        await api.reconcile({
+          threadId,
+          taskId: acknowledged.taskId,
+          revision: 1,
+          key: acknowledged.key,
+          hash: acknowledged.hash,
+        }),
+      ).toEqual(savedRx);
+
       expect(await api.confirm(acknowledged)).toEqual(savedRx);
       const pendingRx = await api.preview({
         ...(await draft(rx.kind)),

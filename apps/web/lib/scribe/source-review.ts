@@ -28,7 +28,7 @@ export const sourcedNote = z
   .strict();
 // Generation uses only sentence numbers. The reader also supports older responses.
 export const numberedNote = sourcedNote.extend({
-  evidence: sourcedNote.shape.evidence.element.extend({quote:z.number().int().positive()}).array().max(80),
+  evidence: sourcedNote.shape.evidence.element.extend({ quote: z.number().int().positive() }).array().max(80),
 });
 export const sourcedExample = {
   note: SOAP_DRAFT_EXAMPLE,
@@ -88,11 +88,18 @@ export function checkSource(text: string, source: string) {
   if (measurements(proposed).some((value) => !supported.has(value))) throw new SoapDraftUnavailableError();
 
   // Match a negation to its subject, not to an unrelated sentence in the same visit.
-  const statements = (value: string) => value.replace(/\?\s+(no|ні|нет|nu)(?=[.!]|$)/giu, " $1").split(/(?<=[.!?;])\s+|\n+/u).map(normalize);
+  const statements = (value: string) =>
+    value
+      // A standalone reply before a comma does not negate the following independent clause.
+      .replace(/(^|[.!?]\s+)(no|ні|нет|nu),\s+(?=(?:she|he|it|they|we|I|вона|він|он|она)\s)/giu, "$1$2. ")
+      .split(/(?<=[.!;])\s+|(?<=\?)(?!\s+(?:no|ні|нет|nu)(?=[.!]|$))\s+|(?<!\?)\n+/iu)
+      .map(normalize);
   const claims = statements(text);
   for (const statement of statements(source)) {
     if (!withheld.test(statement)) continue;
     // Bound a generic match to the words adjacent to the negation.
+    // A trailing answer negates the question's predicate, not its final adjunct.
+    const question = statement.split("?")[0]!;
     const parts = statement.split(withheld);
     const words = (part = "") => part.match(/[\p{L}][\p{L}\d-]{3,}/gu) ?? [];
     const subjects = parts.flatMap((part, i) => {
@@ -100,9 +107,15 @@ export function checkSource(text: string, source: string) {
       const before = parts[i - 1]?.trimEnd();
       return [before?.endsWith(",") ? undefined : words(before).at(-1), words(part)[0]];
     });
+    const answered = /\?\s+(?:no|ні|нет|nu)[.!]*$/iu.test(statement);
+    const questionWords = new Set(
+      words(question.replace(/\s+(?:at|after|before|during|since|from)\s+[^,?]+$/iu, "")),
+    );
     for (const claim of claims) {
       const mentionsSubject =
-        subjects.some((word) => word && claim.split(/[^\p{L}\d-]+/u).includes(word)) ||
+        (answered
+          ? words(claim).some((word) => questionWords.has(word))
+          : subjects.some((word) => word && claim.split(/[^\p{L}\d-]+/u).includes(word))) ||
         protectedTerms.some((term) => term.test(statement) && term.test(claim));
       if (mentionsSubject && (!withheld.test(claim) || /will (?:start|give)|почнемо|призначимо/u.test(claim)))
         throw new SoapDraftUnavailableError();
