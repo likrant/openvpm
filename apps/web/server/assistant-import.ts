@@ -38,6 +38,19 @@ function conflict(): never {
 }
 const digest = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
+export async function verifyOriginal(
+  key: string,
+  size: number | null,
+  hash: string | null,
+) {
+  if (!key || !size || size > ASSISTANT_FILE_MAX || !hash) return false;
+  const read = await readPrimaryObject(key, { maxBytes: ASSISTANT_FILE_MAX });
+  return (
+    read.status === "available" &&
+    read.body.length === size &&
+    digest(read.body) === hash
+  );
+}
 export async function inspectImport(
   db: Database,
   task: Task,
@@ -112,15 +125,7 @@ export async function inspectImport(
       (original && original.sha256 !== file.hash)
     )
       conflict();
-    const read = await readPrimaryObject(file.key, {
-      maxBytes: ASSISTANT_FILE_MAX,
-    });
-    if (
-      read.status !== "available" ||
-      read.body.length !== file.size ||
-      digest(read.body) !== file.hash
-    )
-      conflict();
+    if (!(await verifyOriginal(file.key, file.size, file.hash))) conflict();
     reference = { id: file.id, name: file.name, hash: file.hash };
   }
   if (use.disposition === "attach") {
@@ -248,8 +253,16 @@ export async function commitImport(
     op.idempotencyKey,
     plan.findings.map(() => randomUUID()),
   );
+  return chartReceipt(plan, note.id, createdIds, fileId);
+}
+export function chartReceipt(
+  plan: ImportCommand["plan"],
+  noteId: string,
+  createdIds: string[],
+  fileId: string | null,
+) {
   const result = reportInfo.parse({
-    noteId: note.id,
+    noteId,
     labIds: createdIds,
     fileId,
     patientId: plan.patientId,
@@ -261,5 +274,5 @@ export async function commitImport(
       .filter((f) => f.value)
       .map(({ label, reference }) => ({ label, reference })),
   });
-  return { entityType: "chart_note", entityId: note.id, result };
+  return { entityType: "chart_note", entityId: noteId, result };
 }

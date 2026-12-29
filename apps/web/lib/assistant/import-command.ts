@@ -35,7 +35,11 @@ export const importCommand = z
   .refine(({ kind, plan, use }) => {
     if ((kind === "laboratory.import") !== (plan.destination === "lab_results"))
       return false;
-    if (kind === "laboratory.import" && !hasDocumentValues(plan)) return false;
+    if (
+      kind === "laboratory.import" &&
+      (!hasDocumentValues(plan) || plan.findings.some((row) => !row.value))
+    )
+      return false;
     if (
       !plan.findings.length &&
       !plan.uncertainty &&
