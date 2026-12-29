@@ -179,6 +179,16 @@ describe("scribe drafting", () => {
     expect(mocks.generateText).toHaveBeenCalledTimes(2);
   });
 
+  it("does not use a valid quote to bypass the semantic veto",async()=>{
+    const {auditMeaning}=await import("../../assistant/meaning");
+    const audit=vi.mocked(auditMeaning);
+    const note={subjective:"Fever",objective:"",assessment:"",plan:""};
+    mocks.generateText.mockResolvedValue({output:{note,evidence:[{section:"subjective",quote:1}]}});
+    const rejected={supported:[false],usage:{} as never};
+    audit.mockResolvedValueOnce(rejected).mockResolvedValueOnce(rejected);
+    await expect(draftScribeNote({transcript:"Kein Fieber."})).rejects.toThrow();
+  });
+
   it("fails clearly when the response has no usable note", async () => {
     mocks.generateText.mockResolvedValue({ text: "I cannot help with that." });
     await expect(
@@ -241,4 +251,4 @@ describe("scribe drafting", () => {
   });
 });
 
-vi.mock("@/lib/assistant/meaning",()=>({auditMeaning:async (_kind:string,_source:string,items:unknown[])=>({supported:items.map(()=>true),usage:{}})}));
+vi.mock("@/lib/assistant/meaning",()=>({auditMeaning:vi.fn(async (_kind:string,_source:string,items:unknown[])=>({supported:items.map(()=>true),usage:{}}))}));

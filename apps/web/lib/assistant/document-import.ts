@@ -46,10 +46,3 @@ export function documentChartText(plan: DocumentImportPlan): string {
     ...(plan.uncertainty ? [`${labels[4]}: ${plan.uncertainty}`] : []),
   ].join("\n");
 }
-
-/** Only propose a single unambiguous numeric replacement for the selected row. */
-export function replacementValue(text: string): string | null {
-  const phrase = text.trim().replace(/[.!?]$/, "");
-  const number = /^(-?\d+(?:[.,]\d+)?)(?:\s*[,;]?\s+(?:not|не|а не)\s+-?\d+(?:[.,]\d+)?)?$/iu.exec(phrase);
-  return number?.[1] ?? null;
-}

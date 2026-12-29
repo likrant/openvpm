@@ -1,3 +1,4 @@
+import {sourceSentences} from "./clinical-context";
 import { z } from "zod";
 import { affectedTasks } from "./workspace";
 import { ASSISTANT_FILES_MAX } from "./proposal";
@@ -80,11 +81,10 @@ const editable = new Set([
 
 export function transcriptLines(text: string) {
   const lines: { start: number; text: string }[] = [];
-  for (const match of text.matchAll(
-    /[^\r\n]+?(?:[.!?;](?=\s|$)|[。！？]|(?=[\r\n]|$))/gu,
-  )) {
-    let rest = match[0].trim();
-    let start = match.index! + match[0].indexOf(rest);
+  let cursor=0;
+  for (let rest of sourceSentences(text)){
+    let start=text.indexOf(rest,cursor);
+    cursor=start+rest.length;
     while (rest) {
       const boundary =
         rest.length > quoteLimit ? rest.lastIndexOf(" ", quoteLimit) : -1;
