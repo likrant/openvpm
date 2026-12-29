@@ -1,3 +1,4 @@
+import { rootMessages } from "@/components/i18n/language-provider";
 import en from "../messages/en.json";
 import es419 from "../messages/es-419.json";
 import it from "../messages/it.json";
@@ -8,8 +9,8 @@ import { deepMergeMessages, type MessageTree } from "./merge";
 
 const CATALOGS: Record<Language, MessageTree> = {
   en,
-  "es-419": es419,
-  it,
+  "es-419": rootMessages("es-419", es419),
+  it: rootMessages("it", it),
   uk,
   ro,
 };
