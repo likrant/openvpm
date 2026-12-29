@@ -1,0 +1,292 @@
+import { and, eq, gt, sql } from "drizzle-orm";
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { generateText, Output } from "ai";
+import {
+  assistantThreads as threads,
+  assistantEvents as events,
+  assistantArtifacts as artifacts,
+  assistantTasks as tasks,
+  assistantTaskSources as sources,
+  assistantTaskDependencies as edges,
+} from "@openpims/db";
+import { db as root, type Database } from "@openpims/db/client";
+import { lockedThread } from "../assistant-workspace";
+import { connectTasks } from "../assistant-plan-graph";
+import { readArtifact } from "../assistant-artifacts";
+import {
+  configuredModel,
+  configuredModelId,
+  thinkingProviderOptions,
+} from "@/lib/agent/runner";
+import { modelUsageFromSdk } from "@/lib/ai/model-usage";
+import { recordUsageEvent } from "@/lib/billing/usage";
+import { assertMayCallProvider, recordScribeAudit } from "@/lib/scribe/guards";
+import { assistantModel } from "@/lib/assistant/model-policy";
+import { ASSISTANT_FILES_MAX } from "@/lib/assistant/proposal";
+import { planSchema, reviewPlan } from "@/lib/assistant/plan";
+import { workspacePayload } from "@/lib/assistant/workspace";
+import { planningPrompt } from "@/lib/assistant/prompts/planning";
+import { randomUUID } from "node:crypto";
+import {
+  language,
+  procedure,
+  uuid,
+  message,
+  nextSequence,
+  conflict,
+} from "./assistant-thread";
+
+async function snapshot(
+  db: Database,
+  thread: typeof threads.$inferSelect,
+  eventId: string,
+) {
+  const [event] = await db
+    .select()
+    .from(events)
+    .where(
+      and(
+        eq(events.threadId, thread.id),
+        eq(events.id, eventId),
+        eq(events.actorId, thread.createdBy),
+        eq(events.eventType, "message.received"),
+        gt(events.expiresAt, new Date()),
+      ),
+    );
+  if (!event || (!event.content?.trim() && event.inputType === "voice"))
+    throw conflict();
+  const [prior] = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(
+      and(
+        eq(events.threadId, thread.id),
+        eq(events.parentEventId, eventId),
+        eq(events.eventType, "plan.proposed"),
+      ),
+    );
+  if (prior) throw conflict();
+  const attachments = await db
+    .select({
+      id: artifacts.id,
+      ordinal: artifacts.ordinal,
+      mimeType: artifacts.mimeType,
+      status: artifacts.storageStatus,
+      expiry: artifacts.expiresAt,
+    })
+    .from(artifacts)
+    .where(
+      and(
+        eq(artifacts.threadId, thread.id),
+        eq(artifacts.eventId, eventId),
+        eq(artifacts.uploadedBy, thread.createdBy),
+      ),
+    )
+    .orderBy(artifacts.ordinal);
+  if (
+    attachments.length > ASSISTANT_FILES_MAX ||
+    attachments.some(
+      (a, i) =>
+        a.status !== "available" ||
+        !a.expiry ||
+        a.expiry <= new Date() ||
+        a.ordinal !== i + 1,
+    ) ||
+    (!attachments.length && !event.content)
+  )
+    throw conflict();
+  const cards = await db
+    .select({
+      id: tasks.id,
+      kind: tasks.kind,
+      revision: tasks.revision,
+      status: tasks.status,
+    })
+    .from(tasks)
+    .where(eq(tasks.threadId, thread.id))
+    .orderBy(tasks.sortOrder, tasks.id);
+  const dependencies = await db
+    .select()
+    .from(edges)
+    .where(eq(edges.threadId, thread.id))
+    .orderBy(edges.taskId, edges.dependsOnTaskId, edges.inputKey);
+  return {
+    revision: thread.revision,
+    language: language.parse(thread.language),
+    event,
+    attachments,
+    cards,
+    dependencies,
+  };
+}
+
+export const propose = procedure
+  .input(
+    message.extend({
+      selectedId: uuid.optional(),
+      selectedRevision: z.number().int().optional(),
+      selectedStatus: z.string().optional(),
+    }),
+  )
+  .mutation(async ({ ctx, input }) => {
+    // Use a short independent read transaction so provider latency holds no row locks.
+    const reader = { db: root, practiceId: ctx.practiceId, user: ctx.user };
+    const before = await lockedThread(reader, input.threadId, (db, t) =>
+      snapshot(db, t, input.eventId),
+    );
+    const { event, attachments, cards } = before;
+    const selected = cards.findIndex((c) => c.id === input.selectedId);
+    if (input.selectedId && selected < 0) throw conflict();
+    if (
+      (input.selectedRevision !== undefined &&
+        cards[selected]?.revision !== input.selectedRevision) ||
+      (input.selectedStatus !== undefined &&
+        cards[selected]?.status !== input.selectedStatus)
+    )
+      throw conflict();
+    const files = await Promise.all(
+      attachments.map((a) => readArtifact(reader, input.threadId, a.id)),
+    );
+    await assertMayCallProvider(ctx, {
+      name: "assistant-prepare",
+      perMinute: 12,
+      message: "Please wait before trying again.",
+      unit: "ai_action",
+    });
+    const modelId = assistantModel(configuredModelId(), files.length > 0);
+    const requestId = randomUUID();
+    const result = await generateText({
+      model: configuredModel(modelId),
+      output: Output.object({ schema: planSchema }),
+      system: planningPrompt(before.language),
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                message: event.content,
+                selected: selected + 1 || null,
+                cards: cards.map(({ kind, status }, i) => ({
+                  position: i + 1,
+                  kind,
+                  status,
+                })),
+              }),
+            },
+            ...files.flatMap((f, i) => [
+              { type: "text" as const, text: "File " + (i + 1) },
+              { type: "file" as const, data: f.body, mediaType: f.mimeType },
+            ]),
+          ],
+        },
+      ],
+      providerOptions: thinkingProviderOptions(modelId, "low"),
+      maxOutputTokens: 4096,
+      abortSignal: AbortSignal.timeout(60000),
+    }).catch(() => {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Planning failed.",
+      });
+    });
+    await recordUsageEvent(
+      ctx.db,
+      {
+        practiceId: ctx.practiceId,
+        feature: "agent",
+        sourceKey: "assistant:" + requestId,
+        model: modelUsageFromSdk(modelId, result.usage),
+      },
+      { afterCommit: ctx.postCommitEffect },
+    );
+    await recordScribeAudit(ctx, "drafted", {
+      documents: files.length,
+      textLength: event.content?.length ?? 0,
+    });
+    return lockedThread(ctx, input.threadId, async (db, t) => {
+      const now = await snapshot(db, t, event.id);
+      if (JSON.stringify(now) !== JSON.stringify(before)) throw conflict();
+      const parsed = workspacePayload(planSchema, result.output);
+      const plan = reviewPlan(
+        parsed,
+        { id: event.id, text: event.content ?? "", attachments },
+        cards,
+        before.dependencies,
+        input.selectedId,
+      );
+      const common = { practiceId: ctx.practiceId, threadId: t.id };
+      const sequence = await nextSequence(db, t.id);
+      const [proposal] = await db
+        .insert(events)
+        .values({
+          ...common,
+          sequence,
+          parentEventId: event.id,
+          eventType: "plan.proposed",
+          actorType: "assistant",
+          model: modelId,
+          content: plan.reply,
+          payload: plan,
+          expiresAt: t.expiresAt,
+        })
+        .returning({ id: events.id });
+      // Corrections and withdrawals are review diffs only. No approval or native write.
+      const added: string[] = [];
+      for (const change of plan.changes) {
+        if (change.action !== "add") continue;
+        const [task] = await db
+          .insert(tasks)
+          .values({
+            ...common,
+            createdBy: ctx.user.id,
+            originEventId: event.id,
+            kind: change.kind,
+            title: change.title,
+            input: { evidence: change.evidence },
+            validation: {
+              uncertainty: change.uncertainty,
+              identityReviewRequired: change.identityReviewRequired,
+            },
+            status:
+              change.identityReviewRequired || change.uncertainty.length
+                ? "needs_input"
+                : "draft",
+            sortOrder: cards.length + added.length,
+            expiresAt: new Date(
+              Math.min(
+                Date.now() + 86400000,
+                t.expiresAt?.getTime() ?? Infinity,
+              ),
+            ),
+          })
+          .returning({ id: tasks.id });
+        if (!task) throw conflict();
+        await db.insert(sources).values(
+          change.sources.map((s) => ({
+            ...common,
+            ...s,
+            taskId: task.id,
+            taskRevision: 1,
+            sourceRole: "primary",
+            disposition: s.artifactId ? "undecided" : null,
+          })),
+        );
+        added.push(task.id);
+      }
+      await connectTasks(db, t, added);
+      const [saved] = await db
+        .update(threads)
+        .set({ updatedAt: new Date(), revision: sql`${threads.revision}+1` })
+        .where(eq(threads.id, t.id))
+        .returning({ revision: threads.revision });
+      return {
+        revision: saved!.revision,
+        proposalId: proposal!.id,
+        added,
+        ...plan,
+      };
+    });
+  });
