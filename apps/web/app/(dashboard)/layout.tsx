@@ -19,6 +19,7 @@ import { DemoFunnelTracker } from "@/components/demo/demo-funnel-tracker";
 import { RecoveryReviewBanner } from "@/components/layout/recovery-review-banner";
 import { UsageWarningBanner } from "@/components/layout/usage-warning-banner";
 import { FloatingAssistant } from "@/components/assistant/floating-assistant";
+import { SignedInPageGuard } from "@/components/layout/signed-in-page-guard";
 
 export default function DashboardLayout({
   children,
@@ -46,6 +47,7 @@ export default function DashboardLayout({
   }, [handleKeyDown]);
 
   return (
+    <SignedInPageGuard>
     <TourProvider>
       <OnboardingJourneyProvider>
         <WelcomeProvider>
@@ -111,5 +113,6 @@ export default function DashboardLayout({
       </OnboardingJourneyProvider>
       <BrandTheme />
     </TourProvider>
+    </SignedInPageGuard>
   );
 }

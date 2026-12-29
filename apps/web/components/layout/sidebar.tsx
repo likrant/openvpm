@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import {
@@ -23,6 +23,7 @@ import {
   type NavigationItem,
 } from "@/lib/navigation";
 import { canUseScribeRole, scribeRolloutEnabled } from "@/lib/scribe/availability";
+import { signOutStaff } from "@/lib/staff-sign-out";
 import { useSidebarPins } from "@/lib/use-sidebar-pins";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { SidebarTools } from "./sidebar-tools";
@@ -323,7 +324,7 @@ export function Sidebar({
               </p>
             </div>
             <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={() => void signOutStaff()}
               aria-label={t("logout")}
               className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
             >

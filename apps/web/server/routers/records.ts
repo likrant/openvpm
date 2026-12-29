@@ -19,6 +19,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { TRPCError } from "@trpc/server";
 import { createRouter, protectedProcedure, requireRole } from "../trpc";
+import { soapProcedure } from "../soap-procedure";
 import {
   soapNotes,
   vaccinationRecords,
@@ -56,7 +57,6 @@ import {
   normalizeSoapSection,
   SOAP_SECTION_MAX_LENGTH,
 } from "@/lib/records/soap-content";
-import { hasUnresolvedSoapTemplatePrompts } from "@/lib/records/soap-templates";
 import {
   clinicalDateInput,
   clinicalTextInput,
@@ -1784,7 +1784,7 @@ export const recordsRouter = createRouter({
       }));
     }),
 
-  markSoapNoteEnteredInError: protectedProcedure
+  markSoapNoteEnteredInError: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1874,7 +1874,14 @@ export const recordsRouter = createRouter({
           })
           .onConflictDoNothing()
           .returning();
-        if (created) return created;
+        if (created) {
+          ctx.setSoapAudit(created.id, {
+            patientId: source.patientId,
+            noteId: source.id,
+            replayed: false,
+          });
+          return created;
+        }
 
         const [existing] = await tx
           .select()
@@ -1894,6 +1901,11 @@ export const recordsRouter = createRouter({
                 "This SOAP note already has a different permanent correction reason. Refresh the chart.",
             });
           }
+          ctx.setSoapAudit(existing.id, {
+            patientId: source.patientId,
+            noteId: source.id,
+            replayed: true,
+          });
           return existing;
         }
 
@@ -1904,7 +1916,7 @@ export const recordsRouter = createRouter({
       }),
     ),
 
-  replaceSoapNote: protectedProcedure
+  replaceSoapNote: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1936,6 +1948,13 @@ export const recordsRouter = createRouter({
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
+      ctx.setSoapAudit(result.note.id, {
+        patientId: result.note.patientId,
+        appointmentId: result.note.appointmentId,
+        noteId: result.note.id,
+        sourceNoteId: input.sourceNoteId,
+        replayed: result.replayed,
+      });
       if (!result.replayed) {
         const dispatch = () =>
           dispatchWebhookEvent(ctx.practiceId, "soap_note.created", {
@@ -1955,7 +1974,7 @@ export const recordsRouter = createRouter({
       return result.note;
     }),
 
-  createSoapNote: protectedProcedure
+  createSoapNote: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1974,8 +1993,14 @@ export const recordsRouter = createRouter({
             appointmentId: input.appointmentId,
             actor: { id: ctx.user.id, name: ctx.user.name },
             sections: input,
+            rejectReviewMarkers: true,
           }),
         );
+        ctx.setSoapAudit(note.id, {
+          patientId: note.patientId,
+          appointmentId: note.appointmentId,
+          noteId: note.id,
+        });
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
@@ -2010,7 +2035,7 @@ export const recordsRouter = createRouter({
       }),
     ),
 
-  saveSoapDraft: protectedProcedure
+  saveSoapDraft: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -2023,7 +2048,7 @@ export const recordsRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        return await ctx.db.transaction((tx) =>
+        const result = await ctx.db.transaction((tx) =>
           saveAppointmentSoapDraft(tx as unknown as Database, {
             practiceId: ctx.practiceId,
             ...input,
@@ -2031,12 +2056,22 @@ export const recordsRouter = createRouter({
             sections: input,
           }),
         );
+        const saved =
+          result.outcome === "already_finalized" ? result.note : result.draft;
+        ctx.setSoapAudit(saved.id, {
+          patientId: input.patientId,
+          appointmentId: input.appointmentId,
+          noteId: saved.id,
+          outcome: result.outcome,
+          revision: saved.revision,
+        });
+        return result;
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
     }),
 
-  finalizeSoapNote: protectedProcedure
+  finalizeSoapNote: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -2059,6 +2094,13 @@ export const recordsRouter = createRouter({
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
+      ctx.setSoapAudit(result.note.id, {
+        patientId: input.patientId,
+        appointmentId: input.appointmentId,
+        noteId: result.note.id,
+        revision: result.note.revision,
+        outcome: result.outcome,
+      });
       if (result.outcome === "finalized" && result.transitioned) {
         const note = result.note;
         const dispatch = () =>
@@ -2078,7 +2120,7 @@ export const recordsRouter = createRouter({
       return result;
     }),
 
-  discardSoapDraft: protectedProcedure
+  discardSoapDraft: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -2090,18 +2132,25 @@ export const recordsRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        return await ctx.db.transaction((tx) =>
+        const result = await ctx.db.transaction((tx) =>
           discardAppointmentSoapDraft(tx as unknown as Database, {
             practiceId: ctx.practiceId,
             ...input,
           }),
         );
+        ctx.setSoapAudit(input.noteId, {
+          patientId: input.patientId,
+          appointmentId: input.appointmentId,
+          noteId: input.noteId,
+          outcome: result.outcome,
+        });
+        return result;
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
     }),
 
-  addSoapNoteAddendum: protectedProcedure
+  addSoapNoteAddendum: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -2113,13 +2162,18 @@ export const recordsRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        return await ctx.db.transaction((tx) =>
+        const result = await ctx.db.transaction((tx) =>
           addFinalizedSoapAddendum(tx as unknown as Database, {
             practiceId: ctx.practiceId,
             ...input,
             actor: { id: ctx.user.id, name: ctx.user.name },
           }),
         );
+        ctx.setSoapAudit(result.id, {
+          patientId: input.patientId,
+          noteId: result.soapNoteId,
+        });
+        return result;
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
