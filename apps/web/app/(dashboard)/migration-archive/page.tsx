@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useEffect, useMemo, useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import {
@@ -68,8 +69,11 @@ function titleCase(value: string): string {
 
 export default function MigrationArchivePage() {
   const tr = useTranslations("migrationArchive");
-  const sections = getSectionsLabels(tr);
   const formatCurrency = useCurrencyFormatter();
+  const { data: session } = useSession();
+  const sections = getSectionsLabels(tr).filter(
+    ({ id }) => id !== "labs" || session?.user?.role !== "front_desk",
+  );
   const [section, setSection] = useState<ArchiveSection>("contacts");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -92,7 +96,7 @@ export default function MigrationArchivePage() {
     setSelectedId(null);
   }, [section, query]);
 
-  const activeSection = sections.find((item) => item.id === section)!;
+  const activeSection = SECTIONS.find((item) => item.id === section)!;
   const totalPages = Math.max(
     1,
     Math.ceil((list.data?.total ?? 0) / PAGE_SIZE),
