@@ -266,6 +266,20 @@ export function Composer({
             }}
           />
         </label>
+        <select
+          className="max-w-40 rounded border bg-background p-2 text-sm"
+          aria-label={t("speechLanguage")}
+          value={c.spokenLanguage}
+          disabled={c.recorder.busy || !!c.recorder.failed}
+          onChange={(e) => c.setSpokenLanguage(e.target.value)}
+        >
+          <option value="">{t("speechAuto")}</option>
+          {c.languages.map(({ code, label }) => (
+            <option key={code} value={code}>
+              {label}
+            </option>
+          ))}
+        </select>
         <button
           className={secondary}
           aria-label={t(c.recording ? "stop" : "start")}

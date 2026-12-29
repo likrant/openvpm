@@ -1,9 +1,10 @@
+import { auditMeaning } from "../assistant/meaning";
 import { correctionPrompt, ownerPrompt } from "../assistant/prompts";
 import { checkSource } from "./source-review";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { configuredModel, configuredModelId, thinkingProviderOptions } from "@/lib/agent/runner";
-import { modelUsageFromSdk } from "@/lib/ai/model-usage";
+import { addModelUsage, modelUsageFromSdk } from "@/lib/ai/model-usage";
 import { SOAP_SECTION_MAX_LENGTH } from "@/lib/records/soap-content";
 import { soapDraftSchema, type ModelUsageOptions, type SoapDraft } from "@/lib/ai/soap-draft";
 import { type ScribeLanguage } from "./language";
@@ -59,8 +60,19 @@ export async function proposeVisitCorrection(
     abortSignal: AbortSignal.timeout(60_000),
     providerOptions: thinkingProviderOptions(modelId, "low"),
   });
-  options.onUsage?.(modelUsageFromSdk(modelId, result.usage));
-  return validateCorrection(result.output);
+  const correction = validateCorrection(result.output);
+  if (!correction.changes.length) {
+    options.onUsage?.(modelUsageFromSdk(modelId, result.usage));
+    return correction;
+  }
+  const audit = await auditMeaning(
+    "note",
+    JSON.stringify({ original: input.note, correction: input.instruction }),
+    correction.changes,
+  );
+  options.onUsage?.(addModelUsage(modelUsageFromSdk(modelId, result.usage), audit.usage));
+  if (!audit.supported.every(Boolean)) throw Error("Unsupported correction");
+  return correction;
 }
 
 /** Shared contract for the provider output, runtime validation and prompt example. */
@@ -91,8 +103,10 @@ export async function proposeOwnerSummary(
     abortSignal: AbortSignal.timeout(60_000),
     providerOptions: thinkingProviderOptions(modelId, "low"),
   });
-  options.onUsage?.(modelUsageFromSdk(modelId, result.usage));
   const summary = ownerSummarySchema.parse(result.output);
   checkSource(summary.text, plan);
+  const audit = await auditMeaning("summary", plan, [summary]);
+  options.onUsage?.(addModelUsage(modelUsageFromSdk(modelId, result.usage), audit.usage));
+  if (!audit.supported[0]) throw Error("Unsupported summary");
   return summary;
 }

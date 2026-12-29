@@ -9,7 +9,8 @@
 | Proposed corrections | visit-correction.ts | scribe/visit-correction.ts |
 | Owner handout | owner-instructions.ts | scribe/visit-correction.ts |
 | Evidence and language extensions | visit-soap.ts | scribe/source-review.ts |
-| Speech language hint | transcription.ts | scribe/language.ts |
+| Verbatim speech | transcription.ts | scribe/transcribe.ts |
+| Semantic audit and ordinal selection | meaning.ts | assistant/meaning.ts |
 | Shared source rules | clinical-safety.ts | SOAP and owner instructions |
 
 Only fork additions live here. Upstream Scribe templates stay in place. Model routing, validation and untrusted input stay at the call sites. Edit examples with their typed contracts. Keep examples separate from actual patient data.

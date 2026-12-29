@@ -1,12 +1,10 @@
-import { useCallback, useRef, useState } from "react";
+import { languageChoices } from "@/lib/assistant/spoken-language";
+import { useMemo, useCallback, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { trpc } from "@/lib/trpc";
 import { bytesToBase64 } from "@/lib/scribe/audio";
-import {
-  scribeDocumentLanguage,
-  scribeLanguageForTag,
-} from "@/lib/scribe/language";
+import { scribeLanguageForTag } from "@/lib/scribe/language";
 import {
   useScribeRecorder,
   rethrowForRecorder,
@@ -136,6 +134,9 @@ export function useComposer(m: Workspace) {
   const [text, setText] = useState(""),
     [files, setFiles] = useState<File[]>([]),
     [warning, setWarning] = useState("");
+  const locale = useLocale();
+  const languages = useMemo(() => languageChoices(locale), [locale]);
+  const [spokenLanguage, setSpokenLanguage] = useState("");
   const [voice, setVoice] = useState(false);
   const receive = trpc.assistantPlanner.receive.useMutation(),
     propose = trpc.assistantPlanner.propose.useMutation();
@@ -146,16 +147,19 @@ export function useComposer(m: Workspace) {
   const transcribe = useRef(transcription.mutateAsync);
   transcribe.current = transcription.mutateAsync;
   const recorder = useScribeRecorder({
-    transcribe: useCallback(async ({ clientKey: _key, ...input }) => {
-      try {
-        return await transcribe.current({
-          ...input,
-          language: scribeDocumentLanguage(),
-        });
-      } catch (e) {
-        rethrowForRecorder(e);
-      }
-    }, []),
+    transcribe: useCallback(
+      async ({ clientKey: _key, ...input }) => {
+        try {
+          return await transcribe.current({
+            ...input,
+            spokenLanguage: spokenLanguage || undefined,
+          });
+        } catch (e) {
+          rethrowForRecorder(e);
+        }
+      },
+      [spokenLanguage],
+    ),
     onText: useCallback((part: string) => {
       setVoice(true);
       setText((old) => [old, part].filter(Boolean).join(" "));
@@ -253,6 +257,9 @@ export function useComposer(m: Workspace) {
     warning,
     recorder,
     recording,
+    languages,
+    spokenLanguage,
+    setSpokenLanguage,
     canRecord: availability.data?.enabled && availability.data.canRecord,
     mic,
     add,

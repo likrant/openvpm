@@ -6574,6 +6574,8 @@
     "leave": "Părăsiți pagina și pierdeți ciorna neconfirmată?"
   },
   "floatingAssistant": {
+    "speechLanguage": "Limba vorbită",
+    "speechAuto": "Detectare automată",
     "docDiscard": "Renunță la verificarea documentului",
     "docDiscardConfirm": "Renunțați la verificarea documentului și la modificările neconfirmate?",
     "docPendingNotice": "Există o verificare de document neterminată în asistent. Verificați pacientul înainte de finalizarea vizitei.",

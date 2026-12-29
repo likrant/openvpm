@@ -1,3 +1,5 @@
+import {speechLanguageName} from "@/lib/assistant/spoken-language";
+import {spokenPosition} from "@/lib/assistant/meaning";
 import { auditVisitUsage } from "@/lib/scribe/visit-usage";
 import { nextAuthSecret } from "@/lib/auth-secret";
 import { recoveryInput, recoverCorrection } from "@/lib/scribe/correction-recovery";
@@ -16,7 +18,7 @@ import { SoapDraftUnavailableError, soapDraftSchema } from "@/lib/ai/soap-draft"
 import { proposeVisitCorrection, proposeOwnerSummary } from "@/lib/scribe/visit-correction";
 import { soapSectionText } from "@/lib/records/soap-content";
 import { readHostedAiAccess } from "@/lib/billing/ai-access";
-import type { ModelUsage } from "@/lib/ai/model-usage";
+import { addModelUsage,type ModelUsage } from "@/lib/ai/model-usage";
 import {
   clinicalTextInput,
   optionalClinicalTextInput,
@@ -226,6 +228,8 @@ export const scribeRouter = createRouter({
         .object({
           audio: z.string().min(1).max(SCRIBE_SEGMENT_MAX_BASE64_LENGTH),
           language: z.enum(SCRIBE_LANGUAGES).optional(),
+          spokenLanguage:z.string().length(2).refine(code=>!!speechLanguageName(code)).optional(),
+          picker: z.enum(["patient","slot"]).optional(),
           /** Names the recording this part belongs to (chosen by the page). */
           recordingKey: z.string().uuid(),
           previousTail: z
@@ -267,6 +271,7 @@ export const scribeRouter = createRouter({
           {
             wav,
             language: input.language,
+            spokenLanguage:input.spokenLanguage,
             previousTail: input.previousTail,
             patientName: input.patientName,
             species: input.species,
@@ -290,6 +295,8 @@ export const scribeRouter = createRouter({
         });
       }
 
+      const selection = input.picker && text ? await spokenPosition(text,input.picker) : null;
+      if(selection) model=model ? addModelUsage(model,selection.usage) : selection.usage;
       // Metered by how much audio the server itself measured.
       await meterRecordedAudio(ctx, {
         ...recording,
@@ -297,7 +304,7 @@ export const scribeRouter = createRouter({
         model,
       });
 
-      return { text };
+      return { text, position:selection?.position };
     }),
 
   /**

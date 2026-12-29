@@ -6574,6 +6574,8 @@
     "leave": "¿Salir y perder el borrador sin confirmar?"
   },
   "floatingAssistant": {
+    "speechLanguage": "Idioma hablado",
+    "speechAuto": "Detección automática",
     "docDiscard": "Descartar revisión del documento",
     "docDiscardConfirm": "¿Descartar la revisión del documento y los cambios sin confirmar?",
     "docPendingNotice": "Hay una revisión de documento pendiente en el asistente. Verifica a qué paciente pertenece antes de completar la visita.",

@@ -1,3 +1,4 @@
+import { auditMeaning } from "@/lib/assistant/meaning";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -216,6 +217,20 @@ export const propose = procedure
           input.selectedId,
         ),
       (error) => error instanceof TranscriptEvidenceError,
+      (plan) =>
+        auditMeaning(
+          "tasks",
+          event.content ?? "",
+          plan.changes.length
+            ? plan.changes.map(({ action, kind, title, evidence }) => ({
+                action,
+                kind,
+                title,
+                evidence,
+              }))
+            : [{ reply: plan.reply }],
+          abortSignal,
+        ),
     );
     await recordUsageEvent(
       ctx.db,

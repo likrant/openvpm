@@ -46,7 +46,7 @@ describe("clinic spelling hints", () => {
     );
   });
 
-  it("passes the names to both kinds of speech-to-text, transcript last", () => {
+  it("limits spelling hints to the dedicated speech server", () => {
     const input = {
       patientName: "Daisy",
       species: "canine",
@@ -58,16 +58,7 @@ describe("clinic spelling hints", () => {
     expect(server).toContain("Simparica Trio, Otomax, maropitant, Cerenia,");
     expect(server.endsWith("She gets a chewable once a month.")).toBe(true);
 
-    // The model gets the names in its system prompt, which stays the same
-    // for every part of the clinic's recordings (so it can be cached).
-    const model = buildTranscriptionSystemPrompt(input.vocabulary);
-    expect(model).toContain(
-      "Drug and product names, for spelling only (the clinic's own first):\nSimparica Trio, Otomax, maropitant,",
-    );
+    expect(buildTranscriptionSystemPrompt(input.vocabulary)).toEqual(buildTranscriptionSystemPrompt([]));
     expect(buildTranscriptionPrompt(input)).not.toContain("Simparica Trio");
-    // A brand-new clinic with no products still gets the common names.
-    expect(buildTranscriptionSystemPrompt([])).toContain(
-      "maropitant, Cerenia, carprofen",
-    );
   });
 });

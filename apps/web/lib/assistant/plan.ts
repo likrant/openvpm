@@ -81,7 +81,7 @@ const editable = new Set([
 export function transcriptLines(text: string) {
   const lines: { start: number; text: string }[] = [];
   for (const match of text.matchAll(
-    /[^\r\n]+?(?:[.!?;](?=\s|$)|(?=[\r\n]|$))/gu,
+    /[^\r\n]+?(?:[.!?;](?=\s|$)|[。！？]|(?=[\r\n]|$))/gu,
   )) {
     let rest = match[0].trim();
     let start = match.index! + match[0].indexOf(rest);
