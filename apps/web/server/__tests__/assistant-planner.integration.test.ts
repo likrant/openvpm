@@ -19,7 +19,7 @@ vi.mock("@/lib/scribe/guards", () => ({
   assertMayCallProvider: vi.fn(),
   recordScribeAudit: vi.fn(),
 }));
-vi.mock("@/lib/ai/model-usage", () => ({ modelUsageFromSdk: () => null }));
+vi.mock("@/lib/ai/model-usage", () => ({ modelUsageFromSdk: () => null, addModelUsage: () => null }));
 vi.mock("@/lib/billing/usage", () => ({ recordUsageEvent: vi.fn() }));
 it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
   "preserves delayed speech order and rejects plans that raced another tab",
@@ -239,3 +239,5 @@ it.skipIf(process.env.ASSISTANT_ARTIFACT_TEST !== "1")(
     }
   },
 );
+
+vi.mock("@/lib/assistant/meaning",()=>({auditMeaning:async (_kind:string,_source:string,items:unknown[])=>({supported:items.map(()=>true),usage:{}})}));

@@ -240,3 +240,5 @@ describe("scribe drafting", () => {
     expect(SCRIBE_TRANSCRIPT_MAX_LENGTH).toBe(60_000);
   });
 });
+
+vi.mock("@/lib/assistant/meaning",()=>({auditMeaning:async (_kind:string,_source:string,items:unknown[])=>({supported:items.map(()=>true),usage:{}})}));

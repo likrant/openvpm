@@ -7,18 +7,26 @@ export async function reviewGeneration<T>(
   generate: () => Promise<{ output: unknown; usage: LanguageModelUsage }>,
   review: (output: unknown) => T,
   retryable: (error: unknown) => boolean,
+  verify?: (value: T) => Promise<{ supported: boolean[]; usage: ReturnType<typeof modelUsageFromSdk> }>,
 ) {
-  const first = await generate();
-  const usage = modelUsageFromSdk(modelId, first.usage);
-  const output = first.output;
-  try {
-    return { value: review(output), usage };
-  } catch (error) {
-    if (!retryable(error)) throw error;
+  let usage: ReturnType<typeof modelUsageFromSdk> | undefined;
+  async function attempt() {
+    const response = await generate();
+    const cost = modelUsageFromSdk(modelId, response.usage);
+    usage = usage ? addModelUsage(usage, cost) : cost;
+    const value = review(response.output);
+    if (verify) {
+      const audit = await verify(value);
+      usage = addModelUsage(usage, audit.usage);
+      if (!audit.supported.length || !audit.supported.every(Boolean)) throw new EvidenceConflict();
+    }
+    return { value, usage };
   }
-  const second = await generate();
-  return {
-    value: review(second.output),
-    usage: addModelUsage(usage, modelUsageFromSdk(modelId, second.usage)),
-  };
+  try {
+    return await attempt();
+  } catch (error) {
+    if (!(error instanceof EvidenceConflict) && !retryable(error)) throw error;
+    return attempt();
+  }
 }
+export class EvidenceConflict extends Error {}

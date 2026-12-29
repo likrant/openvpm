@@ -1,4 +1,5 @@
 "use client";
+import { checkedPosition } from "@/lib/assistant/ordinal";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { trpc } from "@/lib/trpc";
@@ -24,7 +25,8 @@ export function useOrdinalPicker({
   const recorder = useScribeRecorder({
     transcribe: async ({ clientKey: _, ...input }) => {
       try {
-        return await mutation.mutateAsync({ ...input, language: scribeDocumentLanguage() });
+        const result=await mutation.mutateAsync({ ...input, picker:type,language: scribeDocumentLanguage() });
+        return {text:checkedPosition(result.text,result.position,type,labels.length)};
       } catch (error) {
         rethrowForRecorder(error);
       }

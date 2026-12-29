@@ -6574,6 +6574,8 @@
     "leave": "Leave and discard the unconfirmed owner draft?"
   },
   "floatingAssistant": {
+    "speechLanguage": "Spoken language",
+    "speechAuto": "Auto-detect",
     "docDiscard": "Discard document review",
     "docDiscardConfirm": "Discard this document review and its unconfirmed changes?",
     "docPendingNotice": "A document review is unfinished in the assistant. Check which patient it belongs to before completing this visit.",
