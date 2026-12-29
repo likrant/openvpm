@@ -1,11 +1,8 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { IntlError, IntlErrorCode } from "next-intl";
 import { describe, expect, it } from "vitest";
-import {
-  INVALID_LOGIN_MESSAGE,
-  loginErrorMessage,
-  loginRateLimitedErrorCode,
-} from "@/lib/login-error-message";
+import { loginRateLimitedErrorCode } from "@/lib/login-error-message";
+import { englishSignInError as loginErrorMessage } from "./english-sign-in-error";
 import en from "@/messages/en.json";
 import itMessages from "@/messages/it.json";
 import { messagesFor } from "../catalog";
@@ -66,7 +63,7 @@ describe("sign-in English copy", () => {
     });
 
     expect(signInErrorMessage(credentials("CredentialsSignin"), translate)).toBe(
-      INVALID_LOGIN_MESSAGE,
+      "Invalid email or password",
     );
     expect(signInErrorMessage(credentials(undefined), translate)).toBe(
       loginErrorMessage(undefined),

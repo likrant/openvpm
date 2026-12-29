@@ -104,6 +104,7 @@ function wordCount(text: string) {
  */
 export function VisitScribePanel({
   appointmentId,
+  patientId,
   noteHasText,
   noteVersion,
   onDraft,
@@ -112,6 +113,8 @@ export function VisitScribePanel({
   startOpen,
 }: {
   appointmentId: string;
+  /** The chart's patient; the server checks it owns the visit. */
+  patientId: string;
   /** The editor already holds text that a draft would replace. */
   noteHasText: boolean;
   /** Changes whenever the clinician edits a section, including during generation. */
@@ -141,7 +144,7 @@ export function VisitScribePanel({
   noteVersionRef.current = noteVersion;
 
   const transcriptQuery = trpc.scribe.visitTranscript.useQuery(
-    { appointmentId },
+    { appointmentId, patientId },
     {
       refetchInterval: (query) =>
         query.state.data?.phoneRecording ? PHONE_POLL_MS : false,
@@ -156,8 +159,8 @@ export function VisitScribePanel({
   transcribeRef.current = transcribeVisitSegment.mutateAsync;
 
   const invalidateTranscript = useCallback(
-    () => utils.scribe.visitTranscript.invalidate({ appointmentId }),
-    [appointmentId, utils],
+    () => utils.scribe.visitTranscript.invalidate({ appointmentId, patientId }),
+    [appointmentId, patientId, utils],
   );
 
   const recorder = useScribeRecorder({
@@ -165,12 +168,17 @@ export function VisitScribePanel({
       // The server keeps the transcript and sends its own tail as context.
       async ({ previousTail: _previousTail, ...input }) => {
         try {
-          return await transcribeRef.current({ appointmentId, ...input, language: scribeDocumentLanguage() });
+          return await transcribeRef.current({
+            appointmentId,
+            patientId,
+            ...input,
+            language: scribeDocumentLanguage(),
+          });
         } catch (error) {
           return rethrowForRecorder(error);
         }
       },
-      [appointmentId],
+      [appointmentId, patientId],
     ),
     onText: useCallback(() => {
       void invalidateTranscript();
@@ -258,9 +266,9 @@ export function VisitScribePanel({
       }
       draftStartedVersionRef.current = noteVersionRef.current;
       setHeldDraft(null);
-      draftMutate({ appointmentId, language: scribeDocumentLanguage() });
+      draftMutate({ appointmentId, patientId, language: scribeDocumentLanguage() });
     },
-    [appointmentId, draftMutate, draftPending],
+    [appointmentId, patientId, draftMutate, draftPending],
   );
 
   // After "Stop and write note" here: wait for the last of the transcript,
@@ -420,7 +428,7 @@ export function VisitScribePanel({
         <ConsentNotice
           agreeLabel={trRecorder("everyoneAgreesShowPhoneCode")}
           pending={startPhone.isPending}
-          onAgree={() => startPhone.mutate({ appointmentId })}
+          onAgree={() => startPhone.mutate({ appointmentId, patientId })}
           onCancel={() => setMode("idle")}
         />
       ) : phoneLive ? (
@@ -619,7 +627,7 @@ export function VisitScribePanel({
               disabled={capturing || phoneLive || recorder.busy || clearTranscript.isPending}
               onClick={() => {
                 if (window.confirm(tr("deleteThisVisitsTranscript"))) {
-                  clearTranscript.mutate({ appointmentId });
+                  clearTranscript.mutate({ appointmentId, patientId });
                 }
               }}
             >
