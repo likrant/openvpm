@@ -4,23 +4,14 @@ import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { appointments, files, assistantDocumentDrafts, auditLog, patients, clients } from "@openpims/db";
-import {
-  reserveManagedUpload,
-  putAndVerifyManagedUpload,
-  finalizeManagedUploadManifest,
-} from "@/lib/managed-file-upload";
+import { putAndVerifyManagedUpload, finalizeManagedUploadManifest } from "@/lib/managed-file-upload";
 import { decodeAssistantFile, ASSISTANT_BASE64_MAX } from "@/lib/assistant/proposal";
 import type { DocumentImportPlan } from "@/lib/assistant/document-import";
 import type { Database } from "@openpims/db/client";
 import { createRouter, protectedProcedure, requireFeature, requireRole } from "../trpc";
-import {
-  documentChartText,
-  documentImportPlanSchema,
-  hasDocumentValues,
-} from "@/lib/assistant/document-import";
-import { createPatientChartNote, patientNoteCreateInput } from "./patient-notes";
-import { createLabResultInput, createLabResultRecord } from "./records";
+import { documentImportPlanSchema, hasDocumentValues } from "@/lib/assistant/document-import";
 import { publishedReports, reportInfo } from "../assistant-reports";
+import { fingerprint, signature, reserveOriginal, writeReviewedChart } from "./assistant-chart";
 
 const procedure = protectedProcedure
   .use(requireRole("admin", "veterinarian"))
@@ -55,19 +46,6 @@ const patientSelection = {
   firstName: clients.firstName,
   lastName: clients.lastName,
 };
-const fingerprint = (patient: unknown) => createHash("sha256").update(JSON.stringify(patient)).digest("hex");
-
-export function signature(plan: DocumentImportPlan) {
-  return fingerprint(
-    plan.findings
-      .filter((row) => row.value)
-      .map((row) =>
-        [row.label, row.value, row.unit].map((s) => s.toLowerCase().replace(/\s+/g, " ")).join("|"),
-      )
-      .sort(),
-  );
-}
-
 async function checkVisit(db: Database, practiceId: string, plan: DocumentImportPlan) {
   if (!plan.appointmentId) return;
   const [visit] = await db
@@ -89,71 +67,6 @@ async function checkVisit(db: Database, practiceId: string, plan: DocumentImport
       code: "CONFLICT",
       message: "Review the active visit again.",
     });
-}
-
-export async function reserveOriginal(
-  db: Database,
-  practiceId: string,
-  uploadedBy: string,
-  id: string,
-  plan: DocumentImportPlan,
-) {
-  const source = plan.original!;
-  const ext = source.mimeType === "application/pdf" ? "pdf" : source.mimeType === "image/png" ? "png" : "jpg";
-  return reserveManagedUpload(db, {
-    practiceId,
-    uploadedBy,
-    idempotencyKey: id,
-    fileName: "report-" + id + "." + ext,
-    mimeType: source.mimeType,
-    checksumSha256: source.sha256,
-    fileSizeBytes: source.size,
-    category: plan.destination === "lab_results" ? "lab-results" : "documents",
-    source: plan.destination === "lab_results" ? "lab_report" : "external_record",
-    entityType: "patient",
-    entityId: plan.patientId,
-    patientId: plan.patientId,
-    appointmentId: plan.appointmentId,
-  });
-}
-
-export async function writeReviewedChart(
-  ctx: Parameters<typeof createLabResultRecord>[0],
-  plan: DocumentImportPlan,
-  noteId: string,
-  labIds: string[],
-) {
-  const note = await createPatientChartNote(
-    ctx,
-    patientNoteCreateInput.parse({
-      patientId: plan.patientId,
-      operationId: noteId,
-      noteType: "general",
-      content: documentChartText(plan),
-    }),
-  );
-  const createdIds: string[] = [];
-  if (plan.destination === "lab_results") {
-    for (let i = 0; i < plan.findings.length; i++) {
-      const finding = plan.findings[i]!;
-      if (!finding.value) continue;
-      const lab = await createLabResultRecord(
-        ctx,
-        createLabResultInput.parse({
-          patientId: plan.patientId,
-          appointmentId: plan.appointmentId,
-          testName: `${plan.title}: ${finding.label}`,
-          resultValue: finding.value,
-          unit: finding.unit || undefined,
-          status: "completed",
-          resultFlag: "unknown",
-          operationId: labIds[i]!,
-        }),
-      );
-      createdIds.push(lab.id);
-    }
-  }
-  return { note, createdIds };
 }
 
 export const assistantDocumentsRouter = createRouter({

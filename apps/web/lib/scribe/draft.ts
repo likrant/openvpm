@@ -1,6 +1,6 @@
 import { noteFormat, noteEvidence, drugSpelling, noteLanguage, evidenceExample } from "../assistant/prompts/visit-soap";
-import { reviewNote, transcriptSpans } from "./source-review";
-import { generateText } from "ai";
+import { numberedNote, reviewNote, transcriptSpans } from "./source-review";
+import { Output, generateText } from "ai";
 import {
   configuredModel,
   configuredModelId,
@@ -91,6 +91,7 @@ export async function draftScribeNote(
   const modelId = configuredModelId();
   const result = await generateText({
     model: configuredModel(),
+    output: Output.object({ schema: numberedNote }),
     system: SCRIBE_SYSTEM_PROMPT,
     prompt: buildScribePrompt(input),
     maxOutputTokens: SCRIBE_MAX_OUTPUT_TOKENS,
@@ -99,13 +100,5 @@ export async function draftScribeNote(
   });
   options.onUsage?.(modelUsageFromSdk(modelId, result.usage));
 
-  const start = result.text.indexOf("{");
-  const end = result.text.lastIndexOf("}");
-  let response: unknown;
-  try {
-    response = start >= 0 && end > start ? JSON.parse(result.text.slice(start, end + 1)) : null;
-  } catch {
-    response = null;
-  }
-  return reviewNote(response, input.transcript);
+  return reviewNote(result.output, input.transcript);
 }

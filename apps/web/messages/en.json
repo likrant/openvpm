@@ -1,5 +1,6 @@
 {
   "workspace": {
+    "reviewSources": "Review the selected message and file extracts. Remove unrelated details before sending to Scribe.",
     "externalRx": "External prescription. No stock deduction or automatic charge. Use the native form for dispensing.",
     "draftOnly": "Save a draft only. Review and sign in the visit.",
     "appendProposal": "Append proposal",

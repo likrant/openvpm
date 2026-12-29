@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("ai", () => ({ generateText: mocks.generateText }));
+vi.mock("ai", () => ({ Output:{object:(o:unknown)=>o},generateText: mocks.generateText }));
 vi.mock("@/lib/agent/runner", () => ({
   configuredModel: mocks.configuredModel,
   configuredModelId: mocks.configuredModelId,
@@ -147,7 +147,7 @@ describe("scribe drafting", () => {
 
   it("returns the parsed sections from the model response", async () => {
     mocks.generateText.mockResolvedValue({
-      text: '```json\n{"note":{"subjective":"Limping 2 days","objective":"","assessment":"","plan":"Rest"},"evidence":[{"section":"subjective","quote":"Limping 2 days"},{"section":"plan","quote":"Rest"}]}\n```',
+      output: {"note":{"subjective":"Limping 2 days","objective":"","assessment":"","plan":"Rest"},"evidence":[{"section":"subjective","quote":"Limping 2 days"},{"section":"plan","quote":"Rest"}]},
     });
     await expect(draftScribeNote({ transcript: "Limping 2 days. Rest." })).resolves.toEqual({
       subjective: "Limping 2 days",
@@ -175,7 +175,7 @@ describe("scribe drafting", () => {
       '{"subjective":"Cough"}',
       '{"subjective":"Cough","objective":"","assessment":"","plan":"","extra":"ignored"}',
     ]) {
-      mocks.generateText.mockResolvedValue({ text });
+      mocks.generateText.mockResolvedValue({ output:JSON.parse(text) });
       await expect(draftScribeNote({ transcript: "Cough." })).rejects.toMatchObject({ name: "SoapDraftUnavailableError" });
     }
   });
