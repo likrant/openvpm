@@ -9,7 +9,7 @@ import {
   thinkingProviderOptions,
 } from "@/lib/agent/runner";
 import { modelUsageFromSdk } from "@/lib/ai/model-usage";
-import { meaningRules, ordinalRules } from "./prompts/meaning";
+import { meaningRules, ordinalRules, type ReviewKind } from "./prompts/meaning";
 
 export const assessment = z
   .object({
@@ -73,7 +73,7 @@ async function classify<T extends z.ZodObject>(
   };
 }
 export async function auditMeaning(
-  kind: "note" | "summary" | "tasks" | "actions",
+  kind: ReviewKind,
   source: string,
   candidates: readonly unknown[],
   signal = AbortSignal.timeout(30000),
@@ -84,7 +84,7 @@ export async function auditMeaning(
     items.map((value, i) => ({ position: i + 1, value }));
   const { output, usage } = await classify(
     report,
-    meaningRules,
+    meaningRules(kind),
     { kind, source: numbered(lines), candidates: numbered(candidates) },
     signal,
     files,

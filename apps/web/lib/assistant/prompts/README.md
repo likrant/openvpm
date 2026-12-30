@@ -24,3 +24,5 @@ The model interprets intent, corrections, measurements and clinical meaning. The
 Planning and semantic review share taskRules in planning.ts. Describe user outcomes there. The application resolves prerequisites separately. The second planning attempt asks the model to reconsider the original source and citations.
 
 The proposed plan uses separate numbered message lines and file quotations. Only resolved evidence is stored. Both representations use planContract in plan.ts.
+
+The semantic reviewer selects fact rules for notes and summaries and action rules for proposed tasks and commands. Both use the same numbered evidence and verdict contract.
