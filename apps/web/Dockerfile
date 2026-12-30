@@ -24,6 +24,8 @@ COPY --from=deps /app/packages/email/node_modules ./packages/email/node_modules
 COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_SCRIBE_ENABLED=false
+ENV NEXT_PUBLIC_SCRIBE_ENABLED=$NEXT_PUBLIC_SCRIBE_ENABLED
 # The default heap on a 4 GiB builder is too small for Next's type-check worker.
 # Keep the larger heap scoped to this build; the runtime uses Node's defaults.
 ARG BUILD_NODE_OPTIONS="--max-old-space-size=3072"
