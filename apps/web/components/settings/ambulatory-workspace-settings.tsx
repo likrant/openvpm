@@ -67,27 +67,7 @@ export function AmbulatoryWorkspaceSettingsCard({
         </span>
       </label>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <label className="space-y-1.5">
-          <span className="text-sm font-medium">{tr("measurements")}</span>
-          <select
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            value={current.measurementSystem}
-            disabled={update.isPending}
-            onChange={(event) =>
-              setDraft({
-                ...current,
-                measurementSystem: event.target.value as
-                  | "metric"
-                  | "us_customary",
-              })
-            }
-          >
-            <option value="metric">{tr("kilogramsCelsius")}</option>
-            <option value="us_customary">{tr("poundsFahrenheit")}</option>
-          </select>
-        </label>
-
+      <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-1.5">
           <span className="text-sm font-medium">{tr("bodyConditionScale")}</span>
           <select

@@ -1066,7 +1066,7 @@
   "patientsPatientTrendCharts": {
     "notEnoughWeightHistoryForATrend": "Not enough weight history for a trend yet.",
     "weightTrend": "Weight Trend",
-    "kgTo": "kg to",
+    "to": "to",
     "kg": "kg",
     "notEnoughVitalsHistoryForTrendsYet": "Not enough vitals history for trends yet.",
     "temperature": "Temperature",
@@ -1669,6 +1669,8 @@
     "signedDocument": "Signed document"
   },
   "recordsEncounterVitalsCard": {
+    "temperatureLabel": "Temp",
+    "weightLabel": "Weight",
     "visitVitalsRecorded": "Visit vitals recorded",
     "vitalSignsRetainedAndMarkedEnteredIn": "Vital signs retained and marked entered in error",
     "visitVitals": "Visit vitals",
@@ -4991,10 +4993,24 @@
     "annualBilling": "Annual billing",
     "cloudBilling": "Cloud billing"
   },
+  "settingsClinicUnits": {
+    "title": "Clinic units",
+    "description": "Used to enter and show weight and temperature on patient charts and visits. Changing units never changes a recorded measurement.",
+    "weight": "Weight",
+    "temperature": "Temperature",
+    "kg": "Kilograms (kg)",
+    "lb": "Pounds (lb)",
+    "oz": "Ounces (oz)",
+    "g": "Grams (g)",
+    "C": "Celsius (C)",
+    "F": "Fahrenheit (F)",
+    "save": "Save clinic units",
+    "saved": "Clinic units saved"
+  },
   "settingsAmbulatoryWorkspaceSettings": {
     "ambulatoryWorkspaceSettingsSaved": "Ambulatory workspace settings saved",
     "ambulatoryWorkspace": "Ambulatory workspace",
-    "aFieldFirstPatientWorkflowWithDirect": "A field-first patient workflow with direct visit start, one-page clinical entry, large-animal measurements, and compact closeout. Existing clinic workflows stay unchanged until this is enabled.",
+    "aFieldFirstPatientWorkflowWithDirect": "A field-first patient workflow with direct visit start, one-page clinical entry, and compact closeout. Existing clinic workflows stay unchanged until this is enabled. Field visits use the clinic units above.",
     "enableAmbulatoryWorkspace": "Enable ambulatory workspace",
     "addsStartFieldVisitToActivePatient": "Adds “Start field visit” to active patient charts. Scheduled clinic workflows remain unchanged.",
     "measurements": "Measurements",

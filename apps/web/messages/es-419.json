@@ -1066,7 +1066,7 @@
   "patientsPatientTrendCharts": {
     "notEnoughWeightHistoryForATrend": "Aún no hay suficiente historial de peso para una tendencia.",
     "weightTrend": "Tendencia de peso",
-    "kgTo": "kg a",
+    "to": "a",
     "kg": "kg",
     "notEnoughVitalsHistoryForTrendsYet": "Aún no hay suficiente historia vital para las tendencias.",
     "temperature": "Temperatura",
@@ -1669,6 +1669,8 @@
     "signedDocument": "Documento firmado"
   },
   "recordsEncounterVitalsCard": {
+    "temperatureLabel": "Temperatura",
+    "weightLabel": "Peso",
     "visitVitalsRecorded": "Signos vitales registrados",
     "vitalSignsRetainedAndMarkedEnteredIn": "Se conservaron los signos vitales y se marcaron como ingresados por error",
     "visitVitals": "Signos vitales de la consulta",
@@ -4991,10 +4993,24 @@
     "annualBilling": "Facturación anual",
     "cloudBilling": "Facturación de Cloud"
   },
+  "settingsClinicUnits": {
+    "title": "Unidades de la clínica",
+    "description": "Se usan para registrar y mostrar el peso y la temperatura en las historias clínicas y las consultas. Cambiar las unidades no modifica las mediciones registradas.",
+    "weight": "Peso",
+    "temperature": "Temperatura",
+    "kg": "Kilogramos (kg)",
+    "lb": "Libras (lb)",
+    "oz": "Onzas (oz)",
+    "g": "Gramos (g)",
+    "C": "Celsius (C)",
+    "F": "Fahrenheit (F)",
+    "save": "Guardar unidades de la clínica",
+    "saved": "Unidades de la clínica guardadas"
+  },
   "settingsAmbulatoryWorkspaceSettings": {
     "ambulatoryWorkspaceSettingsSaved": "Ajustes del espacio de trabajo abultado guardado",
     "ambulatoryWorkspace": "Espacio de trabajo ambulatorio",
-    "aFieldFirstPatientWorkflowWithDirect": "Un flujo de trabajo del primer paciente con inicio de visita directa, entrada clínica de una página, mediciones grandes-animales y cierre compacto. Los flujos de trabajo clínicos existentes permanecen inalterados hasta que esto esté habilitado.",
+    "aFieldFirstPatientWorkflowWithDirect": "Visitas de campo con inicio directo, registro clínico en una página y cierre rápido. Los flujos de la clínica no cambian hasta que se active esta opción. Las visitas de campo usan las unidades de la clínica indicadas arriba.",
     "enableAmbulatoryWorkspace": "Espacio de trabajo ambulatorio",
     "addsStartFieldVisitToActivePatient": "Añade “Iniciar la visita de campo” a los diagramas activos de pacientes. Los flujos de trabajo clínicos programados siguen sin modificarse.",
     "measurements": "Medidas",

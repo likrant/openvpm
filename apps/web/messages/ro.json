@@ -1066,7 +1066,7 @@
   "patientsPatientTrendCharts": {
     "notEnoughWeightHistoryForATrend": "Nu e suficient de greu istoric pentru o tendință încă.",
     "weightTrend": "Tendința greutății",
-    "kgTo": "kg la",
+    "to": "la",
     "kg": "kg",
     "notEnoughVitalsHistoryForTrendsYet": "Nu este suficient istoric vitals pentru tendințele încă.",
     "temperature": "Temperatură",
@@ -1669,6 +1669,8 @@
     "signedDocument": "Document semnat"
   },
   "recordsEncounterVitalsCard": {
+    "temperatureLabel": "Temperatură",
+    "weightLabel": "Greutate",
     "visitVitalsRecorded": "Semnele vitale au fost înregistrate",
     "vitalSignsRetainedAndMarkedEnteredIn": "Semnele vitale au fost păstrate și marcate ca introduse din greșeală",
     "visitVitals": "Semne vitale la consultație",
@@ -4991,10 +4993,24 @@
     "annualBilling": "Facturare anuală",
     "cloudBilling": "Facturare Cloud"
   },
+  "settingsClinicUnits": {
+    "title": "Unitățile clinicii",
+    "description": "Se folosesc pentru introducerea și afișarea greutății și temperaturii în fișele pacienților și la consultații. Schimbarea unităților nu modifică măsurătorile înregistrate.",
+    "weight": "Greutate",
+    "temperature": "Temperatură",
+    "kg": "Kilograme (kg)",
+    "lb": "Livre (lb)",
+    "oz": "Uncii (oz)",
+    "g": "Grame (g)",
+    "C": "Celsius (C)",
+    "F": "Fahrenheit (F)",
+    "save": "Salvează unitățile clinicii",
+    "saved": "Unitățile clinicii au fost salvate"
+  },
   "settingsAmbulatoryWorkspaceSettings": {
     "ambulatoryWorkspaceSettingsSaved": "Configurările ambulative ale spațiului de lucru salvate",
     "ambulatoryWorkspace": "Spațiu de lucru ambulator",
-    "aFieldFirstPatientWorkflowWithDirect": "Un flux de lucru pe teren pentru pacienți cu pornirea unei vizite directe, intrare clinică de o pagină, măsurători animale mari și închidere compactă. Fluxurile existente de lucru clinic rămân neschimbate până când acest lucru este activat.",
+    "aFieldFirstPatientWorkflowWithDirect": "Flux de lucru pe teren cu pornire directă a consultației, date clinice pe o singură pagină și încheiere rapidă. Fluxurile clinicii rămân neschimbate până la activare. Consultațiile pe teren folosesc unitățile clinicii indicate mai sus.",
     "enableAmbulatoryWorkspace": "Activează spațiul de lucru ambulatoriu",
     "addsStartFieldVisitToActivePatient": "Adaugă vizita pe teren Start la diagramele active ale pacienților. Fluxurile de lucru programate la clinică rămân neschimbate.",
     "measurements": "Măsurători",

@@ -17,6 +17,17 @@ import {
   type VitalTrendPoint,
   type WeightTrendPoint,
 } from "@/lib/records/clinical-trends";
+import {
+  temperatureInUnit,
+  weightEntryText,
+  type TemperatureUnit,
+  type WeightUnit,
+} from "@/lib/clinic-units";
+import { roundClinicalMeasurement } from "@/lib/ambulatory-workspace";
+
+function formatAxisTick(value: number): string {
+  return String(roundClinicalMeasurement(value, 2));
+}
 
 function ChartTooltip({
   active,
@@ -53,7 +64,13 @@ function ChartTooltip({
   );
 }
 
-export function WeightTrendChart({ data }: { data: WeightTrendPoint[] }) {
+export function WeightTrendChart({
+  data,
+  unit,
+}: {
+  data: WeightTrendPoint[];
+  unit: WeightUnit;
+}) {
   const tr = useTranslations("patientsPatientTrendCharts");
   if (data.length < 2) {
     return (
@@ -66,19 +83,25 @@ export function WeightTrendChart({ data }: { data: WeightTrendPoint[] }) {
     );
   }
 
+  // Exact text, not the rounded display, so a one-gram change stays visible.
+  const points = data.map((point) => ({
+    ...point,
+    weight: Number(weightEntryText(point.weightKg, unit)),
+  }));
+
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
         <div>
           <h3 className="font-heading text-base font-semibold">{tr("weightTrend")}</h3>
           <p className="text-sm text-muted-foreground">
-            {data[0]!.weightKg} {tr("kgTo")} {data[data.length - 1]!.weightKg} {tr("kg")}
+            {points[0]!.weight} {unit} {tr("to")} {points[points.length - 1]!.weight} {unit}
           </p>
         </div>
       </div>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+          <LineChart data={points} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
             <XAxis
               dataKey="dateLabel"
@@ -87,7 +110,8 @@ export function WeightTrendChart({ data }: { data: WeightTrendPoint[] }) {
               axisLine={{ stroke: "hsl(var(--border))" }}
             />
             <YAxis
-              width={44}
+              width={60}
+              tickFormatter={formatAxisTick}
               tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
               tickLine={false}
               axisLine={{ stroke: "hsl(var(--border))" }}
@@ -96,8 +120,8 @@ export function WeightTrendChart({ data }: { data: WeightTrendPoint[] }) {
             <Tooltip content={<ChartTooltip />} />
             <Line
               type="monotone"
-              dataKey="weightKg"
-              name="Weight kg"
+              dataKey="weight"
+              name={`Weight ${unit}`}
               stroke="hsl(var(--primary))"
               strokeWidth={2}
               dot={{ r: 3 }}
@@ -111,7 +135,13 @@ export function WeightTrendChart({ data }: { data: WeightTrendPoint[] }) {
   );
 }
 
-export function VitalsTrendChart({ data }: { data: VitalTrendPoint[] }) {
+export function VitalsTrendChart({
+  data,
+  temperatureUnit,
+}: {
+  data: VitalTrendPoint[];
+  temperatureUnit: TemperatureUnit;
+}) {
   const tr = useTranslations("patientsPatientTrendCharts");
   const hasTemp = hasTrendValues(data, ["temperatureC"]);
   const hasRates = hasTrendValues(data, ["heartRateBpm", "respiratoryRateBpm"]);
@@ -128,6 +158,14 @@ export function VitalsTrendChart({ data }: { data: VitalTrendPoint[] }) {
     );
   }
 
+  const temperaturePoints = data.map((point) => ({
+    ...point,
+    temperature:
+      point.temperatureC === null
+        ? null
+        : temperatureInUnit(point.temperatureC, temperatureUnit),
+  }));
+
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {hasTemp && (
@@ -135,12 +173,12 @@ export function VitalsTrendChart({ data }: { data: VitalTrendPoint[] }) {
           <h3 className="font-heading text-base font-semibold">{tr("temperature")}</h3>
           <div className="mt-3 h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+              <LineChart data={temperaturePoints} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="dateLabel" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} tickLine={false} axisLine={{ stroke: "hsl(var(--border))" }} />
-                <YAxis width={44} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} tickLine={false} axisLine={{ stroke: "hsl(var(--border))" }} domain={["dataMin - 0.5", "dataMax + 0.5"]} />
+                <YAxis width={44} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} tickLine={false} axisLine={{ stroke: "hsl(var(--border))" }} domain={["dataMin - 0.5", "dataMax + 0.5"]} tickFormatter={formatAxisTick} />
                 <Tooltip content={<ChartTooltip />} />
-                <Line type="monotone" dataKey="temperatureC" name="Temp C" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+                <Line type="monotone" dataKey="temperature" name={`Temp ${temperatureUnit}`} stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} connectNulls />
               </LineChart>
             </ResponsiveContainer>
           </div>

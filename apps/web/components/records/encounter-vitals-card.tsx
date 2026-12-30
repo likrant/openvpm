@@ -19,13 +19,8 @@ import {
   VITALS_PAIN_SCORE_MIN,
   VITALS_RESPIRATORY_RATE_MAX_BPM,
   VITALS_RESPIRATORY_RATE_MIN_BPM,
-  VITALS_TEMPERATURE_MAX_C,
-  VITALS_TEMPERATURE_MIN_C,
-  VITALS_TEMPERATURE_STEP,
   VITALS_WEIGHT_MAX_KG,
   VITALS_WEIGHT_MIN_KG,
-  VITALS_WEIGHT_SCALE,
-  VITALS_WEIGHT_STEP,
   isVitalsOptionalBodyConditionInputValid,
   isVitalsOptionalCapillaryRefillInputValid,
   isVitalsOptionalHeartRateInputValid,
@@ -49,15 +44,18 @@ import { ClinicalCorrectionControl } from "@/components/records/clinical-correct
 import { cn } from "@/lib/utils";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { useUnsavedChangesGuard } from "@/lib/use-unsaved-changes-guard";
+import { MALFORMED_ENTRY_MESSAGE, useEntryUnits } from "@/lib/use-entry-units";
+import { type BodyConditionScale } from "@/lib/ambulatory-workspace";
 import {
-  celsiusToFahrenheit,
-  fahrenheitToCelsius,
-  kilogramsToPounds,
-  poundsToKilograms,
-  roundClinicalMeasurement,
-  type BodyConditionScale,
-  type MeasurementSystem,
-} from "@/lib/ambulatory-workspace";
+  STORED_UNITS,
+  formatTemperature,
+  formatWeight,
+  temperatureEntryBounds,
+  temperatureInputToCelsius,
+  weightEntryBounds,
+  weightInputToKilograms,
+  type ClinicUnits,
+} from "@/lib/clinic-units";
 
 type VitalsFormState = {
   temperatureC: string;
@@ -90,27 +88,6 @@ function optionalNumber(value: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function canonicalMeasurementInput(
-  value: string,
-  converter: ((value: number) => number) | undefined,
-  scale: number,
-): string {
-  const trimmed = value.trim();
-  if (!trimmed || !converter) return trimmed;
-  const parsed = Number(trimmed);
-  if (!Number.isFinite(parsed)) return trimmed;
-  return String(roundClinicalMeasurement(converter(parsed), scale));
-}
-
-function weightInputMinimum(measurementSystem: MeasurementSystem): number {
-  if (measurementSystem === "metric") return VITALS_WEIGHT_MIN_KG;
-  const minimumPounds = kilogramsToPounds(VITALS_WEIGHT_MIN_KG);
-  return roundClinicalMeasurement(
-    Math.ceil(minimumPounds / VITALS_WEIGHT_STEP) * VITALS_WEIGHT_STEP,
-    VITALS_WEIGHT_SCALE,
-  );
-}
-
 function formatRecordedAt(
   value: Date | string,
   timeZone?: string | null,
@@ -141,30 +118,6 @@ function displayMeasurement(
   return `${value}${unit}`;
 }
 
-function displayClinicalTemperature(
-  value: number | string | null | undefined,
-  measurementSystem: MeasurementSystem,
-): string {
-  if (value === null || value === undefined || value === "") return "—";
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return "—";
-  return measurementSystem === "us_customary"
-    ? `${roundClinicalMeasurement(celsiusToFahrenheit(parsed))} F`
-    : `${roundClinicalMeasurement(parsed)} C`;
-}
-
-function displayClinicalWeight(
-  value: number | string | null | undefined,
-  measurementSystem: MeasurementSystem,
-): string {
-  if (value === null || value === undefined || value === "") return "—";
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return "—";
-  return measurementSystem === "us_customary"
-    ? `${roundClinicalMeasurement(kilogramsToPounds(parsed))} lb`
-    : `${roundClinicalMeasurement(parsed, 3)} kg`;
-}
-
 function VitalNumberInput({
   label,
   name,
@@ -173,15 +126,17 @@ function VitalNumberInput({
   max,
   step,
   valid,
+  disabled,
   onChange,
 }: {
   label: string;
   name: keyof VitalsFormState;
   value: string;
-  min: number;
-  max: number;
-  step: number;
+  min?: number;
+  max?: number;
+  step?: number;
   valid: boolean;
+  disabled?: boolean;
   onChange: React.ChangeEventHandler<HTMLInputElement>;
 }) {
   return (
@@ -194,6 +149,7 @@ function VitalNumberInput({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         aria-invalid={!valid}
         onChange={onChange}
       />
@@ -209,7 +165,9 @@ export function EncounterVitalsCard({
   visitStateReady,
   visitOpen,
   timeZone,
-  measurementSystem = "metric",
+  units,
+  unitsLoading,
+  onRetryUnits,
   bodyConditionScale = 9,
 }: {
   patientId: string;
@@ -219,7 +177,10 @@ export function EncounterVitalsCard({
   visitStateReady: boolean;
   visitOpen: boolean;
   timeZone?: string | null;
-  measurementSystem?: MeasurementSystem;
+  /** Null while the clinic's units are loading or could not be loaded. */
+  units: ClinicUnits | null;
+  unitsLoading: boolean;
+  onRetryUnits: () => void;
   bodyConditionScale?: BodyConditionScale;
 }) {
   const tr = useTranslations("recordsEncounterVitalsCard");
@@ -228,6 +189,10 @@ export function EncounterVitalsCard({
   const [form, setForm] = useState<VitalsFormState>(() => ({
     ...EMPTY_VITALS_FORM,
   }));
+  const { entryUnits, malformed, formProps } = useEntryUnits(units, {
+    temperatureC: form.temperatureC,
+    weightKg: form.weightKg,
+  });
   const vitalsQuery = trpc.vitals.listByAppointment.useQuery({
     appointmentId,
   });
@@ -267,25 +232,29 @@ export function EncounterVitalsCard({
     (value) => value.trim().length > 0,
   );
   useUnsavedChangesGuard(
-    hasContent,
+    hasContent || malformed.length > 0,
     "Vitals have not been recorded on the server. Leave and lose these values?",
   );
   const vitalsReady = Boolean(vitalsQuery.data) && !vitalsQuery.error;
-  const canonicalTemperature = canonicalMeasurementInput(
-    form.temperatureC,
-    measurementSystem === "us_customary" ? fahrenheitToCelsius : undefined,
-    1,
-  );
-  const canonicalWeight = canonicalMeasurementInput(
-    form.weightKg,
-    measurementSystem === "us_customary" ? poundsToKilograms : undefined,
-    3,
-  );
+  // Without units the two inputs below are disabled, so both values are blank.
+  const canonicalTemperature = entryUnits
+    ? temperatureInputToCelsius(form.temperatureC, entryUnits.temperatureUnit)
+    : "";
+  const canonicalWeight = entryUnits
+    ? weightInputToKilograms(
+        form.weightKg,
+        entryUnits.weightEntryUnit,
+        VITALS_WEIGHT_MIN_KG,
+        VITALS_WEIGHT_MAX_KG,
+      )
+    : "";
+  const historyUnits = units ?? STORED_UNITS;
   const canSubmit =
     canRecord &&
     isOnline &&
     vitalsReady &&
     hasContent &&
+    malformed.length === 0 &&
     isVitalsOptionalTemperatureInputValid(canonicalTemperature) &&
     isVitalsOptionalHeartRateInputValid(form.heartRateBpm) &&
     isVitalsOptionalRespiratoryRateInputValid(form.respiratoryRateBpm) &&
@@ -340,8 +309,36 @@ export function EncounterVitalsCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {!units && !unitsLoading ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            role="alert"
+          >
+            <span>
+              Clinic units could not be loaded. Recorded values are shown in C
+              and kg.
+              {!canRecord
+                ? null
+                : entryUnits
+                  ? " Values you already typed keep the units shown beside them."
+                  : " Load the units to enter a temperature or weight."}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRetryUnits}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : null}
         {canRecord ? (
-          <form onSubmit={submitVitals} className="space-y-3">
+          <form
+            {...formProps}
+            onSubmit={submitVitals}
+            className="space-y-3"
+          >
             {!isOnline ? (
               <div
                 className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100"
@@ -352,27 +349,16 @@ export function EncounterVitalsCard({
             ) : null}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <VitalNumberInput
-                label={tr("temp", { value: String(measurementSystem === "us_customary" ? "F" : "C") })}
+                label={entryUnits ? tr("temp", { value: entryUnits.temperatureUnit }) : tr("temperatureLabel")}
                 name="temperatureC"
-                min={
-                  measurementSystem === "us_customary"
-                    ? roundClinicalMeasurement(
-                        celsiusToFahrenheit(VITALS_TEMPERATURE_MIN_C),
-                      )
-                    : VITALS_TEMPERATURE_MIN_C
-                }
-                max={
-                  measurementSystem === "us_customary"
-                    ? roundClinicalMeasurement(
-                        celsiusToFahrenheit(VITALS_TEMPERATURE_MAX_C),
-                      )
-                    : VITALS_TEMPERATURE_MAX_C
-                }
-                step={VITALS_TEMPERATURE_STEP}
+                {...(entryUnits
+                  ? temperatureEntryBounds(entryUnits.temperatureUnit)
+                  : { disabled: true })}
                 value={form.temperatureC}
-                valid={isVitalsOptionalTemperatureInputValid(
-                  canonicalTemperature,
-                )}
+                valid={
+                  !malformed.includes("temperatureC") &&
+                  isVitalsOptionalTemperatureInputValid(canonicalTemperature)
+                }
                 onChange={updateField}
               />
               <VitalNumberInput
@@ -398,17 +384,21 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
               <VitalNumberInput
-                label={tr("weight", { value: String(measurementSystem === "us_customary" ? "lb" : "kg") })}
-                name="weightKg"
-                min={weightInputMinimum(measurementSystem)}
-                max={
-                  measurementSystem === "us_customary"
-                    ? Math.floor(kilogramsToPounds(VITALS_WEIGHT_MAX_KG))
-                    : VITALS_WEIGHT_MAX_KG
+                label={entryUnits ? tr("weight", { value: entryUnits.weightEntryUnit }) : tr("weightLabel")
                 }
-                step={VITALS_WEIGHT_STEP}
+                name="weightKg"
+                {...(entryUnits
+                  ? weightEntryBounds(
+                      entryUnits.weightEntryUnit,
+                      VITALS_WEIGHT_MIN_KG,
+                      VITALS_WEIGHT_MAX_KG,
+                    )
+                  : { disabled: true })}
                 value={form.weightKg}
-                valid={isVitalsOptionalWeightInputValid(canonicalWeight)}
+                valid={
+                  !malformed.includes("weightKg") &&
+                  isVitalsOptionalWeightInputValid(canonicalWeight)
+                }
                 onChange={updateField}
               />
               <VitalNumberInput
@@ -468,6 +458,11 @@ export function EncounterVitalsCard({
                 onChange={updateField}
               />
             </label>
+            {malformed.length > 0 ? (
+              <p className="text-xs text-destructive" role="alert">
+                {MALFORMED_ENTRY_MESSAGE}
+              </p>
+            ) : null}
             <div className="flex justify-end">
               <Button type="submit" size="sm" disabled={!canSubmit}>
                 {recordVitals.isPending ? (
@@ -494,7 +489,7 @@ export function EncounterVitalsCard({
             <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive">
               {tr("unableToLoadVisitVitalsRefreshBefore")}
             </div>
-          ) : vitalsQuery.isLoading ? (
+          ) : vitalsQuery.isLoading || unitsLoading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               {tr("loadingVisitVitals")}
@@ -521,9 +516,9 @@ export function EncounterVitalsCard({
                     <div>
                       <dt className="text-xs text-muted-foreground">{tr("temp2")}</dt>
                       <dd>
-                        {displayClinicalTemperature(
+                        {formatTemperature(
                           vital.temperatureC,
-                          measurementSystem,
+                          historyUnits.temperatureUnit,
                         )}
                       </dd>
                     </div>
@@ -540,9 +535,9 @@ export function EncounterVitalsCard({
                     <div>
                       <dt className="text-xs text-muted-foreground">{tr("weight2")}</dt>
                       <dd>
-                        {displayClinicalWeight(
+                        {formatWeight(
                           vital.weightKg,
-                          measurementSystem,
+                          historyUnits.weightEntryUnit,
                         )}
                       </dd>
                     </div>
