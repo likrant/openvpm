@@ -23,7 +23,9 @@ it("embeds complete validated responses and no hand-written JSON examples", () =
 });
 
 it("shares task semantics and distinguishes regeneration from initial planning", () => {
-  expect(meaningRules).toContain(taskRules);
+  expect(meaningRules("tasks")).toContain(taskRules);
+  expect(meaningRules("note")).not.toContain(taskRules);
+  expect(meaningRules("summary")).toBe(meaningRules("note"));
   expect(planningPrompt("it")).toContain(taskRules);
   expect(planningPrompt("it", true)).not.toEqual(planningPrompt("it"));
 });
