@@ -1,4 +1,4 @@
-import {sourceSentences} from "./clinical-context";
+import { sourceSentences } from "./clinical-context";
 import { z } from "zod";
 import { affectedTasks } from "./workspace";
 import { ASSISTANT_FILES_MAX } from "./proposal";
@@ -28,25 +28,39 @@ const field = z
   })
   .strict();
 
-export const planSchema = z
-  .object({
-    reply: z.string().max(4000),
-    changes: z
-      .array(
-        z
-          .object({
-            action: z.enum(["add", "correct", "withdraw"]),
-            target: z.number().int().positive().nullable(),
-            kind: z.enum(kinds),
-            title: z.string().trim().min(1).max(255),
-            evidence: z.array(field).min(1).max(40),
-            uncertainty: z.array(z.string().max(256)).max(12),
-          })
-          .strict(),
-      )
-      .max(12),
-  })
-  .strict();
+function planContract<T extends z.ZodType>(source: T) {
+  return z
+    .object({
+      reply: z.string().max(4000),
+      changes: z
+        .array(
+          z
+            .object({
+              action: z.enum(["add", "correct", "withdraw"]),
+              target: z.number().int().positive().nullable(),
+              kind: z.enum(kinds),
+              title: z.string().trim().min(1).max(255),
+              evidence: z.array(source).min(1).max(40),
+              uncertainty: z.array(z.string().max(256)).max(12),
+            })
+            .strict(),
+        )
+        .max(12),
+    })
+    .strict();
+}
+export const planSchema = planContract(field);
+
+// Keep the stored evidence shape stable. Model references are pointers, never free text.
+const lineSource = field
+  .pick({ name: true })
+  .extend({ line: z.number().int().positive() });
+const fileSource = field.extend({ file: field.shape.file.unwrap() });
+export const proposedPlanSchema = planContract(
+  z.union([lineSource, fileSource]),
+);
+
+export type ProposedPlan = z.infer<typeof proposedPlanSchema>;
 export type Plan = z.infer<typeof planSchema>;
 export const example = {
   reply: "Review the patient's name.",
@@ -56,7 +70,9 @@ export const example = {
       target: null,
       kind: "patient.find",
       title: "Find patient",
-      evidence: [{ name: "name", quote: "#1", file: null, page: null }],
+      evidence: [
+        { name: "name", quote: "Find Sample", file: null, page: null },
+      ],
       uncertainty: [],
     },
   ],
@@ -108,14 +124,15 @@ export function reviewPlan(
   edges: Edge[],
   selectedId?: string,
 ) {
-  const plan = planSchema.parse(raw);
+  const plan = proposedPlanSchema.parse(raw);
   const lines = transcriptLines(message.text);
   const touched = new Set<string>();
   const changes = plan.changes.map((change) => {
     const target =
       change.target === null ? undefined : cards[change.target - 1];
     if (change.action === "add") {
-      if (change.target !== null) throw new TranscriptEvidenceError("Unexpected target");
+      if (change.target !== null)
+        throw new TranscriptEvidenceError("Unexpected target");
     } else {
       if (
         !target ||
@@ -127,19 +144,24 @@ export function reviewPlan(
         throw new TranscriptEvidenceError("Select a single editable task");
       touched.add(target.id);
     }
+    const evidence: z.infer<typeof field>[] = [];
     const sources = change.evidence.map((source) => {
-      if (source.file === null) {
-        const ref = /^#([1-9]\d*)$/.exec(source.quote);
-        const line = ref ? lines[Number(ref[1]) - 1] : undefined;
-        if (!line || source.page !== null)
+      if ("line" in source) {
+        const line = lines[source.line - 1];
+        if (!line)
           throw new TranscriptEvidenceError("Missing transcript evidence");
-        const { start } = line;
-        source.quote = line.text;
+        const { start, text } = line;
+        evidence.push({
+          name: source.name,
+          quote: text,
+          file: null,
+          page: null,
+        });
         return {
           eventId: message.id,
           artifactId: null,
           fieldPath: source.name,
-          locator: { start, end: start + source.quote.length },
+          locator: { start, end: start + text.length },
         };
       }
       const artifact = message.attachments.find(
@@ -150,6 +172,7 @@ export function reviewPlan(
         (artifact.mimeType === "application/pdf" && source.page === null)
       )
         throw new TranscriptEvidenceError("Missing file evidence");
+      evidence.push(source);
       return {
         eventId: message.id,
         artifactId: artifact.id,
@@ -160,7 +183,8 @@ export function reviewPlan(
     const files = new Set(
       sources.flatMap((s) => (s.artifactId ? [s.artifactId] : [])),
     );
-    if (files.size > 1) throw new TranscriptEvidenceError("Separate document identities");
+    if (files.size > 1)
+      throw new TranscriptEvidenceError("Separate document identities");
     if (change.action !== "add" && !sources.some((s) => !s.artifactId))
       throw new TranscriptEvidenceError("Correction needs a user instruction");
     const descendants = target ? affectedTasks(target.id, edges) : [];
@@ -169,6 +193,7 @@ export function reviewPlan(
       .map((c) => c.id);
     return {
       ...change,
+      evidence,
       target: target ?? null,
       sources,
       invalidated,
