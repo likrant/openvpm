@@ -170,7 +170,7 @@ export function useComposer(m: Workspace) {
   );
   function mic() {
     if (recording) recorder.stop();
-    else if (window.confirm(m.t("consent"))) void recorder.start();
+    else void recorder.start();
   }
   function add(list: FileList | null) {
     const next = [...files, ...Array.from(list ?? [])];
