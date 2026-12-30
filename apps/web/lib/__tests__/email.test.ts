@@ -58,7 +58,7 @@ describe("sendEmail", () => {
     vi.stubEnv("RESEND_API_KEY", "configured");
     const { sendEmail, sendVerificationEmailWithProviderEvidence } = await loadEmail();
     expect(await sendEmail({ to: "client@example.com", subject: "Reminder", html: "hello" })).toMatchObject({ success: false });
-    expect(await sendVerificationEmailWithProviderEvidence({ to: "client@example.com", name: "Test", verifyUrl: "https://example.com", attemptId: "attempt", idempotencyKey: "key" })).toMatchObject({ success: false, outcome: "definite_failure" });
+    expect(await sendVerificationEmailWithProviderEvidence({ to: "client@example.com", verifyUrl: "https://example.com", attemptId: "attempt", idempotencyKey: "key" })).toMatchObject({ success: false, outcome: "definite_failure" });
     expect(mocks.Resend).not.toHaveBeenCalled();
     expect(mocks.resendSend).not.toHaveBeenCalled();
   });
