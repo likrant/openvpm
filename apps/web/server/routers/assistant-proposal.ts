@@ -28,6 +28,7 @@ import { ASSISTANT_FILES_MAX } from "@/lib/assistant/proposal";
 import {
   TranscriptEvidenceError,
   proposedPlanSchema,
+  planFeedback,
   reviewPlan,
   transcriptLines,
 } from "@/lib/assistant/plan";
@@ -162,6 +163,8 @@ export const propose = procedure
     const modelId = assistantModel(configuredModelId(), files.length > 0);
     const requestId = randomUUID();
     const abortSignal = AbortSignal.timeout(60000);
+    // Only pass reviewed enum values back. Never turn draft text or file contents into instructions.
+    let review: ReturnType<typeof planFeedback> | undefined;
     const { value: plan, usage } = await reviewGeneration(
       modelId,
       (retry) =>
@@ -179,6 +182,7 @@ export const propose = procedure
                     message: transcriptLines(event.content ?? "").map(
                       (line, i) => ({ line: i + 1, text: line.text }),
                     ),
+                    review,
                     selected: selected + 1 || null,
                     cards: cards.map(({ kind, status }, i) => ({
                       position: i + 1,
@@ -204,8 +208,8 @@ export const propose = procedure
           input.selectedId,
         ),
       (error) => error instanceof TranscriptEvidenceError,
-      (plan) =>
-        auditMeaning(
+      async (plan) => {
+        const audit = await auditMeaning(
           "tasks",
           event.content ?? "",
           plan.changes.length
@@ -218,7 +222,10 @@ export const propose = procedure
             : [{ reply: plan.reply }],
           abortSignal,
           files,
-        ),
+        );
+        review = planFeedback(plan.changes, audit.supported);
+        return audit;
+      },
     ).catch(error=>{
       if(error instanceof EvidenceConflict || error instanceof TranscriptEvidenceError){
         throw new TRPCError({code:"BAD_REQUEST",message:"Cannot verify this plan. Clarify the requested actions and sources."});
