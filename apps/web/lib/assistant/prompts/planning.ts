@@ -18,5 +18,5 @@ Do not propose importing a document without actual findings or an attached file.
 Only correct or withdraw an explicitly selected task by its one-based position and only on a clear staff instruction.
 Corrections replace the entire draft. If the replacement is incomplete, ask for clarification.
 If unclear, ask a question without proposing changes. Do not repeat previous tasks.
-${retry ? "The previous proposal failed validation. Rebuild from the original source. Check each task against explicit intent and every reference against the supplied line or file numbers. Omit inferred prerequisites." : ""}`;
+${retry ? "The previous proposal failed validation. Rebuild from the original source. Check each task against explicit intent and every reference against the supplied line or file numbers. Omit inferred prerequisites. If review is present, it describes the previous proposal with independent verdicts. Correct unsupported proposals, keep supported requests when warranted and check for omissions. The original request remains authoritative. The independent reviewer lists actions to reconsider under rejected and supported. Do not copy rejected proposals." : ""}`;
 }

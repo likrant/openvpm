@@ -21,7 +21,7 @@ Run the prompt-contracts test and TypeScript checks after changing a response fi
 
 The model interprets intent, corrections, measurements and clinical meaning. The server validates types, source references, permissions and operation state. A failed structural or semantic review of a plan, clinical action, note, correction or summary allows one regeneration before returning an error. Chart comparisons in the clinician review UI never route a command. Never add vocabulary or transcript matching to route commands.
 
-Planning and semantic review share taskRules in planning.ts. Describe user outcomes there. The application resolves prerequisites separately. The second planning attempt asks the model to reconsider the original source and citations.
+Planning and semantic review share taskRules in planning.ts. Describe user outcomes there. The application resolves prerequisites separately. The second planning attempt asks the model to reconsider the original source and citations. After a semantic rejection, the data contains only the prior action codes, task kinds and support verdicts as review feedback. The regenerated plan receives a fresh audit.
 
 The proposed plan uses separate numbered message lines and file quotations. Only resolved evidence is stored. Both representations use planContract in plan.ts.
 
