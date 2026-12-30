@@ -2,6 +2,7 @@ import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import {
   reviewPlan,
+  planFeedback,
   example as stored,
   bindVerifiedId,
   type ProposedPlan,
@@ -91,4 +92,12 @@ it("resolves repeated utterances by position and rejects ambiguous or invalid re
   expect(cite(2).evidence[0]?.quote).toBe("Sample.");
   expect(() => cite(3)).toThrow();
   expect(() => cite("Sample")).toThrow();
+});
+
+it("sends only reviewed operation codes as feedback, without model or patient text", () => {
+  const changes = [base, { ...base, kind: "soap.prepare" as const }];
+  expect(planFeedback(changes, [false, true])).toEqual({
+    rejected: [{ action: "add", kind: "patient.find" }],
+    supported: [{ action: "add", kind: "soap.prepare" }],
+  });
 });

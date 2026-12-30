@@ -61,6 +61,16 @@ export const proposedPlanSchema = planContract(
 );
 
 export type ProposedPlan = z.infer<typeof proposedPlanSchema>;
+type Decision = Pick<ProposedPlan["changes"][number], "action" | "kind">;
+export function planFeedback(changes: readonly Decision[], supported: readonly boolean[]) {
+  const review: { supported: Decision[]; rejected: Decision[] } = { supported: [], rejected: [] };
+  changes.forEach(({ action, kind }, index) => {
+    const group = supported[index] ? review.supported : review.rejected;
+    group.push({ action, kind });
+  });
+  return review;
+}
+
 export type Plan = z.infer<typeof planSchema>;
 export const example = {
   reply: "Review the patient's name.",
