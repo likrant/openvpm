@@ -71,7 +71,6 @@ export function authorizeVoiceCommand(
   role: string,
   context: string,
   hasAttachments: boolean,
-  source = "",
   verified = false,
 ): VoiceCommand | null {
   if (!command || command.kind === "none" || hasAttachments) return null;
@@ -86,7 +85,7 @@ export function authorizeVoiceCommand(
   // An age or a date of service cannot establish a date of birth.
   const dob = command.patient.dob;
   if (dob) {
-    if (!verified || !source.includes(dob) || !z.iso.date().safeParse(dob).success) {
+    if (!verified || !z.iso.date().safeParse(dob).success) {
       return { ...command, patient: { ...command.patient, dob: null } };
     }
   }

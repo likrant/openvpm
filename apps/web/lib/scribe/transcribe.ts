@@ -1,4 +1,4 @@
-import { transcriptionRules, speechPrompt } from "../assistant/prompts/transcription";
+import { silenceMarker, transcriptionRules, speechPrompt } from "../assistant/prompts/transcription";
 import { type ScribeLanguage } from "@/lib/scribe/language";
 import { generateText } from "ai";
 import {
@@ -137,32 +137,13 @@ export function buildTranscriptionPrompt(_input: Partial<ScribeSegmentInput>) {
   return speechPrompt(_input.spokenLanguage);
 }
 
-const NO_SPEECH_PATTERN = /^\[?\s*no speech\s*\]?\.?$/i;
-/** What speech models write for silence, music, or noise: "[BLANK_AUDIO]". */
-const NON_SPEECH_MARKER_PATTERN = /[[(][^\])]{0,40}[\])]/g;
-
-/** True when the text is nothing but such markers (checked in linear time). */
-function onlyNonSpeechMarkers(text: string): boolean {
-  return (
-    /^[[(]/.test(text) && text.replace(NON_SPEECH_MARKER_PATTERN, "").trim() === ""
-  );
-}
-
-/** Strip the no-speech marker and stray wrapping the model sometimes adds. */
+/** Preserve all spoken content. Never truncate a possible correction. */
 export function cleanSegmentText(text: string): string {
-  const trimmed = text
-    .replace(/(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}\s*-->\s*(?:\d{2}:)?\d{2}:\d{2}[,.]\d{3}\s*/g, "")
-    .replace(/^```[a-z]*\n?/i, "")
-    .replace(/\n?```$/, "")
-    .trim();
-  if (NO_SPEECH_PATTERN.test(trimmed)) return "";
-  if (
-    onlyNonSpeechMarkers(trimmed) &&
-    !/^\[inaudible\]$/i.test(trimmed)
-  ) {
-    return "";
+  const value = text.trim();
+  if (value.length > SEGMENT_TEXT_MAX_LENGTH) {
+    throw new ScribeTranscriptionFailedError("segment exceeds text limit");
   }
-  return trimmed.slice(0, SEGMENT_TEXT_MAX_LENGTH);
+  return value;
 }
 
 /** A short spelling hint for speech servers, which take a prompt of this kind. */
@@ -219,7 +200,7 @@ async function transcribeWithSpeechServer(
   if (typeof text !== "string") {
     throw new ScribeTranscriptionFailedError("speech server sent no text");
   }
-  // Silence comes back from a speech server as an empty string or a marker.
+  // The speech server represents silence with an empty transcript.
   return cleanSegmentText(text);
 }
 
@@ -259,7 +240,7 @@ async function transcribeWithModel(
     throw new ScribeTranscriptionFailedError("empty answer");
   }
   const text = cleanSegmentText(result.text);
-  return text;
+  return text === silenceMarker ? "" : text;
 }
 
 /**

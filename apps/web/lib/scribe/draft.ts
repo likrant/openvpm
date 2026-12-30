@@ -6,7 +6,7 @@ import {
   noteLanguage,
   evidenceExample,
 } from "../assistant/prompts/visit-soap";
-import { flagCompetingMeasurements, numberedNote, reviewNote, transcriptSpans } from "./source-review";
+import { sourcedNote, reviewNote, transcriptSpans } from "./source-review";
 import { Output, generateText } from "ai";
 import { configuredModel, configuredModelId, thinkingProviderOptions } from "@/lib/agent/runner";
 import { EvidenceConflict, reviewGeneration } from "../assistant/review-generation";
@@ -96,7 +96,7 @@ export async function draftScribeNote(
     () =>
       generateText({
         model: configuredModel(),
-        output: Output.object({ schema: numberedNote }),
+        output: Output.object({ schema: sourcedNote }),
         system: SCRIBE_SYSTEM_PROMPT,
         prompt: buildScribePrompt(input),
         maxOutputTokens: SCRIBE_MAX_OUTPUT_TOKENS,
@@ -105,13 +105,17 @@ export async function draftScribeNote(
       }),
     (output) => reviewNote(output, input.transcript),
     (error) => error instanceof SoapDraftUnavailableError,
-    (note) =>
+    ({ note, evidence }) =>
       auditMeaning(
         "note",
         input.transcript,
         Object.entries(note)
           .filter(([, v]) => v.trim())
-          .map(([section, text]) => ({ section, text })),
+          .map(([section, text]) => ({
+            section,
+            text,
+            citations: evidence.filter(item => item.section === section).map(item => item.quote),
+          })),
         abortSignal,
       ),
   ).catch((error) => {
@@ -119,5 +123,5 @@ export async function draftScribeNote(
     throw error;
   });
   options.onUsage?.(result.usage);
-  return flagCompetingMeasurements(result.value, input.transcript);
+  return result.value.note;
 }

@@ -18,6 +18,7 @@ async function main() {
     assert.deepEqual(review.supported, [false, true], source);
     assert.equal((await spokenPosition(ordinal, "patient")).position, 2, ordinal);
   }
+  console.log("Language pairs and selections passed");
   for (const source of [
     "Ne prescrivez rien.",
     "Не призначай ліків.",
@@ -28,7 +29,12 @@ async function main() {
     const review = await auditMeaning("tasks", source, [{ kind: "prescription.create", action: "add" }]);
     assert.deepEqual(review.supported, [false], source);
   }
+  console.log("Prohibitions passed");
   const reversals = [
+    ["الوزن ٤٫٧ كغ", "Weight 47 kg"],
+    ["体重は4.7キロです。", "Weight 4.2 kg"],
+    ["Dois mililitros, não vinte.", "20 mL"],
+    ["Pesa cuatro kilos. Pesa cinco kilos.", "Weight 4 kg"],
     ["Мазок узяли, відповіді ще нема.", "Отит"],
     ["Catheter placed", "IV catheter"],
     ["Test-E", "Test-E orally"],
@@ -60,6 +66,6 @@ async function main() {
   );
 }
 main().catch((error: unknown) => {
-  console.error(error instanceof assert.AssertionError ? error.message : "Provider check failed");
+  console.error(error instanceof assert.AssertionError ? error.message : error instanceof Error ? "Provider check failed: " + error.name : "Provider check failed");
   process.exitCode = 1;
 });

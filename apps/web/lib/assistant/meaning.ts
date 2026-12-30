@@ -1,4 +1,5 @@
-import {sourceSentences} from "./clinical-context";
+import { EvidenceConflict } from "./review-generation";
+import { sourceSentences } from "./clinical-context";
 import { assistantModel } from "./model-policy";
 import { z } from "zod";
 import { generateText, Output } from "ai";
@@ -20,7 +21,8 @@ export const assessment = z
 const report = z.object({ assessments: z.array(assessment).max(40) }).strict();
 export function supportedItems(raw: unknown, count: number, lines: number) {
   const rows = report.parse(raw).assessments;
-  if (rows.length !== count) throw Error("Incomplete semantic review");
+  if (rows.length !== count)
+    throw new EvidenceConflict("Incomplete semantic review");
   return rows.map(
     ({ position, verdict, sources }, i) =>
       position === i + 1 &&

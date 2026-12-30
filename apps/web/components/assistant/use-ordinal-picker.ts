@@ -26,7 +26,7 @@ export function useOrdinalPicker({
     transcribe: async ({ clientKey: _, ...input }) => {
       try {
         const result=await mutation.mutateAsync({ ...input, picker:type,language: scribeDocumentLanguage() });
-        return {text:checkedPosition(result.text,result.position,type,labels.length)};
+        return {text:checkedPosition(result.position,type,labels.length)};
       } catch (error) {
         rethrowForRecorder(error);
       }

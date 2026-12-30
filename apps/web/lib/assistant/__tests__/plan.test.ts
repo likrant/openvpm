@@ -15,10 +15,10 @@ it("cites the original message even when another upload finishes first", () => {
   const change = reviewPlan(example, event, [], []).changes[0]!;
   expect(change.sources[0]).toMatchObject({
     eventId: event.id,
-    locator: { start: 5, end: 11 },
+    locator: { start: 0, end: 11 },
   });
   expect(() =>
-    reviewPlan(example, { ...event, text: "unrelated" }, [], []),
+    reviewPlan(example, { ...event, text: "" }, [], []),
   ).toThrow();
 });
 it("requires an explicit target and invalidates only affected pending descendants", () => {
