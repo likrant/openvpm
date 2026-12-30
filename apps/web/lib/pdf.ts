@@ -533,10 +533,14 @@ async function readPdfFont(path: string): Promise<string> {
   return btoa(binary);
 }
 
+export function loadRegularPdfFont() {
+  return readPdfFont("/fonts/NotoSans-Regular.ttf");
+}
+
 export async function loadMedicalSummaryFont(): Promise<MedicalSummaryFonts | null> {
   try {
     const [regular, bold, italic] = await Promise.all([
-      readPdfFont("/fonts/NotoSans-Regular.ttf"),
+      loadRegularPdfFont(),
       readPdfFont("/fonts/NotoSans-Bold.ttf"),
       readPdfFont("/fonts/NotoSans-Italic.ttf"),
     ]);
