@@ -20,3 +20,7 @@ For chat, define examples alongside the response schema in proposal.ts. The prom
 Run the prompt-contracts test and TypeScript checks after changing a response field. The model policy uses AI_DOCUMENT_MODEL for document conversations and AI_COMMAND_MODEL for ordinary commands. Scribe audio remains independent.
 
 The model interprets intent, corrections, measurements and clinical meaning. The server validates types, source references, permissions and operation state. A failed structural or semantic review of a plan, clinical action, note, correction or summary allows one regeneration before returning an error. Chart comparisons in the clinician review UI never route a command. Never add vocabulary or transcript matching to route commands.
+
+Planning and semantic review share taskRules in planning.ts. Describe user outcomes there. The application resolves prerequisites separately. The second planning attempt asks the model to reconsider the original source and citations.
+
+The proposed plan uses separate numbered message lines and file quotations. Only resolved evidence is stored. Both representations use planContract in plan.ts.

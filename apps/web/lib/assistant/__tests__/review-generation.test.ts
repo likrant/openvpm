@@ -16,7 +16,7 @@ it("regenerates malformed output once before auditing the replacement", async ()
     verify,
   );
   expect(result.value.value).toBe("٢٫٠");
-  expect(generate).toHaveBeenCalledTimes(2);
+  expect(generate.mock.calls).toEqual([[false], [true]]);
   expect(verify).toHaveBeenCalledTimes(1);
 });
 

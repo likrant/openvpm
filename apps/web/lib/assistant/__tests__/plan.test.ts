@@ -1,6 +1,11 @@
 import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { reviewPlan, example, bindVerifiedId } from "../plan";
+import {
+  reviewPlan,
+  example as stored,
+  bindVerifiedId,
+  type ProposedPlan,
+} from "../plan";
 const event = { id: randomUUID(), text: "Find Sample", attachments: [] };
 const first = {
   id: randomUUID(),
@@ -8,7 +13,8 @@ const first = {
   status: "draft",
   revision: 1,
 };
-const base = example.changes[0]!;
+const base = { ...stored.changes[0]!, evidence: [{ name: "name", line: 1 }] };
+const example = { reply: "", changes: [base] } satisfies ProposedPlan;
 const target = { ...base, action: "correct", target: 1 };
 const file = { id: randomUUID(), mimeType: "application/pdf", ordinal: 1 };
 it("cites the original message even when another upload finishes first", () => {
@@ -17,9 +23,7 @@ it("cites the original message even when another upload finishes first", () => {
     eventId: event.id,
     locator: { start: 0, end: 11 },
   });
-  expect(() =>
-    reviewPlan(example, { ...event, text: "" }, [], []),
-  ).toThrow();
+  expect(() => reviewPlan(example, { ...event, text: "" }, [], [])).toThrow();
 });
 it("requires an explicit target and invalidates only affected pending descendants", () => {
   const diff = { reply: "", changes: [target] };
@@ -73,18 +77,18 @@ it("uses only current completed IDs", () => {
 
 it("resolves repeated utterances by position and rejects ambiguous or invalid references", () => {
   const turn = { ...event, text: "Sample.\n  Sample." };
-  const cite = (quote: string) =>
+  const cite = (line: unknown) =>
     reviewPlan(
       {
         reply: "",
-        changes: [{ ...base, evidence: [{ ...base.evidence[0], quote }] }],
+        changes: [{ ...base, evidence: [{ ...base.evidence[0], line }] }],
       },
       turn,
       [],
       [],
     ).changes[0]!;
-  expect(cite("#2").sources[0]?.locator).toEqual({ start: 10, end: 17 });
-  expect(cite("#2").evidence[0]?.quote).toBe("Sample.");
-  expect(() => cite("#3")).toThrow();
+  expect(cite(2).sources[0]?.locator).toEqual({ start: 10, end: 17 });
+  expect(cite(2).evidence[0]?.quote).toBe("Sample.");
+  expect(() => cite(3)).toThrow();
   expect(() => cite("Sample")).toThrow();
 });
