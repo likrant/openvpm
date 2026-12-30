@@ -763,7 +763,6 @@ describe("auth router input validation", () => {
       userId: "user-1",
       source: "registration",
       to: "owner@example.com",
-      name: "Dr Owner",
       verifyUrl: "http://localhost:3000/verify-email?token=token-123",
       db,
     });
@@ -1330,7 +1329,6 @@ describe("authenticated verification resend", () => {
       userId: "user-1",
       source: "authenticated_resend",
       to: "admin@example.com",
-      name: "Admin",
       verifyUrl: "http://localhost:3000/verify-email?token=token-123",
       db,
     });

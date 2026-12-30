@@ -455,9 +455,15 @@ export function generatePrescriptionLabelPdf(
 // 3. Medical Record Summary PDF
 // ---------------------------------------------------------------------------
 
+export interface MedicalSummaryFonts {
+  regular: string;
+  bold: string;
+  italic: string;
+}
+
 export interface MedicalSummaryData {
   locale?: Language;
-  fontBase64?: string;
+  font?: MedicalSummaryFonts | null;
   practiceName: string;
   practiceAddress?: string;
   practicePhone?: string;
@@ -516,9 +522,9 @@ export interface MedicalSummaryData {
   generatedDate?: string;
 }
 
-export async function loadMedicalSummaryFont(): Promise<string> {
-  const response = await fetch("/fonts/NotoSans-Regular.ttf");
-  if (!response.ok) throw new Error("Unable to load PDF font");
+async function readPdfFont(path: string): Promise<string> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`Unable to load PDF font: ${path}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = "";
   for (let i = 0; i < bytes.length; i += 8192) {
@@ -527,17 +533,46 @@ export async function loadMedicalSummaryFont(): Promise<string> {
   return btoa(binary);
 }
 
+export async function loadMedicalSummaryFont(): Promise<MedicalSummaryFonts | null> {
+  try {
+    const [regular, bold, italic] = await Promise.all([
+      readPdfFont("/fonts/NotoSans-Regular.ttf"),
+      readPdfFont("/fonts/NotoSans-Bold.ttf"),
+      readPdfFont("/fonts/NotoSans-Italic.ttf"),
+    ]);
+    return { regular, bold, italic };
+  } catch {
+    // Keep PDF export available with jsPDF's built-in font if Noto Sans is unavailable.
+    return null;
+  }
+}
+
+const BUILT_IN_FONT_LACKS =
+  /[^\t\n\r\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/u;
+
+/** Whether any value that will be written to a summary needs the Unicode font. */
+export function medicalSummaryNeedsUnicodeFont(value: unknown): boolean {
+  if (typeof value === "string") return BUILT_IN_FONT_LACKS.test(value);
+  if (Array.isArray(value)) return value.some(medicalSummaryNeedsUnicodeFont);
+  if (!value || typeof value !== "object") return false;
+  return Object.values(value as Record<string, unknown>).some(
+    medicalSummaryNeedsUnicodeFont,
+  );
+}
+
 export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
   const doc = createPdf();
   const locale = data.locale ?? "en";
   const label = (key: SummaryLabel, values?: Record<string, string | number>) =>
     summaryText(locale, key, values);
-  const FONT = data.fontBase64 ? "NotoSans" : "helvetica";
-  if (data.fontBase64) {
-    doc.addFileToVFS("NotoSans-Regular.ttf", data.fontBase64);
-    for (const style of ["normal", "bold", "italic"] as const) {
-      doc.addFont("NotoSans-Regular.ttf", FONT, style, "Identity-H");
-    }
+  const FONT = data.font?.regular ? "NotoSans" : "helvetica";
+  if (data.font?.regular) {
+    doc.addFileToVFS("NotoSans-Regular.ttf", data.font.regular);
+    doc.addFileToVFS("NotoSans-Bold.ttf", data.font.bold);
+    doc.addFileToVFS("NotoSans-Italic.ttf", data.font.italic);
+    doc.addFont("NotoSans-Regular.ttf", FONT, "normal", "Identity-H");
+    doc.addFont("NotoSans-Bold.ttf", FONT, "bold", "Identity-H");
+    doc.addFont("NotoSans-Italic.ttf", FONT, "italic", "Identity-H");
     doc.setFont(FONT);
   } else if (locale !== "en") {
     throw new Error("A Unicode font is required for translated medical summaries");

@@ -483,9 +483,7 @@ export default function EncounterWorkspacePage() {
     { patientId: appointment?.patientId ?? "" },
     { enabled: Boolean(appointment?.patientId) && (closeoutQuery.data?.linkedSoapCount ?? 0) > 0 },
   );
-  const recordsSettingsQuery = trpc.records.settings.useQuery(undefined, {
-    staleTime: 5 * 60 * 1000,
-  });
+  const recordsSettingsQuery = trpc.records.settings.useQuery();
 
   const updateStatus = trpc.appointments.updateStatus.useMutation({
     onSuccess: () => {
@@ -914,11 +912,13 @@ export default function EncounterWorkspacePage() {
               visitStateReady={visitClinicalStateReady}
               visitOpen={visitOpenForClinicalEntry}
               timeZone={taxConfigQuery.data?.timezone}
-              measurementSystem={
-                isAmbulatoryWorkspace
-                  ? ambulatoryProfile?.measurementSystem
-                  : "metric"
+              units={
+                recordsSettingsQuery.error
+                  ? null
+                  : (recordsSettingsQuery.data?.units ?? null)
               }
+              unitsLoading={recordsSettingsQuery.isLoading}
+              onRetryUnits={() => void recordsSettingsQuery.refetch()}
               bodyConditionScale={
                 isAmbulatoryWorkspace
                   ? ambulatoryProfile?.bodyConditionScale
