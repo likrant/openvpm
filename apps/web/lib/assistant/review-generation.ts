@@ -6,7 +6,7 @@ import { addModelUsage, modelUsageFromSdk } from "@/lib/ai/model-usage";
 // Only repeat generation. Never retry transport failures, locks or persistence.
 export async function reviewGeneration<T>(
   modelId: string,
-  generate: () => Promise<{ output: unknown; usage: LanguageModelUsage }>,
+  generate: (retry: boolean) => Promise<{ output: unknown; usage: LanguageModelUsage }>,
   review: (output: unknown) => T,
   retryable: (error: unknown) => boolean,
   verify: (
@@ -17,8 +17,8 @@ export async function reviewGeneration<T>(
   } | null>,
 ) {
   let usage: ReturnType<typeof modelUsageFromSdk> | undefined;
-  async function attempt() {
-    const response = await generate();
+  async function attempt(retry: boolean) {
+    const response = await generate(retry);
     const cost = modelUsageFromSdk(modelId, response.usage);
     usage = usage ? addModelUsage(usage, cost) : cost;
     const value = review(response.output);
@@ -30,7 +30,7 @@ export async function reviewGeneration<T>(
     return { value, usage };
   }
   try {
-    return await attempt();
+    return await attempt(false);
   } catch (error) {
     if (
       !(
@@ -42,7 +42,7 @@ export async function reviewGeneration<T>(
       )
     )
       throw error;
-    return attempt();
+    return attempt(true);
   }
 }
 export class EvidenceConflict extends Error {}

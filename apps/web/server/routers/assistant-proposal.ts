@@ -27,7 +27,7 @@ import { assistantModel } from "@/lib/assistant/model-policy";
 import { ASSISTANT_FILES_MAX } from "@/lib/assistant/proposal";
 import {
   TranscriptEvidenceError,
-  planSchema,
+  proposedPlanSchema,
   reviewPlan,
   transcriptLines,
 } from "@/lib/assistant/plan";
@@ -164,11 +164,11 @@ export const propose = procedure
     const abortSignal = AbortSignal.timeout(60000);
     const { value: plan, usage } = await reviewGeneration(
       modelId,
-      () =>
+      (retry) =>
         generateText({
           model: configuredModel(modelId),
-          output: Output.object({ schema: planSchema }),
-          system: planningPrompt(before.language),
+          output: Output.object({ schema: proposedPlanSchema }),
+          system: planningPrompt(before.language, retry),
           messages: [
             {
               role: "user",
@@ -177,7 +177,7 @@ export const propose = procedure
                   type: "text",
                   text: JSON.stringify({
                     message: transcriptLines(event.content ?? "").map(
-                      (line, i) => ({ ref: "#" + (i + 1), text: line.text }),
+                      (line, i) => ({ line: i + 1, text: line.text }),
                     ),
                     selected: selected + 1 || null,
                     cards: cards.map(({ kind, status }, i) => ({

@@ -1,3 +1,5 @@
+import { planningPrompt, taskRules } from "../prompts/planning";
+import { meaningRules } from "../prompts/meaning";
 import { expect, it } from "vitest";
 import { assistantResponseSchema, handwrittenExample, actionExample, navigationExample } from "../proposal";
 import { assistantPrompt } from "../prompts/assistant";
@@ -18,4 +20,10 @@ it("embeds complete validated responses and no hand-written JSON examples", () =
   }
   expect(assistantResponseSchema.safeParse({ ...actionExample, clinical: undefined }).success).toBe(false);
   expect(evidenceExample).toContain(JSON.stringify(sourcedNote.parse(sourcedExample)));
+});
+
+it("shares task semantics and distinguishes regeneration from initial planning", () => {
+  expect(meaningRules).toContain(taskRules);
+  expect(planningPrompt("it")).toContain(taskRules);
+  expect(planningPrompt("it", true)).not.toEqual(planningPrompt("it"));
 });
