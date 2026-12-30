@@ -71,7 +71,8 @@ export default function MigrationArchivePage() {
   const tr = useTranslations("migrationArchive");
   const formatCurrency = useCurrencyFormatter();
   const { data: session } = useSession();
-  const sections = getSectionsLabels(tr).filter(
+  const allSections = getSectionsLabels(tr);
+  const sections = allSections.filter(
     ({ id }) => id !== "labs" || session?.user?.role !== "front_desk",
   );
   const [section, setSection] = useState<ArchiveSection>("contacts");
@@ -96,7 +97,7 @@ export default function MigrationArchivePage() {
     setSelectedId(null);
   }, [section, query]);
 
-  const activeSection = SECTIONS.find((item) => item.id === section)!;
+  const activeSection = allSections.find((item) => item.id === section)!;
   const totalPages = Math.max(
     1,
     Math.ceil((list.data?.total ?? 0) / PAGE_SIZE),

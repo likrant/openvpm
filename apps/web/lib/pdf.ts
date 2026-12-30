@@ -547,9 +547,12 @@ export async function loadMedicalSummaryFont(): Promise<MedicalSummaryFonts | nu
   }
 }
 
+const BUILT_IN_FONT_LACKS =
+  /[^\t\n\r\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/u;
+
 /** Whether any value that will be written to a summary needs the Unicode font. */
 export function medicalSummaryNeedsUnicodeFont(value: unknown): boolean {
-  if (typeof value === "string") return builtInFontLacks(value);
+  if (typeof value === "string") return BUILT_IN_FONT_LACKS.test(value);
   if (Array.isArray(value)) return value.some(medicalSummaryNeedsUnicodeFont);
   if (!value || typeof value !== "object") return false;
   return Object.values(value as Record<string, unknown>).some(

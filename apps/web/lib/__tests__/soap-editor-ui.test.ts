@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createTranslator } from "next-intl";
 import en from "@/messages/en.json";
 import { readEnglishSource } from "@/i18n/read-english-source";
