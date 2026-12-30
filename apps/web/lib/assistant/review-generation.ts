@@ -1,3 +1,5 @@
+import { NoObjectGeneratedError, NoOutputGeneratedError } from "ai";
+import { ZodError } from "zod";
 import type { LanguageModelUsage } from "ai";
 import { addModelUsage, modelUsageFromSdk } from "@/lib/ai/model-usage";
 
@@ -7,7 +9,12 @@ export async function reviewGeneration<T>(
   generate: () => Promise<{ output: unknown; usage: LanguageModelUsage }>,
   review: (output: unknown) => T,
   retryable: (error: unknown) => boolean,
-  verify: (value: T) => Promise<{ supported: boolean[]; usage: ReturnType<typeof modelUsageFromSdk> }>,
+  verify: (
+    value: T,
+  ) => Promise<{
+    supported: boolean[];
+    usage: ReturnType<typeof modelUsageFromSdk>;
+  } | null>,
 ) {
   let usage: ReturnType<typeof modelUsageFromSdk> | undefined;
   async function attempt() {
@@ -16,14 +23,25 @@ export async function reviewGeneration<T>(
     usage = usage ? addModelUsage(usage, cost) : cost;
     const value = review(response.output);
     const audit = await verify(value);
+    if (!audit) return { value, usage };
     usage = addModelUsage(usage, audit.usage);
-    if (!audit.supported.length || !audit.supported.every(Boolean)) throw new EvidenceConflict();
+    if (!audit.supported.length || !audit.supported.every(Boolean))
+      throw new EvidenceConflict();
     return { value, usage };
   }
   try {
     return await attempt();
   } catch (error) {
-    if (!(error instanceof EvidenceConflict) && !retryable(error)) throw error;
+    if (
+      !(
+        error instanceof EvidenceConflict ||
+        error instanceof ZodError ||
+        retryable(error) ||
+        NoObjectGeneratedError.isInstance(error) ||
+        NoOutputGeneratedError.isInstance(error)
+      )
+    )
+      throw error;
     return attempt();
   }
 }

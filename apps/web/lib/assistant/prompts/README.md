@@ -18,3 +18,5 @@ Only fork additions live here. Upstream Scribe templates stay in place. Model ro
 For chat, define examples alongside the response schema in proposal.ts. The prompt serializes one complete, parsed response for the active context. The same schema constrains generation and parses the result. Stored proposals remain readable when older chats lack navigation or clinical actions. Never maintain a second JSON body in prompt text.
 
 Run the prompt-contracts test and TypeScript checks after changing a response field. The model policy uses AI_DOCUMENT_MODEL for document conversations and AI_COMMAND_MODEL for ordinary commands. Scribe audio remains independent.
+
+The model interprets intent, corrections, measurements and clinical meaning. The server validates types, source references, permissions and operation state. A failed structural or semantic review of a plan, clinical action, note, correction or summary allows one regeneration before returning an error. Chart comparisons in the clinician review UI never route a command. Never add vocabulary or transcript matching to route commands.

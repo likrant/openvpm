@@ -1,6 +1,10 @@
-import { measurements, sourceSentences as transcriptSpans } from "../assistant/clinical-context";
+import { sourceSentences as transcriptSpans } from "../assistant/clinical-context";
 import { z } from "zod";
-import { soapDraftSchema, SOAP_DRAFT_EXAMPLE, SoapDraftUnavailableError } from "@/lib/ai/soap-draft";
+import {
+  soapDraftSchema,
+  SOAP_DRAFT_EXAMPLE,
+  SoapDraftUnavailableError,
+} from "@/lib/ai/soap-draft";
 
 export { transcriptSpans };
 export const sourcedNote = z
@@ -11,93 +15,35 @@ export const sourcedNote = z
         z
           .object({
             section: soapDraftSchema.keyof(),
-            quote: z.union([z.number().int().positive(), z.string().trim().min(1).max(2000)]),
+            quote: z.number().int().positive(),
           })
           .strict(),
       )
       .max(80),
   })
   .strict();
-// Generation uses only sentence numbers. The reader also supports older responses.
-export const numberedNote = sourcedNote.extend({
-  evidence: sourcedNote.shape.evidence.element.extend({ quote: z.number().int().positive() }).array().max(80),
-});
 export const sourcedExample = {
   note: SOAP_DRAFT_EXAMPLE,
-  evidence: soapDraftSchema.keyof().options.map((section) => ({ section, quote: 1 })),
+  evidence: soapDraftSchema
+    .keyof()
+    .options.map((section) => ({ section, quote: 1 })),
 } satisfies z.infer<typeof sourcedNote>;
 
-const normalize = (text: string) =>
-  text
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/[’ʼ]/g, "'")
-    .replace(/(\d),(\d)/g, "$1.$2")
-    .replace(/\s+/g, " ")
-    .trim();
-// Language-independent checks complement the mandatory full-source semantic review.
-export function checkSource(text: string, source: string) {
-  const given = measurements(source);
-  for (const claim of measurements(text)) {
-    if (!given.some((m) => m.unit === claim.unit && m.value === claim.value))
-      throw new SoapDraftUnavailableError();
-  }
-}
-
-// A reviewer must resolve competing values even when the generator and verifier agree.
-export function flagCompetingMeasurements(note: z.infer<typeof soapDraftSchema>, transcript: string) {
-  const cited = measurements(Object.values(note).join(" "));
-  const groups = new Map<string, Map<number, string>>();
-  for (const { raw, value, unit } of measurements(transcript)) {
-    if (!cited.some((m) => m.unit === unit)) continue;
-    const values = groups.get(unit) ?? new Map<number, string>();
-    values.set(value, raw);
-    groups.set(unit, values);
-  }
-  const flags = [...groups.values()]
-    .filter((g) => g.size > 1)
-    .map((g) => "[confirm] " + [...g.values()].join(" / "));
-  if (!flags.length) return note;
-  const result = soapDraftSchema.safeParse({
-    ...note,
-    objective: [...flags, note.objective].filter(Boolean).join("\n"),
-  });
-  if (!result.success) throw new SoapDraftUnavailableError();
-  return result.data;
-}
-
+/** Bind evidence to existing line numbers. Only the model judges its meaning. */
 export function reviewNote(raw: unknown, transcript: string) {
   const parsed = sourcedNote.safeParse(raw);
   if (!parsed.success) throw new SoapDraftUnavailableError();
-  const { note } = parsed.data;
-  const spans = transcriptSpans(transcript);
-  const evidence = parsed.data.evidence.map((item) => {
-    // A provider can echo a numbered line verbatim. Validate both parts
-    // against the same immutable sentence before accepting that citation.
-    const ref = /^(?:\[(\d+)\](?:\s+([\s\S]+))?|(\d+))$/u.exec(String(item.quote));
-    const quote = ref ? spans[Number(ref[1] ?? ref[3]) - 1] : String(item.quote);
-    if (!quote || (ref?.[2] && normalize(ref[2]) !== normalize(quote))) {
-      throw new SoapDraftUnavailableError();
-    }
-    return { section: item.section, quote };
-  });
-  const source = normalize(transcript);
-  const words = (value: string) =>
-    normalize(value)
-      .replace(/[.,;:!?](?=\s|$)/gu, "")
-      .trim();
+  const { note, evidence } = parsed.data;
+  const count = transcriptSpans(transcript).length;
+  const filled = soapDraftSchema
+    .keyof()
+    .options.filter((section) => note[section].trim());
   if (
-    !Object.values(note).some((s) => s.trim()) ||
-    evidence.some((item) => !words(item.quote) || !words(source).includes(words(item.quote)))
-  )
+    !filled.length ||
+    evidence.some((item) => item.quote > count) ||
+    filled.some((section) => !evidence.some((item) => item.section === section))
+  ) {
     throw new SoapDraftUnavailableError();
-  for (const section of soapDraftSchema.keyof().options) {
-    if (!note[section].trim()) continue;
-    const quotes = evidence.filter((item) => item.section === section);
-    if (!quotes.length) throw new SoapDraftUnavailableError();
-    checkSource(note[section], quotes.map((item) => item.quote).join(". "));
   }
-  return note;
+  return parsed.data;
 }
-
-export { sourceRules } from "../assistant/prompts/clinical-safety";

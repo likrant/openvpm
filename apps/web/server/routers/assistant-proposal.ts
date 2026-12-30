@@ -31,7 +31,6 @@ import {
   reviewPlan,
   transcriptLines,
 } from "@/lib/assistant/plan";
-import { workspacePayload } from "@/lib/assistant/workspace";
 import { planningPrompt } from "@/lib/assistant/prompts/planning";
 import { randomUUID } from "node:crypto";
 import {
@@ -195,15 +194,10 @@ export const propose = procedure
           providerOptions: thinkingProviderOptions(modelId, "low"),
           maxOutputTokens: 8192,
           abortSignal,
-        }).catch(() => {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Planning failed.",
-          });
         }),
       (output) =>
         reviewPlan(
-          workspacePayload(planSchema, output),
+          output,
           { id: event.id, text: event.content ?? "", attachments },
           cards,
           before.dependencies,

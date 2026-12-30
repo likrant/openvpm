@@ -11,17 +11,14 @@ const command = {
   patient: { name: null, breed: null, color: null, microchipNumber: null, dob: null },
 };
 describe("voice command boundaries", () => {
-  it("never derives a date of birth from age or the visit date", () => {
+  it("requires a verified date of birth", () => {
     const fill = {
       ...command,
       kind: "patient_new" as const,
       patient: { ...command.patient, dob: "2024-01-02" },
     };
-    const date = (text: string, verified = false) =>
-      authorizeVoiceCommand(fill, "admin", "other", false, text, verified)?.patient.dob;
-    expect(date("Two years old")).toBeNull();
-    expect(date("Прийом 2024-01-02")).toBeNull();
-    expect(date("Дата народження: 2024-01-02", true)).toBe("2024-01-02");
+    expect(authorizeVoiceCommand(fill, "admin", "other", false)?.patient.dob).toBeNull();
+    expect(authorizeVoiceCommand(fill, "admin", "other", false, true)?.patient.dob).toBe("2024-01-02");
   });
   it("only accepts supported actions and patient filters", () => {
     expect(voiceCommandSchema.parse(command).query).toBe("Джек");
@@ -87,19 +84,12 @@ describe("clinical record navigation", () => {
   };
   it("only permits the allowlisted form and blocks document-triggered navigation", () => {
     const request = voiceCommandSchema.parse({ ...command, kind: "record_new", record });
-    for (const text of [
-      "УЗД не провели.",
-      "Ultrasound was not performed.",
-      "Не давати Example",
-      "If worse give Example",
-    ]) {
-      expect(authorizeVoiceCommand(request, "veterinarian", "other", false, text)).toBeNull();
-      expect(
-        authorizeVoiceCommand({ ...request, kind: "record_fill" }, "veterinarian", "records", false, text),
-      ).toBeNull();
-    }
+    expect(authorizeVoiceCommand(request, "veterinarian", "other", false)).toBeNull();
     expect(
-      authorizeVoiceCommand(request, "veterinarian", "other", false, "Example", true)?.record?.name,
+      authorizeVoiceCommand({ ...request, kind: "record_fill" }, "veterinarian", "records", false),
+    ).toBeNull();
+    expect(
+      authorizeVoiceCommand(request, "veterinarian", "other", false, true)?.record?.name,
     ).toBe("Example");
     expect(authorizeVoiceCommand(request, "veterinarian", "other", true)).toBeNull();
     expect(
@@ -111,7 +101,6 @@ describe("clinical record navigation", () => {
         "veterinarian",
         "records",
         false,
-        "Example",
         true,
       )?.kind,
     ).toBe("record_fill");
