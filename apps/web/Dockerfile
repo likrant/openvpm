@@ -11,7 +11,7 @@ COPY packages/api/package.json packages/api/package.json
 COPY packages/config/package.json packages/config/package.json
 COPY packages/email/package.json packages/email/package.json
 COPY apps/docs/package.json apps/docs/package.json
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --prod=false
 
 # --- Build ---
 FROM base AS builder
