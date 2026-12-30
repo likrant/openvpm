@@ -1804,7 +1804,7 @@ function VisitCloseout({
           current.closeout.amendmentDraft || current.closeout.status !== closeout.status) {
         toast.error(tr("dischargeInstructionsCouldNotBeGenerated")); return;
       }
-      const { ownerInstructionsPdf, loadMedicalSummaryFont } = await import("@/lib/pdf");
+      const { ownerInstructionsPdf, loadRegularPdfFont } = await import("@/lib/pdf");
       const followUpDate = closeout?.followUpScheduledAt
         ? new Date(closeout.followUpScheduledAt).toLocaleDateString(pdfLocale, {
             year: "numeric",
@@ -1839,7 +1839,7 @@ function VisitCloseout({
         instructions,
         followUpDate,
         emergencyNotes: closeout?.warningSigns ?? undefined,
-      }, pdfLocale, await loadMedicalSummaryFont());
+      }, pdfLocale, await loadRegularPdfFont());
       setPdfUrl(URL.createObjectURL(pdf.output("blob")));
     } catch {
       toast.error(tr("dischargeInstructionsCouldNotBeGenerated"));
