@@ -570,7 +570,7 @@ export const authRouter = createRouter({
       let verificationRequired = false;
       let verificationUrl: string | undefined;
       let verificationDispatch:
-        | { to: string; name: string; verifyUrl: string }
+        | { to: string; verifyUrl: string }
         | undefined;
       if (hostedBilling) {
         verificationRequired = true;
@@ -584,7 +584,6 @@ export const authRouter = createRouter({
           verificationUrl = `${appBaseUrl()}/verify-email?token=${token}`;
           verificationDispatch = {
             to: user.email,
-            name: user.name,
             verifyUrl: verificationUrl,
           };
         } catch {
@@ -704,7 +703,6 @@ export const authRouter = createRouter({
       .select({
         id: users.id,
         email: users.email,
-        name: users.name,
         emailVerifiedAt: users.emailVerifiedAt,
       })
       .from(users)
@@ -769,7 +767,6 @@ export const authRouter = createRouter({
           userId: user.id,
           source: "authenticated_resend",
           to: user.email,
-          name: user.name,
           verifyUrl: `${appBaseUrl()}/verify-email?token=${token}`,
           db: rootDb,
         });
@@ -838,7 +835,7 @@ export const authRouter = createRouter({
       }
 
       const [user] = await ctx.db
-        .select({ id: users.id, email: users.email, name: users.name })
+        .select({ id: users.id, email: users.email })
         .from(users)
         .where(and(eq(users.email, email), isNull(users.deletedAt)))
         .limit(1);
@@ -853,7 +850,6 @@ export const authRouter = createRouter({
           });
           await sendPasswordResetEmail({
             to: user.email,
-            name: user.name,
             resetUrl: `${appBaseUrl()}/reset-password?token=${token}`,
           });
         } catch (err) {

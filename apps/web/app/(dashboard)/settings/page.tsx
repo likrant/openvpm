@@ -53,6 +53,7 @@ import { ProviderHours } from "@/components/settings/provider-hours";
 import { MigrationHelpRequest } from "@/components/onboarding/migration-help-request";
 import { ServicesTab } from "@/components/settings/services-tab";
 import { AmbulatoryWorkspaceSettingsCard } from "@/components/settings/ambulatory-workspace-settings";
+import { ClinicUnitsSettingsCard } from "@/components/settings/clinic-units-settings";
 import {
   TemplateCatalogPicker,
   type TemplateCatalogItem,
@@ -1026,6 +1027,8 @@ function PracticeInfoTab() {
             </div>
           )}
         </div>
+
+        <ClinicUnitsSettingsCard settings={practice.settings} />
 
         <AmbulatoryWorkspaceSettingsCard
           settings={practice.settings}
@@ -2231,7 +2234,7 @@ function StaffTab() {
   const inviteMutation = trpc.settings.inviteStaff.useMutation({
     onSuccess: (res) => {
       utils.settings.listUsers.invalidate();
-      setInviteForm({ email: "", name: "", role: "front_desk" });
+      setInviteForm({ email: "", name: "", role: null });
       setInviteUrl(res.inviteUrl ?? null);
       toast.success(tr("inviteSent"));
     },
@@ -2244,13 +2247,22 @@ function StaffTab() {
   const [inviteForm, setInviteForm] = useState({
     email: "",
     name: "",
-    role: "front_desk" as
+    role: null as
       | "admin"
       | "veterinarian"
       | "technician"
       | "front_desk"
-      | "viewer",
+      | "viewer"
+      | null,
   });
+  // Until one is picked, inviting someone again starts from the role they have.
+  const inviteRole =
+    inviteForm.role ??
+    staffList?.find(
+      (member) =>
+        member.email.toLowerCase() === inviteForm.email.trim().toLowerCase(),
+    )?.role ??
+    "front_desk";
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
 
   const [showAdd, setShowAdd] = useState(false);
@@ -2397,7 +2409,7 @@ function StaffTab() {
             />
             <select
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              value={inviteForm.role}
+              value={inviteRole}
               onChange={(e) =>
                 setInviteForm({
                   ...inviteForm,
@@ -2422,7 +2434,7 @@ function StaffTab() {
                 inviteMutation.mutate({
                   email: inviteForm.email,
                   name: inviteForm.name || undefined,
-                  role: inviteForm.role,
+                  role: inviteRole,
                 })
               }
             >

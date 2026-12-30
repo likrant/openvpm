@@ -10,9 +10,14 @@ import {
   dateTimeLocalInputUtcInstant,
   formatDateTimeLocalInputForTimeZone,
 } from "@/lib/date-input";
-import { type MeasurementSystem } from "@/lib/ambulatory-workspace";
+import {
+  weightEntryBounds,
+  weightEntryHint,
+  type WeightUnit,
+} from "@/lib/clinic-units";
 import {
   correctedWeightKilograms,
+  isUnchangedWeight,
   weightDisplayInput,
 } from "@/lib/records/weight-display";
 import {
@@ -29,19 +34,21 @@ export function WeightCorrectionDialog({
   patientId,
   weight,
   timeZone,
-  measurementSystem,
+  weightUnit,
   onSaved,
 }: {
   patientId: string;
   weight: { id: string; weightKg: string; recordedAt: Date | string };
   timeZone?: string | null;
-  measurementSystem: MeasurementSystem;
+  weightUnit: WeightUnit;
   onSaved: () => void;
 }) {
   const tr = useTranslations("recordsWeightCorrectionDialog");
   const [open, setOpen] = useState(false);
-  const [weightKg, setWeightKg] = useState(
-    weightDisplayInput(weight.weightKg, measurementSystem),
+  // Fixed when the dialog opens, so a settings refresh cannot relabel an edit.
+  const [entryUnit, setEntryUnit] = useState(weightUnit);
+  const [weightInput, setWeightInput] = useState(
+    weightDisplayInput(weight.weightKg, weightUnit),
   );
   const [measuredAt, setMeasuredAt] = useState("");
   const [reason, setReason] = useState("");
@@ -60,12 +67,26 @@ export function WeightCorrectionDialog({
       : dateTimeLocalInputUtcInstant(measuredAt, timeZone)
     : null;
   const canonicalWeightKg = correctedWeightKilograms(
-    weightKg,
+    weightInput,
     weight.weightKg,
-    measurementSystem,
+    entryUnit,
   );
+  // The saved weight may not fit the limits for new entries in this unit, and
+  // the browser must not block correcting only its date.
+  const weightLimits = isUnchangedWeight(
+    weightInput,
+    weight.weightKg,
+    entryUnit,
+  )
+    ? { step: "any" }
+    : weightEntryBounds(
+        entryUnit,
+        PATIENT_WEIGHT_MIN_KG,
+        PATIENT_WEIGHT_MAX_KG,
+      );
+  const weightValid = isPatientWeightInputValid(canonicalWeightKg);
   const valid =
-    isPatientWeightInputValid(canonicalWeightKg) &&
+    weightValid &&
     instant &&
     instant.getTime() <= Date.now() &&
     reason.trim().length >= CLINICAL_CORRECTION_REASON_MIN_LENGTH;
@@ -76,7 +97,8 @@ export function WeightCorrectionDialog({
         size="sm"
         disabled={!timeZone}
         onClick={() => {
-          setWeightKg(weightDisplayInput(weight.weightKg, measurementSystem));
+          setEntryUnit(weightUnit);
+          setWeightInput(weightDisplayInput(weight.weightKg, weightUnit));
           setMeasuredAt(
             formatDateTimeLocalInputForTimeZone(weight.recordedAt, timeZone),
           );
@@ -118,23 +140,28 @@ export function WeightCorrectionDialog({
               }}
             >
               <label className="block text-sm font-medium">
-                {tr("correctedWeight", { unit: measurementSystem === "us_customary" ? tr("lb") : tr("kg") })}
+                {tr("correctedWeight", { unit: entryUnit })}
                 <input
                   className="mt-1 w-full rounded-md border bg-background p-2"
                   type="number"
-                  min={weightDisplayInput(
-                    String(PATIENT_WEIGHT_MIN_KG),
-                    measurementSystem,
-                  )}
-                  max={weightDisplayInput(
-                    String(PATIENT_WEIGHT_MAX_KG),
-                    measurementSystem,
-                  )}
-                  step="0.001"
+                  {...weightLimits}
                   required
-                  value={weightKg}
-                  onChange={(event) => setWeightKg(event.target.value)}
+                  value={weightInput}
+                  aria-invalid={!weightValid}
+                  onChange={(event) => setWeightInput(event.target.value)}
                 />
+                {weightValid ? null : (
+                  <span
+                    className="mt-1 block text-xs font-normal text-destructive"
+                    role="alert"
+                  >
+                    {weightEntryHint(
+                      entryUnit,
+                      PATIENT_WEIGHT_MIN_KG,
+                      PATIENT_WEIGHT_MAX_KG,
+                    )}
+                  </span>
+                )}
               </label>
               <label className="block text-sm font-medium">
                 {timeZone ? tr("measuredAt", { timeZone }) : tr("measurementTime")}
