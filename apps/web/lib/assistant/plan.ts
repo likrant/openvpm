@@ -56,7 +56,7 @@ export const example = {
       target: null,
       kind: "patient.find",
       title: "Find patient",
-      evidence: [{ name: "name", quote: "Sample", file: null, page: null }],
+      evidence: [{ name: "name", quote: "#1", file: null, page: null }],
       uncertainty: [],
     },
   ],
@@ -81,10 +81,10 @@ const editable = new Set([
 
 export function transcriptLines(text: string) {
   const lines: { start: number; text: string }[] = [];
-  let cursor=0;
-  for (let rest of sourceSentences(text)){
-    let start=text.indexOf(rest,cursor);
-    cursor=start+rest.length;
+  let cursor = 0;
+  for (let rest of sourceSentences(text)) {
+    let start = text.indexOf(rest, cursor);
+    cursor = start + rest.length;
     while (rest) {
       const boundary =
         rest.length > quoteLimit ? rest.lastIndexOf(" ", quoteLimit) : -1;
@@ -115,7 +115,7 @@ export function reviewPlan(
     const target =
       change.target === null ? undefined : cards[change.target - 1];
     if (change.action === "add") {
-      if (change.target !== null) throw Error("Unexpected target");
+      if (change.target !== null) throw new TranscriptEvidenceError("Unexpected target");
     } else {
       if (
         !target ||
@@ -124,20 +124,17 @@ export function reviewPlan(
         !editable.has(target.status) ||
         touched.has(target.id)
       )
-        throw Error("Select a single editable task");
+        throw new TranscriptEvidenceError("Select a single editable task");
       touched.add(target.id);
     }
     const sources = change.evidence.map((source) => {
       if (source.file === null) {
         const ref = /^#([1-9]\d*)$/.exec(source.quote);
         const line = ref ? lines[Number(ref[1]) - 1] : undefined;
-        if (ref && !line) throw new TranscriptEvidenceError("Invalid transcript reference");
-        const start = line?.start ?? message.text.indexOf(source.quote);
-        if (!line && start !== message.text.lastIndexOf(source.quote))
-          throw new TranscriptEvidenceError("Ambiguous transcript evidence");
-        if (line) source.quote = line.text;
-        if (start < 0 || source.page !== null)
+        if (!line || source.page !== null)
           throw new TranscriptEvidenceError("Missing transcript evidence");
+        const { start } = line;
+        source.quote = line.text;
         return {
           eventId: message.id,
           artifactId: null,
@@ -152,7 +149,7 @@ export function reviewPlan(
         !artifact ||
         (artifact.mimeType === "application/pdf" && source.page === null)
       )
-        throw Error("Missing file evidence");
+        throw new TranscriptEvidenceError("Missing file evidence");
       return {
         eventId: message.id,
         artifactId: artifact.id,
@@ -163,9 +160,9 @@ export function reviewPlan(
     const files = new Set(
       sources.flatMap((s) => (s.artifactId ? [s.artifactId] : [])),
     );
-    if (files.size > 1) throw Error("Separate document identities");
+    if (files.size > 1) throw new TranscriptEvidenceError("Separate document identities");
     if (change.action !== "add" && !sources.some((s) => !s.artifactId))
-      throw Error("Correction needs a user instruction");
+      throw new TranscriptEvidenceError("Correction needs a user instruction");
     const descendants = target ? affectedTasks(target.id, edges) : [];
     const invalidated = cards
       .filter((c) => editable.has(c.status) && descendants.includes(c.id))

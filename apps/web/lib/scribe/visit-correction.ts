@@ -1,12 +1,22 @@
 import { auditMeaning } from "../assistant/meaning";
 import { correctionPrompt, ownerPrompt } from "../assistant/prompts";
-import { checkSource } from "./source-review";
+import {
+  EvidenceConflict,
+  reviewGeneration,
+} from "../assistant/review-generation";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { configuredModel, configuredModelId, thinkingProviderOptions } from "@/lib/agent/runner";
-import { addModelUsage, modelUsageFromSdk } from "@/lib/ai/model-usage";
+import {
+  configuredModel,
+  configuredModelId,
+  thinkingProviderOptions,
+} from "@/lib/agent/runner";
 import { SOAP_SECTION_MAX_LENGTH } from "@/lib/records/soap-content";
-import { soapDraftSchema, type ModelUsageOptions, type SoapDraft } from "@/lib/ai/soap-draft";
+import {
+  soapDraftSchema,
+  type ModelUsageOptions,
+  type SoapDraft,
+} from "@/lib/ai/soap-draft";
 import { type ScribeLanguage } from "./language";
 
 /** One contract provides runtime validation, the inferred type and the prompt example. */
@@ -33,11 +43,14 @@ export const VISIT_CORRECTION_EXAMPLE = {
 
 export function validateCorrection(value: unknown): VisitCorrection {
   const parsed = visitCorrectionSchema.parse(value);
-  if (new Set(parsed.changes.map((change) => change.section)).size !== parsed.changes.length) {
-    throw new Error("Duplicate sections in proposed correction");
+  if (
+    new Set(parsed.changes.map((change) => change.section)).size !==
+    parsed.changes.length
+  ) {
+    throw new EvidenceConflict("Duplicate sections in proposed correction");
   }
   if (parsed.question.trim() && parsed.changes.length) {
-    throw new Error("A clarification cannot be combined with edits");
+    throw new EvidenceConflict("A clarification cannot be combined with edits");
   }
   return parsed;
 }
@@ -51,28 +64,42 @@ export async function proposeVisitCorrection(
   options: ModelUsageOptions = {},
 ): Promise<VisitCorrection> {
   const modelId = configuredModelId();
-  const result = await generateText({
-    model: configuredModel(),
-    output: Output.object({ schema: visitCorrectionSchema }),
-    system: correctionPrompt(input.language, visitCorrectionSchema.parse(VISIT_CORRECTION_EXAMPLE)),
-    prompt: JSON.stringify({ note: input.note, clinicianCorrection: input.instruction }),
-    maxOutputTokens: 4096,
-    abortSignal: AbortSignal.timeout(60_000),
-    providerOptions: thinkingProviderOptions(modelId, "low"),
-  });
-  const correction = validateCorrection(result.output);
-  if (!correction.changes.length) {
-    options.onUsage?.(modelUsageFromSdk(modelId, result.usage));
-    return correction;
-  }
-  const audit = await auditMeaning(
-    "note",
-    JSON.stringify({ original: input.note, correction: input.instruction }),
-    correction.changes,
+  const abortSignal = AbortSignal.timeout(60_000);
+  const { value, usage } = await reviewGeneration(
+    modelId,
+    () =>
+      generateText({
+        model: configuredModel(),
+        output: Output.object({ schema: visitCorrectionSchema }),
+        system: correctionPrompt(
+          input.language,
+          visitCorrectionSchema.parse(VISIT_CORRECTION_EXAMPLE),
+        ),
+        prompt: JSON.stringify({
+          note: input.note,
+          clinicianCorrection: input.instruction,
+        }),
+        maxOutputTokens: 4096,
+        abortSignal,
+        providerOptions: thinkingProviderOptions(modelId, "low"),
+      }),
+    (output) => validateCorrection(output),
+    () => false,
+    async (value) =>
+      value.changes.length
+        ? auditMeaning(
+            "note",
+            JSON.stringify({
+              original: input.note,
+              correction: input.instruction,
+            }),
+            value.changes,
+            abortSignal,
+          )
+        : null,
   );
-  options.onUsage?.(addModelUsage(modelUsageFromSdk(modelId, result.usage), audit.usage));
-  if (!audit.supported.every(Boolean)) throw Error("Unsupported correction");
-  return correction;
+  options.onUsage?.(usage);
+  return value;
 }
 
 /** Shared contract for the provider output, runtime validation and prompt example. */
@@ -94,19 +121,26 @@ export async function proposeOwnerSummary(
   options: ModelUsageOptions = {},
 ): Promise<OwnerSummary> {
   const modelId = configuredModelId();
-  const result = await generateText({
-    model: configuredModel(),
-    output: Output.object({ schema: ownerSummarySchema }),
-    system: ownerPrompt(language, ownerSummarySchema.parse(OWNER_SUMMARY_EXAMPLE)),
-    prompt: JSON.stringify({ plan }),
-    maxOutputTokens: 4096,
-    abortSignal: AbortSignal.timeout(60_000),
-    providerOptions: thinkingProviderOptions(modelId, "low"),
-  });
-  const summary = ownerSummarySchema.parse(result.output);
-  checkSource(summary.text, plan);
-  const audit = await auditMeaning("summary", plan, [summary]);
-  options.onUsage?.(addModelUsage(modelUsageFromSdk(modelId, result.usage), audit.usage));
-  if (!audit.supported[0]) throw Error("Unsupported summary");
-  return summary;
+  const abortSignal = AbortSignal.timeout(60_000);
+  const { value, usage } = await reviewGeneration(
+    modelId,
+    () =>
+      generateText({
+        model: configuredModel(),
+        output: Output.object({ schema: ownerSummarySchema }),
+        system: ownerPrompt(
+          language,
+          ownerSummarySchema.parse(OWNER_SUMMARY_EXAMPLE),
+        ),
+        prompt: JSON.stringify({ plan }),
+        maxOutputTokens: 4096,
+        abortSignal,
+        providerOptions: thinkingProviderOptions(modelId, "low"),
+      }),
+    (output) => ownerSummarySchema.parse(output),
+    () => false,
+    async (value) => auditMeaning("summary", plan, [value], abortSignal),
+  );
+  options.onUsage?.(usage);
+  return value;
 }

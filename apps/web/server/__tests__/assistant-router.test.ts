@@ -75,8 +75,18 @@ describe("assistant server authorization", () => {
     expect(mocks.generate).toHaveBeenCalledTimes(1);
     expect((await caller("admin").prepare(input)).capability).toBe("preview_only");
   });
-  it("rejects malformed or forged model output", async () => {
+  it("only returns the regenerated proposal after invalid output", async () => {
+    mocks.generate.mockResolvedValueOnce({ output: { ...output, execute: true }, usage: {} });
+    const result = await caller("admin").prepare(input);
+    expect(mocks.generate).toHaveBeenCalledTimes(2);
+    expect(result.proposal).not.toHaveProperty("execute");
+    expect(mocks.audit).toHaveBeenCalledOnce();
+  });
+  it("rejects repeated malformed or forged model output without recording a draft", async () => {
+    mocks.generate.mockResolvedValueOnce({ output: { ...output, execute: true }, usage: {} });
     mocks.generate.mockResolvedValueOnce({ output: { ...output, execute: true }, usage: {} });
     await expect(caller("admin").prepare(input)).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    expect(mocks.generate).toHaveBeenCalledTimes(2);
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
 });
