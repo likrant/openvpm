@@ -6,12 +6,18 @@ import { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { PATIENT_SPECIES } from "@/lib/patients/species";
 import type { Command } from "@/server/assistant-action-handlers";
-import { canConfirm, type Card, type Preview } from "./model";
+import {
+  canConfirm,
+  searchQueries,
+  type Card,
+  type Preview,
+} from "./model";
 import type { Workspace } from "./use-workspace";
 import { useSchedule } from "./use-schedule";
 
 export function useReview(m: Workspace, card: Card) {
-  const [open, setOpen] = useState(false),
+  const lookup = card.kind === "client.find" || card.kind === "patient.find";
+  const [open, setOpen] = useState(lookup),
     [ack, setAck] = useState(false);
   const patientSearch =
     clinicalKind(card.kind) ||
@@ -24,8 +30,9 @@ export function useReview(m: Workspace, card: Card) {
       ? card.clientId
       : null;
   const boundPatient = patientSearch ? card.patientId : null;
+  const [variants] = useState(() => lookup ? searchQueries(card.input) : []);
   const [chosen, setSelection] = useState(""),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(variants[0] ?? "");
   const selection = boundOwner ?? boundPatient ?? chosen;
   const defaults = m.query.data?.defaults;
   const suggestion = patientSearch ? defaults?.patientId : defaults?.clientId;
@@ -55,6 +62,10 @@ export function useReview(m: Workspace, card: Card) {
     breed: "",
   });
   const search = trpc.assistantRegistration.search.useMutation();
+  const { mutate } = search;
+  useEffect(() => {
+    if (variants.length) mutate({ queries: variants });
+  }, [variants, mutate]);
   const stage = trpc.assistantActions.preview.useMutation(),
     confirm = trpc.assistantActions.confirm.useMutation();
   const ref = {
@@ -170,6 +181,11 @@ export function useReview(m: Workspace, card: Card) {
       setPreview(undefined);
       setOpen(false);
       setAck(false);
+      if (
+        preview.command.kind === "appointment.create" ||
+        preview.command.kind === "appointment.start"
+      )
+        await utils.appointments.invalidate();
       if (isClinical(preview.command))
         await Promise.all([
           utils.records.invalidate(),
@@ -221,7 +237,22 @@ export function useReview(m: Workspace, card: Card) {
       setSelection("");
       search.reset();
     },
-    search: () => search.mutate({ query }),
+    lookup,
+    choose: (id: string) => {
+      const command: Command = patientSearch
+        ? { kind: "patient.find", patientId: id }
+        : { kind: "client.find", clientId: id };
+      void m.run(async () => {
+        const check = await stage.mutateAsync({
+          ...ref, command, expectedStatus: card.status,
+          threadRevision: m.query.data?.revision,
+        });
+        await confirm.mutateAsync({
+          ...check.ticket, reviewed: true, acknowledgeMatches: false,
+        });
+      });
+    },
+    search: () => mutate({ query }),
     results: search.data,
     searching: search.isPending,
     failed: search.isError,

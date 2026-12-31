@@ -319,7 +319,7 @@ async function reviseCards(
                   ? "needs_input"
                   : "draft",
               title: replace.title,
-              input: { evidence: replace.evidence },
+              input: { evidence: replace.evidence, searchQueries: replace.searchQueries },
               validation: {
                 uncertainty: replace.uncertainty,
                 identityReviewRequired: replace.identityReviewRequired,

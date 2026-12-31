@@ -196,12 +196,10 @@ export function TaskCard({
           {!supported.includes(card.kind) && (
             <p className="text-muted-foreground">{w("unsupported")}</p>
           )}
-          {canPreview && <Review m={m} card={card} />}
+          {canPreview && <Review key={card.revision} m={m} card={card} />}
           {canPreview &&
             [
-              "client.find",
               "client.create",
-              "patient.find",
               "patient.create",
             ].includes(card.kind) && (
               <button
@@ -209,13 +207,7 @@ export function TaskCard({
                 onClick={() => m.decision(card, "switchRegistration")}
               >
                 {t(
-                  card.kind === "client.find"
-                    ? "regCreateClient"
-                    : card.kind === "client.create"
-                      ? "regUseClient"
-                      : card.kind === "patient.find"
-                        ? "regCreatePatient"
-                        : "regUsePatient",
+                  card.kind === "client.create" ? "regUseClient" : "regUsePatient",
                 )}
               </button>
             )}

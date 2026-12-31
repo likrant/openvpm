@@ -101,12 +101,21 @@ export const assistantRegistrationRouter = createRouter({
     const [row] = await ctx.db.select({ id: assistantRegistrationDrafts.id }).from(assistantRegistrationDrafts).where(and(eq(assistantRegistrationDrafts.practiceId, ctx.practiceId), eq(assistantRegistrationDrafts.createdBy, ctx.user.id), eq(assistantRegistrationDrafts.status, "pending"), gt(assistantRegistrationDrafts.expiresAt, new Date()))).orderBy(desc(assistantRegistrationDrafts.createdAt)).limit(1);
     return row ?? null;
   }),
-  search: procedure.input(z.object({ query: z.string().trim().min(2).max(128) }).strict()).mutation(async ({ ctx, input }) => {
-    const [clientMatches, patientMatches] = await Promise.all([
-      lookupClients(ctx.db, ctx.practiceId, input.query, input.query),
-      lookupPatients(ctx.db, ctx.practiceId, input.query),
-    ]);
-    return { clientMatches, patientMatches };
+  search: procedure.input(z.union([
+    z.object({ query: z.string().trim().min(2).max(128) }).strict(),
+    z.object({ queries: z.array(z.string().trim().min(2).max(128)).min(1).max(8) }).strict(),
+  ])).mutation(async ({ ctx, input }) => {
+    const queries = "queries" in input ? input.queries : [input.query];
+    const found = await Promise.all([...new Set(queries)].map(query => Promise.all([
+      lookupClients(ctx.db, ctx.practiceId, query, query),
+      lookupPatients(ctx.db, ctx.practiceId, query),
+    ])));
+    const unique = <T extends { id: string }>(rows: T[]) =>
+      [...new Map(rows.map(row => [row.id, row])).values()];
+    return {
+      clientMatches: unique(found.flatMap(([rows]) => rows)),
+      patientMatches: unique(found.flatMap(([, rows]) => rows)),
+    };
   }),
   preview: procedure.input(registrationPlanSchema).mutation(async ({ ctx, input }) => {
     const selected = await validateSelection(ctx.db, ctx.practiceId, input);
