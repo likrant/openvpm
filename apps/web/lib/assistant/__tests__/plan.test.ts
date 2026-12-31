@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import {
+  editableCards,
   reviewPlan,
   planFeedback,
   example as stored,
@@ -100,4 +101,13 @@ it("sends only reviewed operation codes as feedback, without model or patient te
     rejected: [{ action: "add", kind: "patient.find" }],
     supported: [{ action: "add", kind: "soap.prepare" }],
   });
+});
+
+it("keeps original positions without presenting finished work as editable", () => {
+  const start = { ...first, kind: "appointment.start" };
+  expect(editableCards([
+    { ...start, status: "completed" },
+    { ...first, status: "rejected" },
+    start,
+  ])).toEqual([{ position: 3, kind: start.kind, status: "draft" }]);
 });

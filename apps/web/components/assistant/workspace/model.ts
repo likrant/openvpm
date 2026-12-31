@@ -15,6 +15,9 @@ export const supported: readonly string[] = kinds;
 export const evidence = planSchema.shape.changes.element.shape.evidence;
 export const fields = (value: unknown) =>
   z.object({ evidence }).safeParse(value).data?.evidence ?? [];
+export const searchQueries = (value: unknown) =>
+  planSchema.shape.changes.element.pick({ searchQueries: true }).strip()
+    .safeParse(value).data?.searchQueries ?? [];
 const validation = z.object({
   uncertainty: z.array(z.string()).optional(),
   deferred: z.boolean().optional(),

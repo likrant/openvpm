@@ -1,9 +1,11 @@
 import { auditMeaning, evidenceParts } from "@/lib/assistant/meaning";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { generateText, Output } from "ai";
 import {
+  appointments,
+  soapNotes,
   assistantThreads as threads,
   assistantEvents as events,
   assistantArtifacts as artifacts,
@@ -28,6 +30,7 @@ import { ASSISTANT_FILES_MAX } from "@/lib/assistant/proposal";
 import {
   TranscriptEvidenceError,
   proposedPlanSchema,
+  editableCards,
   planFeedback,
   reviewPlan,
   transcriptLines,
@@ -112,6 +115,23 @@ async function snapshot(
     .from(tasks)
     .where(eq(tasks.threadId, thread.id))
     .orderBy(tasks.sortOrder, tasks.id);
+  const [visit] = thread.appointmentId
+    ? await db
+        .select({ status: appointments.status, draft: soapNotes.id })
+        .from(appointments)
+        .leftJoin(soapNotes, and(
+          eq(soapNotes.appointmentId, appointments.id),
+          eq(soapNotes.practiceId, appointments.practiceId),
+          eq(soapNotes.patientId, appointments.patientId),
+          eq(soapNotes.status, "draft"),
+          isNull(soapNotes.deletedAt),
+        ))
+        .where(and(
+          eq(appointments.id, thread.appointmentId),
+          eq(appointments.practiceId, thread.practiceId),
+          isNull(appointments.deletedAt),
+        ))
+    : [];
   const dependencies = await db
     .select()
     .from(edges)
@@ -119,6 +139,13 @@ async function snapshot(
     .orderBy(edges.taskId, edges.dependsOnTaskId, edges.inputKey);
   return {
     revision: thread.revision,
+    context: {
+      clientSelected: !!thread.clientId,
+      patientSelected: !!thread.patientId,
+      appointmentStatus: visit?.status ?? null,
+      hasSoapDraft: !!visit?.draft,
+      cards: editableCards(cards),
+    },
     language: language.parse(thread.language),
     event,
     attachments,
@@ -161,6 +188,7 @@ export const propose = procedure
       unit: "ai_action",
     });
     const modelId = assistantModel(configuredModelId(), files.length > 0);
+    const context = { ...before.context, selected: selected + 1 || null };
     const requestId = randomUUID();
     const abortSignal = AbortSignal.timeout(60000);
     // Only pass reviewed enum values back. Never turn draft text or file contents into instructions.
@@ -183,12 +211,7 @@ export const propose = procedure
                       (line, i) => ({ line: i + 1, text: line.text }),
                     ),
                     review,
-                    selected: selected + 1 || null,
-                    cards: cards.map(({ kind, status }, i) => ({
-                      position: i + 1,
-                      kind,
-                      status,
-                    })),
+                    context,
                   }),
                 },
                 ...evidenceParts(files),
@@ -213,15 +236,17 @@ export const propose = procedure
           "tasks",
           event.content ?? "",
           plan.changes.length
-            ? plan.changes.map(({ action, kind, title, evidence }) => ({
+            ? plan.changes.map(({ action, kind, title, evidence, searchQueries }) => ({
                 action,
                 kind,
                 title,
+                searchQueries,
                 evidence,
               }))
             : [{ reply: plan.reply }],
           abortSignal,
           files,
+          context,
         );
         review = planFeedback(plan.changes, audit.supported);
         return audit;
@@ -277,7 +302,7 @@ export const propose = procedure
             originEventId: event.id,
             kind: change.kind,
             title: change.title,
-            input: { evidence: change.evidence },
+            input: { evidence: change.evidence, searchQueries: change.searchQueries },
             validation: {
               uncertainty: change.uncertainty,
               identityReviewRequired: change.identityReviewRequired,

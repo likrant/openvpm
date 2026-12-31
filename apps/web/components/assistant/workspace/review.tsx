@@ -169,7 +169,8 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
             {t("regSearch")}
           </button>
           {r.failed && <p role="alert">{t("regError")}</p>}
-          {r.results && (
+          {r.searching && <p role="status">{t("regSearching")}</p>}
+          {r.results && !r.lookup && (
             <label className="block">
               {t("regSearchResults")}
               <select
@@ -193,6 +194,24 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
                     ))}
               </select>
             </label>
+          )}
+          {r.lookup && r.results && (
+            <div role="status">
+              {t("regSearchResults")} · {(r.patientSearch ? r.results.patientMatches : r.results.clientMatches).length}
+              <ul>
+                {(r.patientSearch ? r.results.patientMatches : r.results.clientMatches).map(row => (
+                  <li key={row.id} className="my-2">
+                    <a className="underline" href={("name" in row ? "/patients/" : "/clients/") + row.id} target="_blank" rel="noopener noreferrer">
+                      {"name" in row && row.name + " · " + species(row.species) + " · "}
+                      {row.firstName} {row.lastName} {"phone" in row && row.phone} · {row.id.slice(-8)}
+                    </a>
+                    <button className={secondary} aria-pressed={r.selection === row.id} onClick={() => r.choose(row.id)}>
+                      {t(r.patientSearch ? "regUsePatient" : "regUseClient")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       )}
@@ -255,12 +274,14 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
         </>
       )}
       <div className="flex flex-wrap gap-2">
-        <button className={secondary} onClick={() => r.setOpen(false)}>
+        {!r.lookup && <button className={secondary} onClick={() => r.setOpen(false)}>
           {t("close")}
-        </button>
-        <button className={primary} disabled={!r.valid} onClick={r.review}>
-          {t("regPreview")}
-        </button>
+        </button>}
+        {!r.lookup && (
+          <button className={primary} disabled={!r.valid} onClick={r.review}>
+            {t("regPreview")}
+          </button>
+        )}
       </div>
     </div>
   );

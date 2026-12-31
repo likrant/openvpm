@@ -40,6 +40,12 @@ function planContract<T extends z.ZodType>(source: T) {
               target: z.number().int().positive().nullable(),
               kind: z.enum(kinds),
               title: z.string().trim().min(1).max(255),
+              // Search variants come from the model so records stored in a
+              // different language can be found without backend heuristics.
+              searchQueries: z
+                .array(z.string().trim().min(2).max(128))
+                .max(8)
+                .default([]),
               evidence: z.array(source).min(1).max(40),
               uncertainty: z.array(z.string().max(256)).max(12),
             })
@@ -80,6 +86,7 @@ export const example = {
       target: null,
       kind: "patient.find",
       title: "Find patient",
+      searchQueries: ["Sample"],
       evidence: [
         { name: "name", quote: "Find Sample", file: null, page: null },
       ],
@@ -104,6 +111,13 @@ const editable = new Set([
   "approved",
   "failed",
 ]);
+
+// Preserve UI positions for corrections even when earlier tasks are closed.
+export function editableCards(cards: readonly Card[]) {
+  return cards.flatMap(({ kind, status }, index) =>
+    editable.has(status) ? [{ position: index + 1, kind, status }] : [],
+  );
+}
 
 export function transcriptLines(text: string) {
   const lines: { start: number; text: string }[] = [];
@@ -135,6 +149,17 @@ export function reviewPlan(
   selectedId?: string,
 ) {
   const plan = proposedPlanSchema.parse(raw);
+  if (
+    plan.changes.some(
+      (change) =>
+        (change.kind === "client.find" || change.kind === "patient.find") &&
+        change.action !== "withdraw" && change.searchQueries.length === 0,
+    )
+  ) {
+    throw new TranscriptEvidenceError(
+      "Lookup tasks must include model-provided search queries.",
+    );
+  }
   const lines = transcriptLines(message.text);
   const touched = new Set<string>();
   const changes = plan.changes.map((change) => {
