@@ -78,6 +78,7 @@ export async function auditMeaning(
   candidates: readonly unknown[],
   signal = AbortSignal.timeout(30000),
   files: readonly Original[] = [],
+  context?: Readonly<Record<string, unknown>>,
 ) {
   const lines = sourceSentences(source);
   const numbered = (items: readonly unknown[]) =>
@@ -85,7 +86,7 @@ export async function auditMeaning(
   const { output, usage } = await classify(
     report,
     meaningRules(kind),
-    { kind, source: numbered(lines), candidates: numbered(candidates) },
+    { kind, context, source: numbered(lines), candidates: numbered(candidates) },
     signal,
     files,
   );

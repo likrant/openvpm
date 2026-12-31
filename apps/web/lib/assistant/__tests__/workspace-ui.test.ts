@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import {
   reviewContext,
+  searchQueries,
   cardState,
   canConfirm,
   correctionTarget,
@@ -10,6 +11,13 @@ import {
   type Preview,
 } from "../../../components/assistant/workspace/model";
 import { example } from "../plan";
+
+it("reads multilingual lookup terms alongside stored evidence", () => {
+  const terms = ["Майкл Росси", "Michael Rossi"];
+  const evidence = example.changes[0]!.evidence;
+  expect(searchQueries({ evidence, searchQueries: terms })).toEqual(terms);
+  expect(searchQueries({ evidence })).toEqual([]);
+});
 
 const owner = {
   id: "owner",
