@@ -1238,6 +1238,8 @@
     "inHoursMinutes": "En {hours} h y {minutes} min"
   },
   "encountersAppointmentId": {
+    "offlineDraft": "Sin conexión. Los cambios solo están en este dispositivo.",
+    "discardCharges": "Los cargos no se guardaron en el servidor. ¿Salir y perder los cambios?",
     "finish": {
       "dueBy": "Antes del {date}",
       "done": "Consulta finalizada",
@@ -1298,7 +1300,6 @@
       "followDate": "Indica la fecha límite del seguimiento.",
       "followWho": "Asigna a la persona responsable del seguimiento.",
       "linkSoap": "Vincula una nota SOAP o explica por qué no hace falta.",
-      "offlineDraft": "Sin conexión. Los cambios solo están en este dispositivo.",
       "savingDraft": "Guardando borrador…",
       "savedDraft": "Guardado en el servidor",
       "saveFailed": "No se guardó. Los cambios están en este dispositivo. Vuelve a intentarlo antes de salir.",

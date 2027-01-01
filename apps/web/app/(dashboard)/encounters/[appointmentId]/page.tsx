@@ -2540,7 +2540,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
     finalizationIssues.length === 0 &&
     !props.isSaving;
   const saveStatus = !props.isOnline
-    ? tr("finish.offlineDraft")
+    ? tr("offlineDraft")
     : props.saveState === "saving"
       ? tr("finish.savingDraft")
       : props.saveState === "saved"
@@ -4025,7 +4025,7 @@ function ChargeCapture({
     chargeItemsFingerprint(items) !== lastSavedItemsFingerprintRef.current;
   useUnsavedChangesGuard(
     hasUnsavedCharges,
-    tr("finish.discardLocal"),
+    tr("discardCharges"),
   );
 
   function addCatalogItem(

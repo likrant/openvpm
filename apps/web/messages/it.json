@@ -1238,6 +1238,8 @@
     "inHoursMinutes": "Tra {hours} h e {minutes} min"
   },
   "encountersAppointmentId": {
+    "offlineDraft": "Offline. Le modifiche sono solo su questo dispositivo.",
+    "discardCharges": "Addebiti non salvati sul server. Uscire e perdere le modifiche?",
     "finish": {
       "dueBy": "Entro il {date}",
       "done": "Visita conclusa",
@@ -1298,7 +1300,6 @@
       "followDate": "Indica la data limite per il controllo.",
       "followWho": "Assegna il responsabile del controllo.",
       "linkSoap": "Collega una nota SOAP o spiega perché non è necessaria.",
-      "offlineDraft": "Offline. Le modifiche sono solo su questo dispositivo.",
       "savingDraft": "Salvataggio bozza…",
       "savedDraft": "Salvato sul server",
       "saveFailed": "Salvataggio non riuscito. Le modifiche sono sul dispositivo. Riprova prima di uscire.",

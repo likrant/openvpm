@@ -1238,6 +1238,8 @@
     "inHoursMinutes": "Peste {hours} h și {minutes} min"
   },
   "encountersAppointmentId": {
+    "offlineDraft": "Fără conexiune. Modificările sunt doar pe acest dispozitiv.",
+    "discardCharges": "Costurile nu au fost salvate pe server. Ieșiți și pierdeți modificările?",
     "finish": {
       "dueBy": "Până la {date}",
       "done": "Consultație încheiată",
@@ -1298,7 +1300,6 @@
       "followDate": "Stabiliți data limită pentru control.",
       "followWho": "Desemnați persoana responsabilă de control.",
       "linkSoap": "Asociați o notă SOAP sau explicați de ce nu este necesară.",
-      "offlineDraft": "Fără conexiune. Modificările sunt doar pe acest dispozitiv.",
       "savingDraft": "Se salvează ciorna…",
       "savedDraft": "Salvat pe server",
       "saveFailed": "Salvarea a eșuat. Modificările sunt pe dispozitiv. Reîncercați înainte de a ieși.",
