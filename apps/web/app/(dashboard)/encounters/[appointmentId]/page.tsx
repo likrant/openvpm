@@ -59,6 +59,7 @@ import { tryCalculateInvoiceTaxTotals } from "@/lib/billing/invoice-tax";
 import { formatDateInputForTimeZone } from "@/lib/date-input";
 import { useUnsavedChangesGuard } from "@/lib/use-unsaved-changes-guard";
 import { useOnlineStatus } from "@/lib/use-online-status";
+import { isUserRole } from "@/lib/navigation";
 import { providerDisplayName } from "@/lib/provider-display-name";
 import {
   getChargeCaptureLock,
@@ -1737,7 +1738,7 @@ function VisitCloseout({
         ? splitOwnerInstructions(closeout.dischargeInstructions)
         : closeout?.noInstructionsReason
           ? [
-              `No additional home-care instructions: ${closeout.noInstructionsReason}`,
+              tr("noAdditionalInstructions2", { noInstructionsReason: closeout.noInstructionsReason }),
             ]
           : [];
       generateDischargeInstructions({
@@ -1794,7 +1795,7 @@ function VisitCloseout({
         ? splitOwnerInstructions(amendment.dischargeInstructions)
         : amendment.noInstructionsReason
           ? [
-              `No additional home-care instructions: ${amendment.noInstructionsReason}`,
+              tr("noAdditionalInstructions2", { noInstructionsReason: amendment.noInstructionsReason }),
             ]
           : [];
       generateDischargeInstructions({
@@ -2501,6 +2502,7 @@ type ClinicalCloseoutFormProps = {
 };
 
 function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
+  const roles = useTranslations("sidebar.roles");
   const tr = useTranslations("encountersAppointmentId");
   const visitLocale = useLocale();
   const finalizationIssues = [
@@ -2854,7 +2856,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
               {props.followUpAssignees.map((assignee) => (
                 <option key={assignee.id} value={assignee.id}>
                   {assignee.name || assignee.email} ·{" "}
-                  {assignee.role.replace("_", " ")}
+                  {isUserRole(assignee.role) ? roles(assignee.role) : assignee.role}
                 </option>
               ))}
             </select>
@@ -3445,7 +3447,7 @@ function EncounterInvoices({
                           invoice.status === "paid" ? "success" : "outline"
                         }
                       >
-                        {invoice.status}
+                        {tr("invoiceStatus", { status: invoice.status })}
                       </Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
@@ -3581,7 +3583,7 @@ function VisitWorkReconciliation({
                     <div>
                       <p className="font-medium">{item.sourceLabel}</p>
                       <p className="text-xs capitalize text-muted-foreground">
-                        {item.sourceType}
+                        {tr("serviceKind", { value: item.sourceType })}
                       </p>
                     </div>
                     <Badge
@@ -3591,7 +3593,7 @@ function VisitWorkReconciliation({
                     >
                       {staleCharge
                         ? tr("chargeRemoved")
-                        : item.status.replace("_", " ")}
+                        : tr("serviceStatus", { value: item.status })}
                     </Badge>
                   </div>
 
@@ -3891,7 +3893,7 @@ function ChargeCapture({
         itemId: prescription.productId!,
         itemType: "product" as const,
         name: prescription.dispenseChargeDescription!,
-        category: "Visit prescription · inventory already dispensed",
+        category: tr("dispensedProduct"),
         defaultPrice: prescription.productUnitPrice!,
         taxable: prescription.productTaxable ?? true,
         inventoryTracked: true as boolean | null,
@@ -3911,8 +3913,8 @@ function ChargeCapture({
         itemType: "product" as const,
         name: product.name,
         category: product.inventoryTracked
-          ? `Product · ${product.stockQuantity} in stock`
-          : "Product · stock not tracked",
+          ? tr("productStock", { qty: String(product.stockQuantity) })
+          : tr("stockUntracked"),
         defaultPrice: product.unitPrice,
         taxable: product.taxable,
         inventoryTracked: product.inventoryTracked,
