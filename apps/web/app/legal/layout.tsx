@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import type { Metadata } from "next";
 
@@ -11,6 +12,7 @@ export default function LegalLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const tr = useTranslations("appLegalLayout");
   return (
     <div className="min-h-screen bg-surface">
       <header className="border-b border-border bg-card">
@@ -20,10 +22,10 @@ export default function LegalLayout({
           </Link>
           <nav className="flex gap-4 text-sm text-muted-foreground">
             <Link href="/legal/terms" className="hover:text-foreground">
-              Terms
+              {tr("terms")}
             </Link>
             <Link href="/legal/privacy" className="hover:text-foreground">
-              Privacy
+              {tr("privacy")}
             </Link>
           </nav>
         </div>

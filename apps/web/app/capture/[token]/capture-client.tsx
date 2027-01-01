@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { AlertCircle, Camera, CheckCircle2, Loader2 } from "lucide-react";
 import {
@@ -63,6 +64,7 @@ function uploadWithProgress(
 }
 
 export function CaptureClient({ token }: { token: string }) {
+  const tr = useTranslations("appCaptureTokenCaptureClient");
   const inputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<UploadItem[]>([]);
   const [linkExpired, setLinkExpired] = useState(false);
@@ -151,11 +153,10 @@ export function CaptureClient({ token }: { token: string }) {
     <div className="space-y-4">
       <div className="text-center">
         <h1 className="text-lg font-semibold text-gray-900">
-          Add photos to the visit record
+          {tr("addPhotosToTheVisitRecord")}
         </h1>
         <p className="mt-1 text-sm text-gray-500">
-          Take a photo or pick one from your phone. It goes straight to the
-          clinic.
+          {tr("takeAPhotoOrPickOneFrom")}
         </p>
       </div>
 
@@ -182,7 +183,7 @@ export function CaptureClient({ token }: { token: string }) {
           >
             <Camera className="h-8 w-8" />
             <span className="text-sm font-medium">
-              {items.length > 0 ? "Add more photos" : "Take or choose photos"}
+              {items.length > 0 ? tr("addMorePhotos") : tr("takeOrChoosePhotos")}
             </span>
           </button>
         </>
@@ -231,7 +232,7 @@ export function CaptureClient({ token }: { token: string }) {
                       onClick={() => void performUpload(item)}
                       className="shrink-0 text-xs font-medium text-teal-700 hover:text-teal-800"
                     >
-                      Try again
+                      {tr("tryAgain")}
                     </button>
                   )}
                 </div>
@@ -245,12 +246,12 @@ export function CaptureClient({ token }: { token: string }) {
         <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
           <div>
-            <p className="text-sm font-medium text-emerald-800">All set.</p>
+            <p className="text-sm font-medium text-emerald-800">{tr("allSet")}</p>
             <p className="text-sm text-emerald-700">
               {doneCount === 1
-                ? "Your photo was added to the visit record."
-                : `Your ${doneCount} photos were added to the visit record.`}{" "}
-              You can close this page or add more.
+                ? tr("yourPhotoWasAddedToTheVisit")
+                : tr("yourPhotosWereAddedToTheVisit", { doneCount: String(doneCount) })}{" "}
+              {tr("youCanCloseThisPageOrAdd")}
             </p>
           </div>
         </div>

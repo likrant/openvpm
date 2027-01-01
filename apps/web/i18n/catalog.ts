@@ -1,57 +1,38 @@
-import type { Language, Translation } from "./config";
+import { rootMessages } from "@/components/i18n/language-provider";
+import en from "../messages/en.json";
+import es419 from "../messages/es-419.json";
+import it from "../messages/it.json";
+import ro from "../messages/ro.json";
+import uk from "../messages/uk.json";
+import { DEFAULT_LANGUAGE, type Language } from "./config";
+import { deepMergeMessages, type MessageTree } from "./merge";
 
-export type MessageTree = { [key: string]: string | MessageTree };
-
-/** The interface text of one area of the app. */
-export type Catalog<Text extends MessageTree = MessageTree> = {
-  english: Text;
-  load(language: Translation): Promise<Text>;
+const CATALOGS: Record<Language, MessageTree> = {
+  en,
+  "es-419": rootMessages("es-419", es419),
+  it: rootMessages("it", it),
+  uk,
+  ro,
 };
 
-export function isMessageTree(value: unknown): value is MessageTree {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+const mergedCatalogs = new Map<Language, MessageTree>();
 
-/** The translation, with the English text wherever it has none. */
-export function withEnglish<Text extends MessageTree>(
-  english: Text,
-  translation: MessageTree,
-): Text {
-  const messages: MessageTree = { ...english };
-  for (const [key, translated] of Object.entries(translation)) {
-    if (translated === "") continue;
-    const source = english[key];
-    messages[key] =
-      isMessageTree(source) && isMessageTree(translated)
-        ? withEnglish(source, translated)
-        : translated;
+/** English under the target catalog, so a missing translation still renders. */
+export function messagesFor(
+  language: Language,
+  onMissing?: (path: string) => void,
+): MessageTree {
+  if (language === DEFAULT_LANGUAGE) return CATALOGS.en;
+  // Diagnostics must still run for every explicit coverage check.
+  if (onMissing) return deepMergeMessages(CATALOGS.en, CATALOGS[language], onMissing);
+  let messages = mergedCatalogs.get(language);
+  if (!messages) {
+    messages = deepMergeMessages(CATALOGS.en, CATALOGS[language]);
+    mergedCatalogs.set(language, messages);
   }
-  return messages as Text;
+  return messages;
 }
 
-/**
- * English comes with the page. `importMessages` gets a translation once someone
- * picks that language, so nobody downloads text they don't read.
- */
-export function defineCatalog<Text extends MessageTree>(
-  english: Text,
-  importMessages: (language: Language) => Promise<{ default: MessageTree }>,
-): Catalog<Text> {
-  // React needs the same promise each time it asks.
-  const loaded = new Map<Translation, Promise<Text>>();
-  return {
-    english,
-    load(language) {
-      let messages = loaded.get(language);
-      if (!messages) {
-        messages = importMessages(language).then(
-          (file) => withEnglish(english, file.default),
-          // Offline, or this area has no translation yet.
-          () => english,
-        );
-        loaded.set(language, messages);
-      }
-      return messages;
-    },
-  };
+export function englishMessages(): MessageTree {
+  return CATALOGS.en;
 }

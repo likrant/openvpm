@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   COMMUNICATION_CONTENT_MAX_LENGTH,
@@ -14,9 +14,9 @@ import {
 } from "../clients/policy";
 
 describe("inbox UI states", () => {
-  const source = readFileSync("app/(dashboard)/inbox/page.tsx", "utf8");
-  const routerSource = readFileSync("server/routers/communications.ts", "utf8");
-  const outboundEmailSecuritySource = readFileSync(
+  const source = readEnglishSource("app/(dashboard)/inbox/page.tsx", "utf8");
+  const routerSource = readEnglishSource("server/routers/communications.ts", "utf8");
+  const outboundEmailSecuritySource = readEnglishSource(
     "lib/outbound-email-security.ts",
     "utf8",
   );

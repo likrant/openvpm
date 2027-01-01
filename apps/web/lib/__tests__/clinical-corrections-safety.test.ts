@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import {
@@ -14,7 +14,7 @@ import {
 } from "@openpims/db";
 
 function readRepoFile(path: string): string {
-  return readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
+  return readEnglishSource(new URL(`../../../../${path}`, import.meta.url), "utf8");
 }
 
 describe("clinical correction schema and migration", () => {

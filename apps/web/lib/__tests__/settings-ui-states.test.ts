@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   AUTH_PASSWORD_MAX_LENGTH,
@@ -30,7 +30,7 @@ import {
 } from "../settings-policy";
 
 describe("settings UI states", () => {
-  const source = readFileSync("app/(dashboard)/settings/page.tsx", "utf8");
+  const source = readEnglishSource("app/(dashboard)/settings/page.tsx", "utf8");
 
   it("checks settings access before rendering admin-only tabs", () => {
     expect(source).toContain("const { data: session, status } = useSession()");

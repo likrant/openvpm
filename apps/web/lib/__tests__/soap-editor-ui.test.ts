@@ -1,4 +1,7 @@
 import { readFileSync } from "node:fs";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   PATIENT_SEARCH_MAX_LENGTH,
@@ -61,7 +64,7 @@ import { SOAP_NOTE_TEMPLATES } from "../records/soap-templates";
 
 describe("SOAP note editor UX", () => {
   it("keeps placeholder copy out of the editable document content", () => {
-    const source = readFileSync("components/SoapNoteEditor.tsx", "utf8");
+    const source = readEnglishSource("components/SoapNoteEditor.tsx", "utf8");
 
     // Drafts and notes typed as plain text go through this, so that the editor
     // doesn't read "<30, ALT >" as a tag and drop it.
@@ -94,7 +97,7 @@ describe("SOAP note editor UX", () => {
   });
 
   it("autosaves drafts and disables finalization until content is ready", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
       "utf8"
     );
@@ -120,11 +123,11 @@ describe("SOAP note editor UX", () => {
   });
 
   it("recovers the revision-guarded SOAP draft after reconnect without browser persistence", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
       "utf8"
     );
-    const onlineHook = readFileSync("lib/use-online-status.ts", "utf8");
+    const onlineHook = readEnglishSource("lib/use-online-status.ts", "utf8");
 
     expect(source).toContain(
       'import { useOnlineStatus } from "@/lib/use-online-status"',
@@ -157,7 +160,7 @@ describe("SOAP note editor UX", () => {
   });
 
   it("offers structured SOAP templates without clobbering drafts by default", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
       "utf8"
     );
@@ -182,7 +185,7 @@ describe("SOAP note editor UX", () => {
   });
 
   it("keeps the SOAP author access gate after hooks are declared", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
       "utf8"
     );
@@ -215,7 +218,7 @@ describe("SOAP note editor UX", () => {
   });
 
   it("surfaces New SOAP patient load failures before rendering the editor", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
       "utf8"
     );
@@ -236,7 +239,7 @@ describe("SOAP note editor UX", () => {
   });
 
   it("serializes dirty in-app link navigation through save-before-leave", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
       "utf8",
     );
@@ -263,7 +266,7 @@ describe("SOAP note editor UX", () => {
   });
 
   it("preserves and exposes unsaved local text when another session finalizes", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
       "utf8",
     );
@@ -293,8 +296,8 @@ describe("SOAP note editor UX", () => {
 
 describe("records prescription form UX", () => {
   it("keeps prescription form controls aligned to shared policy", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
-    const inventoryPicker = readFileSync(
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
+    const inventoryPicker = readEnglishSource(
       "components/records/prescription-inventory-product-picker.tsx",
       "utf8"
     );
@@ -337,7 +340,10 @@ describe("records prescription form UX", () => {
       "advancePrescriptionProductPagination(current, currentPage)"
     );
     expect(inventoryPicker).toContain("Load more inventory items");
-    expect(inventoryPicker).toMatch(/Scroll for more or\s+use search/);
+    expect(inventoryPicker).toContain('tr("inventoryResults"');
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("recordsPrescriptionInventoryProductPicker.inventoryResults", { shown: 5, total: 10 }))
+      .toBe("Showing 5 of 10. Scroll for more or use search to jump to an item.");
     expect(inventoryPicker).toContain("Inventory unavailable. Please retry.");
     expect(inventoryPicker).toContain('role="status"');
     expect(inventoryPicker).toContain('aria-live="polite"');
@@ -367,7 +373,7 @@ describe("records prescription form UX", () => {
   });
 
   it("prevents prescription end dates before the start date", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(source).toMatch(
       /End Date[\s\S]*?<Input[\s\S]*?type="date"[\s\S]*?min=\{prescriptionForm\.startDate \|\| undefined\}/
@@ -377,7 +383,7 @@ describe("records prescription form UX", () => {
 
 describe("records lab result form UX", () => {
   it("keeps lab result form controls aligned to shared policy", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(LAB_TEST_NAME_MAX_LENGTH).toBe(255);
     expect(LAB_RESULT_VALUE_MAX_LENGTH).toBe(128);
@@ -415,7 +421,7 @@ describe("records lab result form UX", () => {
   });
 
   it("clearly presents lab results as manual entry until provider adapters are connected", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(source).toContain("Manual lab entry only");
     expect(source).toMatch(
@@ -426,8 +432,8 @@ describe("records lab result form UX", () => {
   });
 
   it("renders shipped lab result trends from repeated numeric manual results", () => {
-    const recordsSource = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
-    const chartSource = readFileSync(
+    const recordsSource = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
+    const chartSource = readEnglishSource(
       "components/patients/patient-trend-charts.tsx",
       "utf8"
     );
@@ -445,8 +451,8 @@ describe("records lab result form UX", () => {
 
 describe("records vaccination form UX", () => {
   it("adds vaccinations through bounded controls aligned to shared policy", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
-    const fieldsSource = readFileSync(
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
+    const fieldsSource = readEnglishSource(
       "components/records/vaccination-form-fields.tsx",
       "utf8"
     );
@@ -480,7 +486,7 @@ describe("records vaccination form UX", () => {
 
 describe("records problem list UX", () => {
   it("adds and updates problems through bounded clinical controls", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(PROBLEM_DESCRIPTION_MAX_LENGTH).toBe(500);
     expect(PROBLEM_STATUSES).toEqual(["active", "resolved", "chronic"]);
@@ -508,7 +514,7 @@ describe("records problem list UX", () => {
 
 describe("records procedure form UX", () => {
   it("keeps procedure form controls aligned to shared policy", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(PROCEDURE_NAME_MAX_LENGTH).toBe(255);
     expect(PROCEDURE_DESCRIPTION_MAX_LENGTH).toBe(5000);
@@ -544,7 +550,7 @@ describe("records procedure form UX", () => {
 
 describe("records page state handling", () => {
   it("renders Records clinical dates through the practice timezone contract", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(source).toContain("function formatClinicalDate");
     expect(source).toContain("function getVaccineDueStatus");
@@ -597,7 +603,7 @@ describe("records page state handling", () => {
   });
 
   it("keeps Records query errors exclusive from empty clinical lists", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(PATIENT_SEARCH_MAX_LENGTH).toBe(128);
     expect(isPatientSearchInputValid(" Maple ")).toBe(true);
@@ -648,7 +654,7 @@ describe("records page state handling", () => {
   });
 
   it("does not show restricted Records tabs as active content for front desk users", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(source).toContain("const visibleTabs = tabs.filter");
     expect(source).toContain("const currentTab = visibleTabs.some");
@@ -658,7 +664,7 @@ describe("records page state handling", () => {
   });
 
   it("keeps Records write controls aligned to clinical role gates", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(source).not.toContain("const canCreateSoapNotes =");
     expect(source).toMatch(
@@ -688,7 +694,7 @@ describe("records page state handling", () => {
   });
 
   it("surfaces prescription safety check failures before a clean bill of health", () => {
-    const source = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
     expect(source).toContain("errorMessage?: string");
     expect(source).toContain("if (errorMessage)");

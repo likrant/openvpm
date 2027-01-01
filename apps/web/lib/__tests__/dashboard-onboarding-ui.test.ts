@@ -1,28 +1,28 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("dashboard onboarding UI states", () => {
-  const activationSource = readFileSync(
+  const activationSource = readEnglishSource(
     "components/dashboard/activation-checklist.tsx",
     "utf8",
   );
-  const tourProviderSource = readFileSync(
+  const tourProviderSource = readEnglishSource(
     "components/tour/tour-provider.tsx",
     "utf8",
   );
-  const journeyProviderSource = readFileSync(
+  const journeyProviderSource = readEnglishSource(
     "components/onboarding/journey-overlay.tsx",
     "utf8",
   );
-  const journeyPlanSource = readFileSync(
+  const journeyPlanSource = readEnglishSource(
     "lib/onboarding/journey-plan.ts",
     "utf8",
   );
-  const migrationHelpSource = readFileSync(
+  const migrationHelpSource = readEnglishSource(
     "components/onboarding/migration-help-request.tsx",
     "utf8",
   );
-  const settingsRouter = readFileSync("server/routers/settings.ts", "utf8");
+  const settingsRouter = readEnglishSource("server/routers/settings.ts", "utf8");
 
   it("surfaces activation checklist query failures before hiding for missing data", () => {
     expect(activationSource).toContain("function ActivationChecklistError");
@@ -111,7 +111,7 @@ describe("dashboard onboarding UI states", () => {
   it("retired the dormant welcome panel in favor of the welcome surface", () => {
     // The old ?welcome=1 panel is gone; the dashboard leads with the
     // activation checklist, and greeting lives in components/welcome/.
-    const dashboardSource = readFileSync("app/(dashboard)/page.tsx", "utf8");
+    const dashboardSource = readEnglishSource("app/(dashboard)/page.tsx", "utf8");
     expect(dashboardSource).not.toContain("WelcomePanel");
     expect(dashboardSource).toContain("<ActivationChecklist />");
   });
@@ -200,9 +200,9 @@ describe("dashboard onboarding UI states", () => {
   it("uses the selected pathway to put a tailored first win first", () => {
     expect(activationSource).toContain("getOnboardingIntentOption");
     expect(activationSource).toContain("pathway.firstWinTarget");
-    expect(activationSource).toContain("label: pathway.firstWin");
-    expect(activationSource).toContain("hint: pathway.firstWinHint");
-    expect(activationSource).toContain("{pathway.shortLabel} · {doneCount}");
+    expect(activationSource).toContain("label: tr(`${pathway.value}.firstWin`)");
+    expect(activationSource).toContain("hint: tr(`${pathway.value}.firstWinHint`)");
+    expect(activationSource).toContain("{tr(`${pathway.value}.shortLabel`)} · {doneCount}");
   });
 
   it("turns the activation checklist into a mobile first-win path with a persisted help request", () => {

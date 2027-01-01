@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -15,13 +16,16 @@ import type { StepHandle } from "../journey-types";
 
 type Role = "admin" | "veterinarian" | "technician" | "front_desk" | "viewer";
 
-const ROLES: { value: Role; label: string }[] = [
-  { value: "front_desk", label: "Front desk" },
-  { value: "veterinarian", label: "Veterinarian" },
-  { value: "technician", label: "Technician" },
-  { value: "viewer", label: "Viewer (read only)" },
-  { value: "admin", label: "Admin" },
-];
+function getRolesLabels(tr: ReturnType<typeof useTranslations<"onboardingStepsInviteTeam">>) {
+  const ROLES: { value: Role; label: string }[] = [
+    { value: "front_desk", label: tr("labelFrontDesk") },
+    { value: "veterinarian", label: tr("labelVeterinarian") },
+    { value: "technician", label: tr("labelTechnician") },
+    { value: "viewer", label: tr("labelViewerReadOnly") },
+    { value: "admin", label: tr("labelAdmin") },
+  ];
+  return ROLES;
+}
 
 const MAX_ROWS = 10;
 
@@ -62,6 +66,8 @@ export function InviteTeamStep({
 }: {
   register: (h: StepHandle) => void;
 }) {
+  const tr = useTranslations("onboardingStepsInviteTeam");
+  const ROLES = getRolesLabels(tr);
   const inviteStaff = trpc.settings.inviteStaff.useMutation();
   const [rows, setRows] = useState<Row[]>([emptyRow()]);
 
@@ -70,7 +76,7 @@ export function InviteTeamStep({
       async onContinue() {
         const invalidRows = rows.filter((r) => getInviteEmailError(r.email));
         if (invalidRows.length > 0) {
-          toast.error("Fix invalid teammate emails before continuing.");
+          toast.error(tr("fixInvalidTeammateEmailsBeforeContinuing"));
           return false;
         }
 
@@ -89,13 +95,13 @@ export function InviteTeamStep({
           } catch (err) {
             toast.error(
               err instanceof Error
-                ? `Could not invite ${row.email}: ${err.message}`
-                : `Could not invite ${row.email}`
+                ? tr("couldNotInvite", { email: String(row.email), message: String(err.message) })
+                : tr("couldNotInvite2", { email: String(row.email) })
             );
           }
         }
         if (sent > 0) {
-          toast.success(sent === 1 ? "Sent 1 invite" : `Sent ${sent} invites`);
+          toast.success(sent === 1 ? tr("sent1Invite") : tr("sentInvites", { sent: String(sent) }));
         }
         return true;
       },
@@ -121,8 +127,7 @@ export function InviteTeamStep({
   return (
     <div className="space-y-5">
       <p className="text-sm leading-6 text-slate-600">
-        Add the people you work with. We will email them a link to set up their
-        own login. Every plan includes unlimited staff.
+        {tr("addThePeopleYouWorkWithWe")}
       </p>
 
       <div className="space-y-3">
@@ -137,8 +142,8 @@ export function InviteTeamStep({
                   value={row.name}
                   maxLength={STAFF_NAME_MAX_LENGTH}
                   onChange={(e) => update(i, { name: e.target.value })}
-                  placeholder="Name"
-                  aria-label={`Teammate name ${i + 1}`}
+                  placeholder={tr("name")}
+                  aria-label={tr("teammateName", { i1: String(i + 1) })}
                 />
                 <Input
                   type="email"
@@ -148,13 +153,13 @@ export function InviteTeamStep({
                   aria-describedby={emailError ? emailErrorId : undefined}
                   onChange={(e) => update(i, { email: e.target.value })}
                   placeholder="teammate@clinic.com"
-                  aria-label={`Teammate email ${i + 1}`}
+                  aria-label={tr("teammateEmail", { i1: String(i + 1) })}
                 />
                 <select
                   className={selectClass}
                   value={row.role}
                   onChange={(e) => update(i, { role: e.target.value as Role })}
-                  aria-label={`Teammate role ${i + 1}`}
+                  aria-label={tr("teammateRole", { i1: String(i + 1) })}
                 >
                   {ROLES.map((r) => (
                     <option key={r.value} value={r.value}>
@@ -166,7 +171,7 @@ export function InviteTeamStep({
                   type="button"
                   onClick={() => removeRow(i)}
                   disabled={rows.length <= 1}
-                  aria-label={`Remove teammate ${i + 1}`}
+                  aria-label={tr("removeTeammate", { i1: String(i + 1) })}
                   className="flex h-10 w-10 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   <X className="h-4 w-4" />
@@ -185,7 +190,7 @@ export function InviteTeamStep({
       {rows.length < MAX_ROWS ? (
         <Button type="button" variant="outline" size="sm" onClick={addRow}>
           <Plus className="mr-1.5 h-4 w-4" />
-          Add another
+          {tr("addAnother")}
         </Button>
       ) : null}
     </div>

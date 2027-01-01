@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import {
   CalendarCheck2,
   Check,
@@ -29,41 +30,44 @@ const RECOMMENDATION_TONES: Record<
   },
 };
 
-const FIRST_GOAL_RECOMMENDATIONS: Record<
-  FirstGoal,
-  { title: string; body: string; pictureLabel: string; rowLabel: string }
-> = {
-  run_visit: {
-    title: "Run one real visit",
-    body: "Add one owner and pet, then work from check-in through the client handoff.",
-    pictureLabel: "Your clinic day",
-    rowLabel: "New patient",
-  },
-  import_records: {
-    title: "Plan a safe first import",
-    body: "Inventory an export and review one representative chart before anything goes live.",
-    pictureLabel: "Migration preview",
-    rowLabel: "Review one chart",
-  },
-  start_fresh: {
-    title: "Build your first real visit",
-    body: "Set your clinic basics, add one owner and pet, then book the first appointment.",
-    pictureLabel: "Your clinic day",
-    rowLabel: "First appointment",
-  },
-  explore_sample: {
-    title: "Explore a ready-made clinic",
-    body: "Open a sample schedule and patient timeline without using real clinic data.",
-    pictureLabel: "Sample clinic",
-    rowLabel: "Guided visit",
-  },
-  self_host: {
-    title: "Review the self-hosted path",
-    body: "Confirm deployment and data-ownership controls before moving any live work.",
-    pictureLabel: "Self-hosted setup",
-    rowLabel: "Deployment plan",
-  },
-};
+function getFirstGoalRecommendationsLabels(tr: ReturnType<typeof useTranslations<"onboardingFirstDayRecommendations">>) {
+  const FIRST_GOAL_RECOMMENDATIONS: Record<
+    FirstGoal,
+    { title: string; body: string; pictureLabel: string; rowLabel: string }
+  > = {
+    run_visit: {
+      title: tr("labelRunOneRealVisit"),
+      body: tr("labelAddOneOwnerAndPetThen"),
+      pictureLabel: "Your clinic day",
+      rowLabel: "New patient",
+    },
+    import_records: {
+      title: tr("labelPlanASafeFirstImport"),
+      body: tr("labelInventoryAnExportAndReviewOne"),
+      pictureLabel: "Migration preview",
+      rowLabel: "Review one chart",
+    },
+    start_fresh: {
+      title: tr("labelBuildYourFirstRealVisit"),
+      body: tr("labelSetYourClinicBasicsAddOne"),
+      pictureLabel: "Your clinic day",
+      rowLabel: "First appointment",
+    },
+    explore_sample: {
+      title: tr("labelExploreAReadyMadeClinic"),
+      body: tr("labelOpenASampleScheduleAndPatient"),
+      pictureLabel: "Sample clinic",
+      rowLabel: "Guided visit",
+    },
+    self_host: {
+      title: tr("labelReviewTheSelfHostedPath"),
+      body: tr("labelConfirmDeploymentAndDataOwnershipControls"),
+      pictureLabel: "Self-hosted setup",
+      rowLabel: "Deployment plan",
+    },
+  };
+  return FIRST_GOAL_RECOMMENDATIONS;
+}
 
 function RecommendationCard({
   title,
@@ -121,9 +125,11 @@ export function FirstDayRecommendations({
   hasImportedData?: boolean;
   primaryGoal?: FirstGoal;
 }) {
+  const tr = useTranslations("onboardingFirstDayRecommendations");
+  const FIRST_GOAL_RECOMMENDATIONS = getFirstGoalRecommendationsLabels(tr);
   const primaryRecommendation = hasImportedData
     ? {
-        title: "Book one real appointment",
+        title: tr("bookOneRealAppointment"),
         body: "Choose a patient from your reviewed records and put one visit on the schedule.",
         pictureLabel: "Your clinic day",
         rowLabel: "First visit",
@@ -131,7 +137,7 @@ export function FirstDayRecommendations({
     : FIRST_GOAL_RECOMMENDATIONS[primaryGoal];
 
   return (
-    <section aria-label="Your first-day recommendations">
+    <section aria-label={tr("yourFirstDayRecommendations")}>
       <ul className="grid gap-6 sm:grid-cols-3 sm:gap-5">
         <RecommendationCard
           title={primaryRecommendation.title}
@@ -156,35 +162,35 @@ export function FirstDayRecommendations({
         </RecommendationCard>
 
         <RecommendationCard
-          title="Make getting paid easy"
+          title={tr("makeGettingPaidEasy")}
           body="Send an online invoice and let clients pay by card from their private link."
           tag="Get paid faster"
           tone="violet"
           tilt="sm:rotate-1"
         >
           <span className="flex items-center gap-2 text-xs font-semibold text-violet-700">
-            <ReceiptText className="h-4 w-4" /> Client billing
+            <ReceiptText className="h-4 w-4" /> {tr("clientBilling")}
           </span>
           <div className="rounded-lg bg-white/90 px-3 py-2.5 shadow-sm">
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Invoice total</span>
+              <span>{tr("invoiceTotal")}</span>
               <span className="font-semibold text-slate-900">$68.00</span>
             </div>
             <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-violet-700">
-              <CreditCard className="h-3.5 w-3.5" /> Pay securely online
+              <CreditCard className="h-3.5 w-3.5" /> {tr("paySecurelyOnline")}
             </div>
           </div>
         </RecommendationCard>
 
         <RecommendationCard
-          title="Give clients one simple place"
+          title={tr("giveClientsOneSimplePlace")}
           body="Share visits, vaccine history, and bills through a private client portal."
           tag="Fewer status calls"
           tone="coral"
           tilt="sm:-rotate-1"
         >
           <span className="flex items-center gap-2 text-xs font-semibold text-orange-700">
-            <Globe2 className="h-4 w-4" /> Client portal
+            <Globe2 className="h-4 w-4" /> {tr("clientPortal")}
           </span>
           <div className="flex items-center gap-2 rounded-lg bg-white/90 px-3 py-2.5 shadow-sm">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-orange-700">
@@ -192,10 +198,10 @@ export function FirstDayRecommendations({
             </span>
             <div className="min-w-0">
               <p className="text-xs font-semibold text-slate-900">
-                Everything in one link
+                {tr("everythingInOneLink")}
               </p>
               <p className="text-[10px] text-slate-500">
-                Visits · Vaccines · Bills
+                {tr("visitsVaccinesBills")}
               </p>
             </div>
           </div>

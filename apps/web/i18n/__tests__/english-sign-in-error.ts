@@ -1,4 +1,4 @@
-import { createTranslator } from "use-intl";
+import { createTranslator } from "next-intl";
 import messages from "@/messages/en/auth.json";
 import { signInErrorMessage } from "../sign-in-error";
 
@@ -10,5 +10,5 @@ const t = createTranslator({
 
 /** What the sign-in page says in English for an error from the server. */
 export function englishSignInError(error: string | undefined): string {
-  return signInErrorMessage({ kind: "credentials", error }, t);
+  return signInErrorMessage({ kind: "credentials", error }, (key, values) => values ? t(key, values) : t(key));
 }

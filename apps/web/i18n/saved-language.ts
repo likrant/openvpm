@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE, languageChoices, type Language } from "./config";
+import { DEFAULT_LANGUAGE, languageChoices, type Language } from "./area-config";
 
 // Not a cookie: only the browser reads it, and Safari forgets a cookie set by
 // a page after a week.

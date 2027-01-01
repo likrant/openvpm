@@ -1,6 +1,6 @@
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { readFileSync } from "node:fs";
+import { renderEnglish } from "@/i18n/render-english";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it, vi } from "vitest";
 import { DemoRoleSwitcherView } from "@/components/demo/demo-role-switcher";
 import {
@@ -110,7 +110,7 @@ describe("post-gate demo role switcher", () => {
   });
 
   it("shows the current role and disables switching while a role change is pending", () => {
-    const currentMarkup = renderToStaticMarkup(
+    const currentMarkup = renderEnglish(
       createElement(DemoRoleSwitcherView, {
         currentRole: "front_desk",
         pendingRole: null,
@@ -124,7 +124,7 @@ describe("post-gate demo role switcher", () => {
     expect(currentMarkup).toContain('value="front_desk" selected=""');
     expect(currentMarkup).not.toContain(' disabled=""');
 
-    const pendingMarkup = renderToStaticMarkup(
+    const pendingMarkup = renderEnglish(
       createElement(DemoRoleSwitcherView, {
         currentRole: "admin",
         pendingRole: "technician",
@@ -138,7 +138,7 @@ describe("post-gate demo role switcher", () => {
   });
 
   it("surfaces role-switch failures without touching the pre-gate flow or funnel", () => {
-    const failureMarkup = renderToStaticMarkup(
+    const failureMarkup = renderEnglish(
       createElement(DemoRoleSwitcherView, {
         currentRole: "admin",
         pendingRole: null,
@@ -149,16 +149,16 @@ describe("post-gate demo role switcher", () => {
     expect(failureMarkup).toContain('role="alert"');
     expect(failureMarkup).toContain("Your current role is unchanged.");
 
-    const componentSource = readFileSync(
+    const componentSource = readEnglishSource(
       "components/demo/demo-role-switcher.tsx",
       "utf8",
     );
-    const barSource = readFileSync(
+    const barSource = readEnglishSource(
       "components/demo/demo-conversion-bar.tsx",
       "utf8",
     );
-    const loginSource = readFileSync("app/(auth)/login/page.tsx", "utf8");
-    const welcomeSource = readFileSync(
+    const loginSource = readEnglishSource("app/(auth)/login/page.tsx", "utf8");
+    const welcomeSource = readEnglishSource(
       "components/welcome/welcome-provider.tsx",
       "utf8",
     );

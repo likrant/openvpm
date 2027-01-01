@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { AlertCircle, CalendarX2 } from "lucide-react";
@@ -20,6 +21,7 @@ function dateInputValue(d: Date): string {
 }
 
 export default function PublicBookingPage() {
+  const tr = useTranslations("appBookSlug");
   const params = useParams();
   const slug = (params.slug as string) ?? "";
   const formId = useId();
@@ -88,8 +90,8 @@ export default function PublicBookingPage() {
       <EmptyState
         className="py-16"
         icon={AlertCircle}
-        title="This appointment request page isn't available"
-        description="The link may be incorrect, or online appointment requests may be turned off. Please contact the clinic directly."
+        title={tr("thisAppointmentRequestPageIsntAvailable")}
+        description={tr("theLinkMayBeIncorrectOrOnline")}
       />
     );
   }
@@ -187,31 +189,31 @@ export default function PublicBookingPage() {
             />
           </svg>
         </div>
-        <h1 className="text-xl font-bold text-gray-900 mb-2">Request sent!</h1>
+        <h1 className="text-xl font-bold text-gray-900 mb-2">{tr("requestSent")}</h1>
         <p className="text-gray-600 max-w-sm mx-auto">{book.data.message}</p>
         <div className="mx-auto mt-5 max-w-sm rounded-xl border border-gray-200 bg-gray-50 p-4 text-left text-sm">
           <p className="mb-3 font-semibold text-gray-900">
-            Requested — not yet confirmed
+            {tr("requestedNotYetConfirmed")}
           </p>
           <dl className="space-y-2 text-gray-600">
             <div className="flex justify-between gap-4">
-              <dt>Pet</dt>
+              <dt>{tr("pet")}</dt>
               <dd className="font-medium text-gray-900">{petName}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt>Visit</dt>
+              <dt>{tr("visit")}</dt>
               <dd className="font-medium text-gray-900">
-                {selectedType?.name ?? "Appointment"}
+                {selectedType?.name ?? tr("appointment")}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt>Preferred time</dt>
+              <dt>{tr("preferredTime")}</dt>
               <dd className="font-medium text-gray-900">
-                {date} at {time}
+                {date} {tr("at")} {time}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt>Clinic</dt>
+              <dt>{tr("clinic")}</dt>
               <dd className="text-right font-medium text-gray-900">
                 {selectedLocation?.name ?? data.practice.name}
               </dd>
@@ -219,10 +221,10 @@ export default function PublicBookingPage() {
           </dl>
         </div>
         <p className="text-gray-500 text-sm mt-4">
-          We sent the details to the clinic. Questions?{" "}
+          {tr("weSentTheDetailsToTheClinic")}{" "}
           {data.practice.phone
-            ? `Call ${data.practice.phone}.`
-            : "Contact the clinic."}
+            ? tr("call", { phone: String(data.practice.phone) })
+            : tr("contactTheClinic")}
         </p>
       </div>
     );
@@ -272,11 +274,10 @@ export default function PublicBookingPage() {
       >
         <div>
           <h2 className="text-base font-semibold text-gray-900">
-            Request an appointment
+            {tr("requestAnAppointment")}
           </h2>
           <p className="mt-1 text-sm text-gray-500">
-            Choose a preferred time. The clinic will review your request and
-            confirm the appointment with you.
+            {tr("chooseAPreferredTimeTheClinicWill")}
           </p>
         </div>
 
@@ -286,7 +287,7 @@ export default function PublicBookingPage() {
               htmlFor={locationFieldId}
               className="block text-sm font-medium text-gray-700 mb-1.5"
             >
-              Clinic location
+              {tr("clinicLocation")}
             </label>
             <select
               id={locationFieldId}
@@ -299,7 +300,7 @@ export default function PublicBookingPage() {
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
             >
               <option value="" disabled>
-                Choose a location
+                {tr("chooseALocation")}
               </option>
               {data.locations.map((location) => (
                 <option key={location.id} value={location.id}>
@@ -327,7 +328,7 @@ export default function PublicBookingPage() {
             htmlFor={typeFieldId}
             className="block text-sm font-medium text-gray-700 mb-1.5"
           >
-            What do you need?
+            {tr("whatDoYouNeed")}
           </label>
           <select
             id={typeFieldId}
@@ -340,11 +341,11 @@ export default function PublicBookingPage() {
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
           >
             <option value="" disabled>
-              Choose a visit type
+              {tr("chooseAVisitType")}
             </option>
             {data.types.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name} ({t.durationMinutes} min)
+                {t.name} ({t.durationMinutes} {tr("min")}
               </option>
             ))}
           </select>
@@ -355,7 +356,7 @@ export default function PublicBookingPage() {
             htmlFor={dateFieldId}
             className="block text-sm font-medium text-gray-700 mb-1.5"
           >
-            Pick a day
+            {tr("pickADay")}
           </label>
           <input
             id={dateFieldId}
@@ -375,14 +376,14 @@ export default function PublicBookingPage() {
         {date && typeId && locationId && (
           <fieldset>
             <legend className="text-sm font-medium text-gray-700 mb-2">
-              Pick a time
+              {tr("pickATime")}
             </legend>
             {slots.isLoading && (
-              <p className="text-xs text-gray-500">Checking suggested times…</p>
+              <p className="text-xs text-gray-500">{tr("checkingSuggestedTimes")}</p>
             )}
             {!slots.isLoading && slots.error && (
               <p className="text-xs text-red-600">
-                Suggested times could not be loaded. Please try again.
+                {tr("suggestedTimesCouldNotBeLoadedPlease")}
               </p>
             )}
             {!slots.isLoading &&
@@ -391,7 +392,7 @@ export default function PublicBookingPage() {
               slots.data.length === 0 && (
                 <div className="flex items-center gap-2 text-xs text-gray-500">
                   <CalendarX2 className="h-4 w-4" />
-                  No suggested request times that day. Try another date.
+                  {tr("noSuggestedRequestTimesThatDayTry")}
                 </div>
               )}
             {!slots.isLoading &&
@@ -435,14 +436,14 @@ export default function PublicBookingPage() {
         )}
 
         <div className="border-t border-gray-100 pt-5 space-y-4">
-          <p className="text-sm font-semibold text-gray-900">About you</p>
+          <p className="text-sm font-semibold text-gray-900">{tr("aboutYou")}</p>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label
                 htmlFor={firstNameFieldId}
                 className="block text-sm font-medium text-gray-700 mb-1.5"
               >
-                First name
+                {tr("firstName")}
               </label>
               <input
                 id={firstNameFieldId}
@@ -459,7 +460,7 @@ export default function PublicBookingPage() {
                 htmlFor={lastNameFieldId}
                 className="block text-sm font-medium text-gray-700 mb-1.5"
               >
-                Last name
+                {tr("lastName")}
               </label>
               <input
                 id={lastNameFieldId}
@@ -478,7 +479,7 @@ export default function PublicBookingPage() {
                 htmlFor={emailFieldId}
                 className="block text-sm font-medium text-gray-700 mb-1.5"
               >
-                Email
+                {tr("email")}
               </label>
               <input
                 id={emailFieldId}
@@ -496,8 +497,8 @@ export default function PublicBookingPage() {
                 htmlFor={phoneFieldId}
                 className="block text-sm font-medium text-gray-700 mb-1.5"
               >
-                Phone{" "}
-                <span className="text-gray-400 font-normal">(optional)</span>
+                {tr("phone")}{" "}
+                <span className="text-gray-400 font-normal">{tr("optional")}</span>
               </label>
               <input
                 id={phoneFieldId}
@@ -514,7 +515,7 @@ export default function PublicBookingPage() {
           {/* Honeypot: invisible to humans, present for bots. */}
           <div className="absolute -left-[9999px] top-auto" aria-hidden="true">
             <label htmlFor={websiteFieldId}>
-              Website
+              {tr("website")}
               <input
                 id={websiteFieldId}
                 tabIndex={-1}
@@ -531,7 +532,7 @@ export default function PublicBookingPage() {
                 htmlFor={petNameFieldId}
                 className="block text-sm font-medium text-gray-700 mb-1.5"
               >
-                Pet's name
+                {tr("petsName")}
               </label>
               <input
                 id={petNameFieldId}
@@ -547,7 +548,7 @@ export default function PublicBookingPage() {
                 htmlFor={speciesFieldId}
                 className="block text-sm font-medium text-gray-700 mb-1.5"
               >
-                Pet type
+                {tr("petType")}
               </label>
               <select
                 id={speciesFieldId}
@@ -569,7 +570,7 @@ export default function PublicBookingPage() {
               htmlFor={reasonFieldId}
               className="block text-sm font-medium text-gray-700 mb-1.5"
             >
-              What's this visit about?
+              {tr("whatsThisVisitAbout")}
             </label>
             <textarea
               id={reasonFieldId}
@@ -578,7 +579,7 @@ export default function PublicBookingPage() {
               required
               rows={3}
               maxLength={BOOKING_REASON_MAX_LENGTH}
-              placeholder="Tell us a little about what your pet needs"
+              placeholder={tr("tellUsALittleAboutWhatYour")}
               className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
             />
           </div>
@@ -627,7 +628,7 @@ export default function PublicBookingPage() {
               ))}
               {intakeChecked && intakeIssues.length ? (
                 <p className="text-sm text-red-600" role="alert">
-                  Check the highlighted answers.
+                  {tr("checkTheHighlightedAnswers")}
                 </p>
               ) : null}
             </fieldset>
@@ -650,16 +651,16 @@ export default function PublicBookingPage() {
           style={{ backgroundColor: accent }}
         >
           {book.isPending
-            ? "Sending request…"
+            ? tr("sendingRequest")
             : selectedType
-              ? `Request ${selectedType.name}`
-              : "Request appointment"}
+              ? tr("request", { name: String(selectedType.name) })
+              : tr("requestAppointment")}
         </button>
         <p className="text-center text-xs text-gray-400">
-          Prefer to talk to a person?
+          {tr("preferToTalkToAPerson")}
           {data.practice.phone
-            ? ` Call ${data.practice.phone}.`
-            : " Contact the clinic."}
+            ? tr("call2", { phone: String(data.practice.phone) })
+            : tr("contactTheClinic2")}
         </p>
       </form>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import {
@@ -27,7 +28,6 @@ import {
   CLINIC_MODEL_OPTIONS,
   FIRST_GOAL_OPTIONS,
   SELF_HOST_GOAL,
-  clinicModelOption,
   firstDayTasks,
   type ClinicModel,
   type FirstGoal,
@@ -71,10 +71,10 @@ export function ClinicIntentBuilder({
   firstGoal,
   onClinicModelChange,
   onFirstGoalChange,
-  intro = "Start with one useful workflow. We’ll shape OpenVPM around the way your team works—and you stay in control.",
+  intro: customIntro,
   showClinicModel = true,
   showFirstGoal = true,
-  goalLegend = "What would feel useful first?",
+  goalLegend,
   beforeChoices,
   afterChoices,
 }: {
@@ -89,7 +89,8 @@ export function ClinicIntentBuilder({
   beforeChoices?: ReactNode;
   afterChoices?: ReactNode;
 }) {
-  const selectedModel = clinicModelOption(clinicModel);
+  const tr = useTranslations("onboardingClinicIntentBuilder");
+  const intro = customIntro === undefined ? tr("intro") : customIntro;
   const tasks = firstDayTasks(clinicModel, firstGoal);
   const goalOptions =
     clinicModel === "exploring"
@@ -116,7 +117,7 @@ export function ClinicIntentBuilder({
         {showClinicModel ? (
           <fieldset className={intro ? "mt-7" : undefined}>
             <legend className="text-sm font-semibold text-slate-950 sm:text-base">
-              What kind of care do you provide?
+              {tr("whatKindOfCareDoYouProvide")}
             </legend>
             <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
               {CLINIC_MODEL_OPTIONS.map((option) => {
@@ -144,7 +145,7 @@ export function ClinicIntentBuilder({
                       <Icon className="h-5 w-5" strokeWidth={1.8} />
                     </span>
                     <span className="mt-2.5 block max-w-[10rem] text-[13px] font-semibold leading-[1.3] text-slate-900 sm:text-sm">
-                      {option.label}
+                      {tr(`models.${option.value}`)}
                     </span>
                     {active ? (
                       <span className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
@@ -165,7 +166,7 @@ export function ClinicIntentBuilder({
             }
           >
             <legend className="text-sm font-semibold text-slate-950 sm:text-base">
-              {goalLegend}
+              {goalLegend ?? tr("goalLegend")}
             </legend>
             <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
               {goalOptions.map((option) => {
@@ -195,7 +196,7 @@ export function ClinicIntentBuilder({
                       <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
                     </span>
                     <span className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-slate-800 sm:text-sm">
-                      {option.label}
+                      {tr(`goals.${option.value}`)}
                     </span>
                     <span
                       className={cn(
@@ -237,10 +238,10 @@ export function ClinicIntentBuilder({
               </span>
               <div>
                 <h3 className="font-heading text-lg font-semibold text-slate-950 sm:text-xl">
-                  Your first OpenVPM day
+                  {tr("yourFirstOpenVPMDay")}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Shaped for {selectedModel.shortLabel.toLowerCase()} care
+                  {tr("profileSummary", { model: tr(`models.${clinicModel}`) })}
                 </p>
               </div>
             </div>
@@ -261,7 +262,7 @@ export function ClinicIntentBuilder({
                       <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
                     </span>
                     <span className="text-sm font-medium leading-5 text-slate-800">
-                      {task}
+                      {tr(`tasks.${task}`)}
                     </span>
                   </li>
                 );
@@ -270,7 +271,7 @@ export function ClinicIntentBuilder({
 
             <div className="mt-4 flex items-center gap-2 text-xs text-primary">
               <ShieldCheck className="h-4 w-4" strokeWidth={1.8} />
-              <span>Nothing moves until you review it.</span>
+              <span>{tr("nothingMovesUntilYouReviewIt")}</span>
             </div>
           </div>
           <style>{`

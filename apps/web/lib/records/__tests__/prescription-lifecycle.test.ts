@@ -1,9 +1,10 @@
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
 import { describe, expect, it } from "vitest";
 import {
   effectivePrescriptionStatus,
   isPrescriptionLifecycleReasonValid,
   prescriptionLifecycleHistoryLabel,
-  prescriptionLifecycleLabel,
 } from "../prescription-lifecycle";
 
 describe("prescription lifecycle policy", () => {
@@ -50,14 +51,20 @@ describe("prescription lifecycle policy", () => {
     expect(isPrescriptionLifecycleReasonValid("x".repeat(501))).toBe(false);
   });
 
+  const tr = createTranslator({
+    locale: "en", messages: en, namespace: "recordsPrescriptionLifecycleControl",
+  });
+
   it("uses plain-language history labels", () => {
-    expect(prescriptionLifecycleLabel("refill_dispensed")).toBe(
+    const label = (eventType: "refill_dispensed" | "refill_authorized" | "cancelled") =>
+      prescriptionLifecycleHistoryLabel({ eventType, productId: null, quantity: null }, tr);
+    expect(label("refill_dispensed")).toBe(
       "Refill dispensed",
     );
-    expect(prescriptionLifecycleLabel("refill_authorized")).toBe(
+    expect(label("refill_authorized")).toBe(
       "External refill authorized",
     );
-    expect(prescriptionLifecycleLabel("cancelled")).toBe(
+    expect(label("cancelled")).toBe(
       "Prescription cancelled",
     );
   });
@@ -68,14 +75,14 @@ describe("prescription lifecycle policy", () => {
         eventType: "created",
         productId: "product-1",
         quantity: 30,
-      }),
+      }, tr),
     ).toBe("Prescription created and 30 dispensed from clinic inventory");
     expect(
       prescriptionLifecycleHistoryLabel({
         eventType: "created",
         productId: null,
         quantity: 30,
-      }),
+      }, tr),
     ).toBe("Prescription created");
   });
 });

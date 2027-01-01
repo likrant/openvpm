@@ -1,33 +1,38 @@
 /**
- * Languages of the interface, each under the name its speakers use. This does
- * not select a country, currency or date format. Those follow the clinic's
- * region in `lib/locale`.
- *
- * Clinics are offered a language once it is `reviewed`: a native speaker has
- * read all of it, and it covers the screens a clinic uses every day.
+ * UI language. This is not a formatting locale and it does not select a
+ * country, currency, or clinic region.
  */
-export const LANGUAGES = {
-  en: { name: "English", reviewed: true },
-  "es-419": { name: "Español (Latinoamérica)", reviewed: false },
-  it: { name: "Italiano", reviewed: false },
-} as const;
+export const SUPPORTED_LANGUAGES = ["en", "es-419", "it", "uk", "ro"] as const;
 
-export type Language = keyof typeof LANGUAGES;
+export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
-/** Every page is built in English, and English fills gaps in a translation. */
-export const DEFAULT_LANGUAGE = "en" satisfies Language;
+export const DEFAULT_LANGUAGE: Language = "en";
 
-export type Translation = Exclude<Language, typeof DEFAULT_LANGUAGE>;
+/** Cookie set by the language switcher. Contributors can also set it directly. */
+export const LOCALE_COOKIE = "NEXT_LOCALE";
+/** Browser-only preference scoped to the client portal. */
+export const PORTAL_LOCALE_COOKIE = "PORTAL_LOCALE";
 
-export function isLanguage(value: string): value is Language {
-  return Object.keys(LANGUAGES).includes(value);
+export const LOCALE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+
+/**
+ * next-intl needs one zone so server and client markup match. Clinic dates,
+ * times, and currencies stay on the helpers in `lib/locale`.
+ */
+export const MESSAGE_TIME_ZONE = "UTC";
+
+export function canonicalLanguage(
+  value: string | null | undefined,
+): Language | null {
+  if (!value) return null;
+  const normalized = value.trim().toLowerCase();
+  return (SUPPORTED_LANGUAGES as readonly string[]).includes(normalized)
+    ? (normalized as Language)
+    : null;
 }
 
-/** Drafts can be picked during development, where they are written. */
-export function languageChoices(
-  showDrafts = process.env.NODE_ENV === "development",
-): Language[] {
-  return (Object.keys(LANGUAGES) as Language[]).filter(
-    (language) => showDrafts || LANGUAGES[language].reviewed,
-  );
+export function isSupportedLanguage(
+  value: string | null | undefined,
+): value is Language {
+  return canonicalLanguage(value) !== null;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
@@ -66,10 +67,13 @@ const shots = {
     fit: styles.productImageTop,
   },
 };
-const previewTabs = [
-  { id: "whiteboard", label: "The clinic board" },
-  { id: "visit-clinical-work", label: "The patient record" },
-] as const;
+function getPreviewTabsLabels(tr: ReturnType<typeof useTranslations<"demoDemoLogin">>) {
+  const previewTabs = [
+    { id: "whiteboard", label: tr("labelTheClinicBoard") },
+    { id: "visit-clinical-work", label: tr("labelThePatientRecord") },
+  ] as const;
+  return previewTabs;
+}
 function ProductImage({
   id,
   priority = false,
@@ -107,6 +111,8 @@ function OpeningDemo() {
 }
 
 export function DemoLogin() {
+  const tr = useTranslations("demoDemoLogin");
+  const previewTabs = getPreviewTabsLabels(tr);
   const searchParams = useSearchParams();
   const visitorId = useFunnelVisitorId();
   const nextPath = safeAuthNextPath(searchParams.get("next"), "/demo-start");
@@ -124,7 +130,7 @@ export function DemoLogin() {
   const landingTracked = useRef(false);
   const gateTracked = useRef(false);
   const [previewTab, setPreviewTab] =
-    useState<(typeof previewTabs)[number]["id"]>("whiteboard");
+    useState<(ReturnType<typeof getPreviewTabsLabels>)[number]["id"]>("whiteboard");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
@@ -172,7 +178,7 @@ export function DemoLogin() {
       setError(
         cause instanceof Error
           ? cause.message
-          : "The demo is temporarily unavailable. Please try again.",
+          : tr("theDemoIsTemporarilyUnavailablePleaseTry"),
       );
     } finally {
       submitting.current = false;
@@ -185,7 +191,7 @@ export function DemoLogin() {
       <header className={styles.header}>
         <a
           href="https://openvpm.com"
-          aria-label="OpenVPM home"
+          aria-label={tr("openVPMHome")}
           className={styles.brand}
         >
           <span>
@@ -194,11 +200,11 @@ export function DemoLogin() {
           OpenVPM
         </a>
         <a href="https://openvpm.com" className={styles.backLink}>
-          <ArrowLeft size={15} aria-hidden="true" /> Back to website
+          <ArrowLeft size={15} aria-hidden="true" /> {tr("backToWebsite")}
         </a>
       </header>
       <div className={styles.split}>
-        <section className={styles.formPanel} aria-label="Demo setup">
+        <section className={styles.formPanel} aria-label={tr("demoSetup")}>
           <div className={styles.formInner}>
             <h1>A day in your shoes.</h1>
             <p className={styles.intro}>
@@ -244,7 +250,7 @@ export function DemoLogin() {
             {loading && <p role="status">Opening demo…</p>}
             {error && <p role="alert" className={styles.error}>{error}</p>}
             <p className={styles.startClinic}>
-              Ready for your own workspace?{" "}
+              {tr("readyForYourOwnWorkspace")}{" "}
               <a
                 href={buildDemoLoginSignupUrl(attribution, {
                   appOrigin: cloudSignupAppOrigin(),
@@ -257,25 +263,24 @@ export function DemoLogin() {
                   })
                 }
               >
-                Start my clinic
+                {tr("startMyClinic")}
               </a>
             </p>
           </div>
         </section>
 
-        <aside className={styles.showcase} aria-label="A look inside OpenVPM">
+        <aside className={styles.showcase} aria-label={tr("aLookInsideOpenVPM")}>
           <div className={styles.showcaseCopy}>
-            <span className={styles.liveDot} aria-hidden="true" />A LITTLE LOOK
-            INSIDE
+            <span className={styles.liveDot} aria-hidden="true" />{tr("aLITTLELOOKINSIDE")}
             <h2>
-              A whole clinic.
+              {tr("aWholeClinic")}
               <br />
-              Ready to explore.
+              {tr("readyToExplore")}
             </h2>
             <p>
-              Patients to meet. Visits to follow.
+              {tr("patientsToMeetVisitsToFollow")}
               <br />
-              See how the day comes together in OpenVPM.
+              {tr("seeHowTheDayComesTogetherIn")}
             </p>
           </div>
           <div className={styles.previewWindow}>
@@ -288,7 +293,7 @@ export function DemoLogin() {
               <div
                 className={styles.previewTabs}
                 role="group"
-                aria-label="Product preview"
+                aria-label={tr("productPreview")}
               >
                 {previewTabs.map((tab) => (
                   <button

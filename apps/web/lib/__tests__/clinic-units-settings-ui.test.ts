@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import * as React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglish } from "@/i18n/render-english";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/trpc", () => ({
@@ -26,7 +26,7 @@ const ambulatorySource = readFileSync(
 const pageSource = readFileSync("app/(dashboard)/settings/page.tsx", "utf8");
 
 function selectedValues(settings: unknown): string[] {
-  const markup = renderToStaticMarkup(
+  const markup = renderEnglish(
     React.createElement(ClinicUnitsSettingsCard, { settings }),
   );
   return (markup.match(/<option[^>]*>/g) ?? [])
@@ -59,7 +59,7 @@ describe("clinic units settings", () => {
   });
 
   it("offers every weight and temperature unit", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderEnglish(
       React.createElement(ClinicUnitsSettingsCard, { settings: {} }),
     );
     for (const unit of ["kg", "lb", "oz", "g", "C", "F"]) {

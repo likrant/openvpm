@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 
 const mocks = vi.hoisted(() => ({
   recordAuditLog: vi.fn(async () => undefined),
@@ -694,7 +694,7 @@ describe("records.createPrescription safety enforcement", () => {
 });
 
 describe("records list query scoping", () => {
-  const source = readFileSync(
+  const source = readEnglishSource(
     new URL("../routers/records.ts", import.meta.url),
     "utf8",
   );
@@ -762,7 +762,7 @@ describe("records list query scoping", () => {
 });
 
 describe("records prescription retry UX", () => {
-  const source = readFileSync(
+  const source = readEnglishSource(
     new URL("../../app/(dashboard)/records/page.tsx", import.meta.url),
     "utf8",
   );

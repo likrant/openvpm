@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 
-const NEW_CLIENT_SOURCE = readFileSync(
+const NEW_CLIENT_SOURCE = readEnglishSource(
   new URL("../../app/(dashboard)/clients/new/page.tsx", import.meta.url),
   "utf8",
 );
-const EDIT_CLIENT_SOURCE = readFileSync(
+const EDIT_CLIENT_SOURCE = readEnglishSource(
   new URL("../../app/(dashboard)/clients/[id]/edit/page.tsx", import.meta.url),
   "utf8",
 );

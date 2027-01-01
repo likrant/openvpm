@@ -1,12 +1,15 @@
-import { useTranslations } from "use-intl";
+import { useTranslations } from "next-intl";
 
-/** Checked by `pnpm type-check`: a misspelled text key must not compile. */
-export function typedKeys(): void {
+/** Imported by type-check so a misspelled catalog key fails `tsc`. */
+export function typedCatalogKeys(): void {
   const signIn = useTranslations("auth.signIn");
   signIn("submit");
   signIn("rateLimitedMinutes", { count: 2 });
-  // @ts-expect-error There is no such key.
+  // @ts-expect-error Unknown catalog keys must fail type-check.
   signIn("missingKey");
-  // @ts-expect-error There is no such group.
-  useTranslations("auth.missingGroup");
+
+  const metadata = useTranslations("metadata");
+  metadata("title");
+  // @ts-expect-error Unknown catalog keys must fail type-check.
+  metadata("missing");
 }

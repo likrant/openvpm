@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { PawPrint, X } from "lucide-react";
 import type { GuideContext } from "@/components/tour/guide-recipes";
 import type { WelcomeCardId } from "@/lib/welcome/cards";
@@ -48,11 +49,12 @@ export function WelcomeSurface({
   onSkip: () => void;
   onSetupInstead: () => void;
 }) {
+  const tr = useTranslations("welcomeWelcomeSurface");
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Welcome to OpenVPM"
+      aria-label={tr("welcomeToOpenVPM")}
       className="fixed inset-0 z-[80] overflow-y-auto"
       style={{
         background:
@@ -62,7 +64,7 @@ export function WelcomeSurface({
       <button
         type="button"
         onClick={onSkip}
-        aria-label="Skip the welcome"
+        aria-label={tr("skipTheWelcome")}
         className="absolute right-4 top-4 rounded-full p-2 text-slate-500 transition-colors hover:bg-white/70 hover:text-slate-800"
       >
         <X className="h-5 w-5" />

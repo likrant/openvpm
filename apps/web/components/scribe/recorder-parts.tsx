@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Loader2, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -29,6 +30,7 @@ export function RecordingStatus({
   elapsedSeconds: number;
   level: number;
 }) {
+  const tr = useTranslations("scribeRecorderParts");
   const stopped = paused || interrupted;
   return (
     <div className="space-y-2">
@@ -42,7 +44,7 @@ export function RecordingStatus({
                 : "h-2.5 w-2.5 animate-pulse rounded-full bg-destructive motion-reduce:animate-none"
             }
           />
-          {interrupted ? "Recording interrupted" : paused ? "Paused" : "Recording"}
+          {interrupted ? tr("recordingInterrupted") : paused ? tr("paused") : tr("recording")}
         </span>
         <span className="font-mono text-sm tabular-nums">
           {formatClock(elapsedSeconds)}
@@ -51,13 +53,11 @@ export function RecordingStatus({
       </div>
       {interrupted ? (
         <p className="text-sm text-amber-700 dark:text-amber-400" role="alert">
-          Something else took over the microphone, so nothing is being recorded.
-          Press Resume to carry on.
+          {tr("somethingElseTookOverTheMicrophoneSo")}
         </p>
       ) : hearingNothing ? (
         <p className="text-sm text-amber-700 dark:text-amber-400" role="status">
-          Scribe isn&apos;t hearing anything. If people are talking, check that
-          the right microphone is chosen and not muted.
+          {tr("scribeIsntHearingAnythingIfPeopleAre")}
         </p>
       ) : null}
     </div>
@@ -68,12 +68,13 @@ const LEVEL_BARS = 12;
 
 /** A small input meter: bars that light up with how loud the room is. */
 function MicLevel({ level }: { level: number }) {
+  const tr = useTranslations("scribeRecorderParts");
   const lit = Math.round(Math.min(1, Math.max(0, level)) * LEVEL_BARS);
   return (
     <div
       className="flex h-4 items-end gap-0.5"
       role="meter"
-      aria-label="Microphone level"
+      aria-label={tr("microphoneLevel")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(level * 100)}
@@ -104,21 +105,22 @@ export function ScribePlanNotice({
   blocked: { needsCard: boolean; message: string };
   canManage: boolean;
 }) {
+  const tr = useTranslations("scribeRecorderParts");
   return (
     <div className="space-y-2 text-sm" role="status">
       <p>
         {blocked.needsCard
-          ? "Scribe uses OpenVPM AI, which starts once a card is on your trial. Adding a card does not end the trial or charge you today."
+          ? tr("scribeUsesOpenVPMAIWhichStartsOnce")
           : blocked.message}
       </p>
       {canManage ? (
         <Button asChild size="sm">
           <a href="/settings?tab=billing">
-            {blocked.needsCard ? "Add a card to start using Scribe" : "Open billing"}
+            {blocked.needsCard ? tr("addACardToStartUsingScribe") : tr("openBilling")}
           </a>
         </Button>
       ) : (
-        <p className="text-muted-foreground">Ask a practice administrator.</p>
+        <p className="text-muted-foreground">{tr("askAPracticeAdministrator")}</p>
       )}
     </div>
   );
@@ -127,7 +129,7 @@ export function ScribePlanNotice({
 export function ConsentNotice({
   onAgree,
   onCancel,
-  agreeLabel = "Everyone agrees, start recording",
+  agreeLabel,
   pending = false,
 }: {
   onAgree: () => void;
@@ -135,13 +137,13 @@ export function ConsentNotice({
   agreeLabel?: string;
   pending?: boolean;
 }) {
+  const tr = useTranslations("scribeRecorderParts");
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        <span className="font-medium">Before you record.</span> Make sure
-        everyone in the room knows the visit is being recorded and agrees to
-        it. The recording is sent to the clinic&apos;s AI provider to be written
-        up and is not kept by OpenVPM.
+        {tr.rich("recordingConsent", {
+          span: (chunks) => <span className="font-medium">{chunks}</span>,
+        })}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={onAgree} disabled={pending}>
@@ -150,10 +152,10 @@ export function ConsentNotice({
           ) : (
             <Mic className="mr-2 h-4 w-4" />
           )}
-          {agreeLabel}
+          {agreeLabel ?? tr("everyoneAgreesStartRecording")}
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={pending}>
-          Cancel
+          {tr("cancel")}
         </Button>
       </div>
     </div>

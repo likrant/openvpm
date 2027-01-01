@@ -1,4 +1,4 @@
-export const CLINIC_REGION_CODES = ["US", "CA", "GB", "IE", "AU", "JP", "MX"] as const;
+export const CLINIC_REGION_CODES = ["US", "CA", "GB", "IE", "AU", "JP", "MX", "UA", "RO", "MD", "IT", "ES"] as const;
 
 export type ClinicRegionCode = (typeof CLINIC_REGION_CODES)[number];
 export type JurisdictionSelectionSource =
@@ -17,6 +17,11 @@ export const CLINIC_REGION_OPTIONS: ReadonlyArray<{
   { code: "AU", label: "Australia" },
   { code: "JP", label: "Japan" },
   { code: "MX", label: "Mexico" },
+  { code: "UA", label: "Ukraine" },
+  { code: "RO", label: "Romania" },
+  { code: "MD", label: "Moldova" },
+  { code: "IT", label: "Italy" },
+  { code: "ES", label: "Spain" },
 ];
 
 export const CLINIC_TIMEZONES = [
@@ -39,6 +44,11 @@ export const CLINIC_TIMEZONES = [
   "Europe/Dublin",
   "Australia/Sydney",
   "Asia/Tokyo",
+  "Europe/Kyiv",
+  "Europe/Bucharest",
+  "Europe/Chisinau",
+  "Europe/Rome",
+  "Europe/Madrid",
 ];
 
 export function isClinicRegionCode(value: string): value is ClinicRegionCode {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   PREVISIT_INTAKE_FIELD_DEFINITIONS,
@@ -25,6 +26,7 @@ export function BookingIntakeSettings({
   onFormChange,
   disabled = false,
 }: BookingIntakeSettingsProps) {
+  const tr = useTranslations("settingsBookingIntakeSettings");
   const usingForm = Boolean(intakeFormId);
   const selectedFieldKeySet = new Set(selectedFieldKeys);
 
@@ -50,17 +52,15 @@ export function BookingIntakeSettings({
           id="booking-intake-settings-heading"
           className="text-sm font-semibold text-gray-900"
         >
-          Pre-visit intake
+          {tr("preVisitIntake")}
         </h3>
         <p className="mt-1 text-sm text-gray-500">
-          These questions appear on the public appointment request. Answers
-          remain owner-reported and are saved with the request. They
-          do not overwrite saved client or patient information.
+          {tr("theseQuestionsAppearOnThePublicAppointment")}
         </p>
       </div>
 
       <fieldset className="space-y-2" disabled={disabled}>
-        <legend className="sr-only">Intake questions</legend>
+        <legend className="sr-only">{tr("intakeQuestions")}</legend>
         <label className="flex items-center gap-2 text-sm text-gray-800">
           <input
             type="radio"
@@ -69,7 +69,7 @@ export function BookingIntakeSettings({
             onChange={() => onFormChange?.(null)}
             className="h-4 w-4 accent-teal-600"
           />
-          Standard questions
+          {tr("standardQuestions")}
         </label>
         <label className="flex items-center gap-2 text-sm text-gray-800">
           <input
@@ -80,16 +80,15 @@ export function BookingIntakeSettings({
             onChange={() => onFormChange?.(bookingForms[0]?.id ?? null)}
             className="h-4 w-4 accent-teal-600"
           />
-          A booking form from Forms
+          {tr("aBookingFormFromForms")}
         </label>
         {!bookingForms.length ? (
           <p className="pl-6 text-sm text-gray-500">
-            Build and publish a booking form in{" "}
+            {tr("buildAndPublishABookingFormIn")}{" "}
             <Link href="/forms" className="font-medium text-teal-700 hover:underline">
-              Forms
+              {tr("forms")}
             </Link>{" "}
-            to ask your own questions, such as fasting or medications before
-            surgery.
+            {tr("toAskYourOwnQuestionsSuchAs")}
           </p>
         ) : null}
       </fieldset>
@@ -100,7 +99,7 @@ export function BookingIntakeSettings({
             htmlFor="booking-intake-form"
             className="block text-sm font-medium text-gray-800"
           >
-            Booking form
+            {tr("bookingForm")}
           </label>
           <select
             id="booking-intake-form"
@@ -119,7 +118,7 @@ export function BookingIntakeSettings({
       ) : null}
 
       <fieldset className="space-y-3" disabled={disabled} hidden={usingForm}>
-        <legend className="sr-only">Public appointment request fields</legend>
+        <legend className="sr-only">{tr("publicAppointmentRequestFields")}</legend>
         {PREVISIT_INTAKE_FIELD_DEFINITIONS.map((field) => {
           const inputId = `booking-intake-${field.key}`;
 
@@ -147,8 +146,7 @@ export function BookingIntakeSettings({
       </fieldset>
 
       <p className="text-sm text-gray-500" hidden={usingForm}>
-        All fields are optional. Leave every field unchecked to hide this
-        section from the public request form.
+        {tr("allFieldsAreOptionalLeaveEveryField")}
       </p>
     </section>
   );

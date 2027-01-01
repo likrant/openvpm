@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Gauge } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -31,6 +32,7 @@ function Stat({ label, value, detail }: { label: string; value: string; detail?:
  * versus annual split.
  */
 export function UsageBillingPanel() {
+  const tr = useTranslations("adminUsageBillingPanel");
   const [days, setDays] = useState<(typeof WINDOWS)[number]>(30);
   const { data, error, isLoading } = trpc.usageBillingAdmin.report.useQuery(
     { days },
@@ -42,9 +44,9 @@ export function UsageBillingPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-muted-foreground">
           <Gauge className="h-4 w-4" />
-          <h3 className="text-sm">Usage billing</h3>
+          <h3 className="text-sm">{tr("usageBilling")}</h3>
         </div>
-        <div className="flex gap-1" role="group" aria-label="Window">
+        <div className="flex gap-1" role="group" aria-label={tr("window")}>
           {WINDOWS.map((window) => (
             <button
               key={window}
@@ -58,32 +60,29 @@ export function UsageBillingPanel() {
                   : "border-border text-muted-foreground hover:bg-muted",
               )}
             >
-              {window} days
+              {window} {tr("days")}
             </button>
           ))}
         </div>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Usage that happened in the last {days} days. Cost is the provider cost
-        estimate recorded with each AI response and text; revenue is the base
-        subscription price for the window plus overage. Excluded test practices
-        are left out.
+        {tr("usageThatHappenedInTheLast")} {days} {tr("daysCostIsTheProviderCostEstimate")}
       </p>
 
       {error ? (
-        <p className="mt-3 text-sm text-red-700">Could not load usage billing: {error.message}</p>
+        <p className="mt-3 text-sm text-red-700">{tr("couldNotLoadUsageBilling")} {error.message}</p>
       ) : isLoading || !data ? (
-        <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+        <p className="mt-3 text-sm text-muted-foreground">{tr("loading")}</p>
       ) : (
         <>
           <div className="mt-4 grid gap-3 sm:grid-cols-4">
             <Stat
-              label="Base revenue (window)"
+              label={tr("baseRevenueWindow")}
               value={usd(data.totals.baseRevenueInWindowUsd)}
             />
-            <Stat label="Overage (window)" value={usd(data.totals.overageUsd)} />
+            <Stat label={tr("overageWindow")} value={usd(data.totals.overageUsd)} />
             <Stat
-              label="Estimated provider cost"
+              label={tr("estimatedProviderCost")}
               value={usd(data.totals.estimatedCostUsd)}
               detail={
                 data.totals.costShare === null
@@ -92,7 +91,7 @@ export function UsageBillingPanel() {
               }
             />
             <Stat
-              label="Overage not yet sent"
+              label={tr("overageNotYetSent")}
               value={data.meterQueue.pendingUnits.toLocaleString()}
               detail={`${data.meterQueue.pendingRows} events queued · ${data.meterQueue.sentInWindow} sent in window`}
             />
@@ -102,12 +101,12 @@ export function UsageBillingPanel() {
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted-foreground">
                 <tr>
-                  <th className="py-1 pr-3 font-medium">Unit</th>
-                  <th className="py-1 pr-3 font-medium">Used</th>
-                  <th className="py-1 pr-3 font-medium">Overage units</th>
-                  <th className="py-1 pr-3 font-medium">Overage</th>
-                  <th className="py-1 pr-3 font-medium">Est. cost</th>
-                  <th className="py-1 font-medium">Events without cost</th>
+                  <th className="py-1 pr-3 font-medium">{tr("unit")}</th>
+                  <th className="py-1 pr-3 font-medium">{tr("used")}</th>
+                  <th className="py-1 pr-3 font-medium">{tr("overageUnits")}</th>
+                  <th className="py-1 pr-3 font-medium">{tr("overage")}</th>
+                  <th className="py-1 pr-3 font-medium">{tr("estCost")}</th>
+                  <th className="py-1 font-medium">{tr("eventsWithoutCost")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -127,23 +126,23 @@ export function UsageBillingPanel() {
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
-              <h4 className="text-xs font-medium text-muted-foreground">Monthly and annual</h4>
+              <h4 className="text-xs font-medium text-muted-foreground">{tr("monthlyAndAnnual")}</h4>
               <table className="mt-1 w-full text-left text-sm">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
-                    <th className="py-1 pr-3 font-medium">Plan</th>
-                    <th className="py-1 pr-3 font-medium">Paying</th>
-                    <th className="py-1 pr-3 font-medium">Locations</th>
-                    <th className="py-1 pr-3 font-medium">Trialing</th>
-                    <th className="py-1 pr-3 font-medium">Base / month</th>
-                    <th className="py-1 font-medium">Overage</th>
+                    <th className="py-1 pr-3 font-medium">{tr("plan")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("paying")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("locations")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("trialing")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("baseMonth")}</th>
+                    <th className="py-1 font-medium">{tr("overage")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.cadences.map((row) => (
                     <tr key={row.cadence} className="border-t border-border">
                       <td className="py-1.5 pr-3">
-                        {row.cadence === "month" ? "Monthly" : row.cadence === "year" ? "Annual" : "Not yet known"}
+                        {row.cadence === "month" ? tr("monthly") : row.cadence === "year" ? tr("annual") : tr("notYetKnown")}
                       </td>
                       <td className="py-1.5 pr-3">{row.payingPractices}</td>
                       <td className="py-1.5 pr-3">{row.payingLocations}</td>
@@ -156,16 +155,16 @@ export function UsageBillingPanel() {
               </table>
             </div>
             <div>
-              <h4 className="text-xs font-medium text-muted-foreground">Unsent overage</h4>
+              <h4 className="text-xs font-medium text-muted-foreground">{tr("unsentOverage")}</h4>
               <ul className="mt-1 space-y-1 text-sm">
-                <li>Queued for Stripe: {data.meterQueue.pendingRows}</li>
+                <li>{tr("queuedForStripe")} {data.meterQueue.pendingRows}</li>
                 <li>
-                  Before the subscription had overage prices (not billable):{" "}
+                  {tr("beforeTheSubscriptionHadOveragePricesNot")}{" "}
                   {data.meterQueue.beforeAttachedRows}
                 </li>
-                <li>Older than Stripe accepts (35 days): {data.meterQueue.tooOldRows}</li>
-                <li>Held for recovery review: {data.meterQueue.heldRows}</li>
-                <li>No Stripe customer: {data.meterQueue.noCustomerRows}</li>
+                <li>{tr("olderThanStripeAccepts35Days")} {data.meterQueue.tooOldRows}</li>
+                <li>{tr("heldForRecoveryReview")} {data.meterQueue.heldRows}</li>
+                <li>{tr("noStripeCustomer")} {data.meterQueue.noCustomerRows}</li>
               </ul>
             </div>
           </div>
@@ -173,7 +172,7 @@ export function UsageBillingPanel() {
           {data.topPractices.length > 0 ? (
             <div className="mt-4">
               <h4 className="text-xs font-medium text-muted-foreground">
-                Top practices by overage
+                {tr("topPracticesByOverage")}
               </h4>
               <table className="mt-1 w-full text-left text-sm">
                 <tbody>
@@ -181,10 +180,10 @@ export function UsageBillingPanel() {
                     <tr key={practice.practiceId} className="border-t border-border">
                       <td className="py-1.5 pr-3">{practice.name}</td>
                       <td className="py-1.5 pr-3 text-muted-foreground">
-                        {practice.cadence === "year" ? "Annual" : practice.cadence === "month" ? "Monthly" : "—"}
+                        {practice.cadence === "year" ? tr("annual") : practice.cadence === "month" ? tr("monthly") : "—"}
                       </td>
-                      <td className="py-1.5 pr-3">{usd(practice.overageUsd)} overage</td>
-                      <td className="py-1.5">{usd(practice.estimatedCostUsd)} cost</td>
+                      <td className="py-1.5 pr-3">{usd(practice.overageUsd)} {tr("overage2")}</td>
+                      <td className="py-1.5">{usd(practice.estimatedCostUsd)} {tr("cost")}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MessageSquare, Check, Loader2 } from "lucide-react";
@@ -21,6 +22,7 @@ export function SetUpTextingStep({
 }: {
   register: (h: StepHandle) => void;
 }) {
+  const tr = useTranslations("onboardingStepsSetUpTexting");
   const status = trpc.messaging.getStatus.useQuery(undefined, { retry: false });
   const [wizardOpen, setWizardOpen] = useState(false);
 
@@ -117,49 +119,40 @@ export function SetUpTextingStep({
       <p className="text-sm leading-6 text-slate-600">
         {!setupCapabilityKnown ? (
           <>
-            Texting setup is optional. We are checking whether new-number setup
-            is available for this clinic. Email appointment reminders remain
-            available, so you can continue and return to texting later.
+            {tr("textingSetupIsOptionalWeAreChecking")}
           </>
         ) : setupDisabled ? (
           hosted ? (
             <>
               {hasAnyNumber
-                ? "Your clinic has an existing texting setup to review, but new-number setup is not currently available. "
-                : "Texting setup is currently a controlled clinic pilot and is not available for this clinic yet. "}
-              Email appointment reminders remain available, so you can continue
-              without new texting setup. Review{" "}
+                ? tr("yourClinicHasAnExistingTextingSetup")
+                : tr("textingSetupIsCurrentlyAControlledClinic")}
+              {tr("emailAppointmentRemindersRemainAvailableSoYou")}{" "}
               <Link
                 href="/settings?tab=messaging"
                 className="font-medium text-emerald-700 underline underline-offset-2"
               >
-                Messaging settings
+                {tr("messagingSettings")}
               </Link>{" "}
-              or{" "}
+              {tr("or")}{" "}
               <a
                 href="mailto:support@openvpm.com?subject=OpenVPM%20texting%20pilot"
                 className="font-medium text-emerald-700 underline underline-offset-2"
               >
-                contact OpenVPM support
+                {tr("contactOpenVPMSupport")}
               </a>{" "}
               {hasAnyNumber
-                ? " for help with the existing setup."
-                : " when your clinic is ready to join the pilot."}
+                ? tr("forHelpWithTheExistingSetup")
+                : tr("whenYourClinicIsReadyToJoin")}
             </>
           ) : (
             <>
-              Texting number setup is disabled in this deployment. Email
-              appointment reminders remain available, so you can continue
-              without texting. Ask your deployment administrator to configure
-              the provider and enable provisioning before setup.
+              {tr("textingNumberSetupIsDisabledInThis")}
             </>
           )
         ) : (
           <>
-            Text your clients about appointments, reminders, and results, and
-            let them text you back. OpenVPM can set up a new local texting
-            number; your existing clinic voice line stays unchanged. This is
-            optional, so skip it and set it up later if you like.
+            {tr("textYourClientsAboutAppointmentsRemindersAnd")}
           </>
         )}
       </p>
@@ -173,54 +166,53 @@ export function SetUpTextingStep({
             {status.isLoading ? (
               <p className="flex items-center gap-2 text-sm text-slate-500">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Checking your texting setup…
+                {tr("checkingYourTextingSetup")}
               </p>
             ) : status.error ? (
               <div className="space-y-1">
                 <p className="text-sm font-medium text-slate-900">
-                  Unable to check texting setup
+                  {tr("unableToCheckTextingSetup")}
                 </p>
                 <p className="text-xs text-slate-500">
-                  Retry this step before starting or changing setup.
+                  {tr("retryThisStepBeforeStartingOrChanging")}
                 </p>
               </div>
             ) : setupUnavailable ? (
               <div className="space-y-1">
                 <p className="text-sm font-medium text-slate-900">
                   {hosted
-                    ? "Texting setup is in a controlled pilot"
-                    : "Texting number setup is disabled"}
+                    ? tr("textingSetupIsInAControlledPilot")
+                    : tr("textingNumberSetupIsDisabled")}
                 </p>
                 <p className="text-xs text-slate-500">
                   {hosted
-                    ? "Email appointment reminders remain available while OpenVPM approves clinics for texting setup."
-                    : "Email appointment reminders remain available while your administrator configures texting."}
+                    ? tr("emailAppointmentRemindersRemainAvailableWhileOpenVPM")
+                    : tr("emailAppointmentRemindersRemainAvailableWhileYour")}
                 </p>
               </div>
             ) : setupDisabled && !messaging ? (
               <div className="space-y-1">
                 <p className="text-sm font-medium text-slate-900">
-                  New-number setup is unavailable
+                  {tr("newNumberSetupIsUnavailable")}
                 </p>
                 <p className="text-xs text-slate-500">
-                  Review the clinic&apos;s existing texting setup in Messaging
-                  settings.
+                  {tr("reviewTheClinicsExistingTextingSetupIn")}
                 </p>
               </div>
             ) : messaging ? (
               <div className="space-y-1">
                 <p className="text-sm font-medium text-slate-900">
-                  {messaging.senderE164 ?? "Texting setup needs attention"}
+                  {messaging.senderE164 ?? tr("textingSetupNeedsAttention")}
                 </p>
                 <p className="text-xs text-slate-500">{statusDetail}</p>
               </div>
             ) : (
               <div className="space-y-1">
                 <p className="text-sm font-medium text-slate-900">
-                  Texting is not set up yet
+                  {tr("textingIsNotSetUpYet")}
                 </p>
                 <p className="text-xs text-slate-500">
-                  Set up a number for {location?.name ?? "your clinic"}.
+                  {tr("setUpANumberFor")} {location?.name ?? tr("yourClinic")}.
                 </p>
               </div>
             )}
@@ -230,7 +222,7 @@ export function SetUpTextingStep({
               <Button asChild type="button" variant="outline" size="sm">
                 <Link href="/settings?tab=messaging">
                   {isConfigured ? <Check className="mr-1.5 h-4 w-4" /> : null}
-                  Messaging settings
+                  {tr("messagingSettings")}
                 </Link>
               </Button>
             ) : setupAvailable ? (
@@ -240,7 +232,7 @@ export function SetUpTextingStep({
                 size="sm"
                 onClick={() => setWizardOpen(true)}
               >
-                Set up texting
+                {tr("setUpTexting")}
               </Button>
             ) : null
           ) : null}

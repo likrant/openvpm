@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -14,13 +15,6 @@ import {
 } from "@/lib/portal/date";
 
 const speciesEmoji: Record<string, string> = PATIENT_SPECIES_EMOJI;
-
-function formatDate(
-  d: string | Date | null,
-  timeZone?: string | null
-): string {
-  return formatPortalDate(d, undefined, timeZone);
-}
 
 type Tab = "vaccinations" | "prescriptions" | "weights";
 
@@ -42,6 +36,12 @@ function certificateFilename(patientName: string, vaccineName: string): string {
 }
 
 export default function PetDetailPage() {
+  const tr = useTranslations("appPortalTokenPetsPetId");
+  const locale = useLocale();
+  const speciesLabel = useTranslations("species");
+  const sexLabel = useTranslations("patientSex");
+  const formatDate = (d: string | Date | null, timeZone?: string | null) =>
+    formatPortalDate(d, undefined, timeZone, locale);
   const params = useParams();
   const petId = params.petId as string;
   const [activeTab, setActiveTab] = useState<Tab>("vaccinations");
@@ -69,14 +69,14 @@ export default function PetDetailPage() {
         <EmptyState
           className="py-12"
           icon={AlertCircle}
-          title="Unable to load pet information"
-          description="Please refresh this page or return to the portal home."
+          title={tr("unableToLoadPetInformation")}
+          description={tr("pleaseRefreshThisPageOrReturnTo")}
         />
         <Link
           href="/portal"
           className="mt-4 inline-block text-sm font-medium text-primary hover:text-primary/80"
         >
-          Back to portal
+          {tr("backToPortal")}
         </Link>
       </div>
     );
@@ -139,7 +139,7 @@ export default function PetDetailPage() {
       );
     } catch {
       setCertificateError(
-        "This certificate is no longer available. Refresh to see current vaccination records."
+        tr("thisCertificateIsNoLongerAvailableRefresh")
       );
       await utils.portal.getPetDetail.invalidate({
         patientId: petId,
@@ -150,27 +150,27 @@ export default function PetDetailPage() {
   }
 
   const tabs: { key: Tab; label: string; count: number }[] = [
-    { key: "vaccinations", label: "Vaccinations", count: data.vaccinations.length },
-    { key: "prescriptions", label: "Prescriptions", count: data.prescriptions.length },
-    { key: "weights", label: "Weight History", count: data.weights.length },
+    { key: "vaccinations", label: tr("vaccinations"), count: data.vaccinations.length },
+    { key: "prescriptions", label: tr("prescriptions"), count: data.prescriptions.length },
+    { key: "weights", label: tr("weightHistory"), count: data.weights.length },
   ];
 
   function vaccinationStatus(nextDue: string | null): {
     label: string;
     className: string;
   } {
-    if (!nextDue) return { label: "No due date", className: "bg-gray-100 text-gray-600" };
+    if (!nextDue) return { label: tr("noDueDate"), className: "bg-gray-100 text-gray-600" };
     const daysUntil = portalCalendarDayDifference(
       nextDue,
       new Date(),
       practiceTimeZone
     );
     if (daysUntil === null) {
-      return { label: "No due date", className: "bg-gray-100 text-gray-600" };
+      return { label: tr("noDueDate"), className: "bg-gray-100 text-gray-600" };
     }
-    if (daysUntil < 0) return { label: "Overdue", className: "bg-red-100 text-red-700" };
-    if (daysUntil <= 30) return { label: "Due soon", className: "bg-amber-100 text-amber-700" };
-    return { label: "Up to date", className: "bg-green-100 text-green-700" };
+    if (daysUntil < 0) return { label: tr("overdue"), className: "bg-red-100 text-red-700" };
+    if (daysUntil <= 30) return { label: tr("dueSoon"), className: "bg-amber-100 text-amber-700" };
+    return { label: tr("upToDate"), className: "bg-green-100 text-green-700" };
   }
 
   return (
@@ -183,7 +183,7 @@ export default function PetDetailPage() {
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
         </svg>
-        Back to all pets
+        {tr("backToAllPets")}
       </Link>
 
       {/* Pet Header */}
@@ -194,11 +194,11 @@ export default function PetDetailPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{data.name}</h1>
           <p className="text-gray-500">
-            {data.breed || data.species} &middot; {data.color || ""} &middot;{" "}
-            {calculatePortalAge(data.dob)}
+            {data.breed || (speciesLabel.has(data.species as never) ? speciesLabel(data.species as never) : data.species)} &middot; {data.color || ""} &middot;{" "}
+            {calculatePortalAge(data.dob, undefined, locale)}
           </p>
           <p className="text-sm text-gray-400 capitalize">
-            {data.sex?.replace("_", " ")}
+            {data.sex ? (sexLabel.has(data.sex as never) ? sexLabel(data.sex as never) : data.sex) : "—"}
           </p>
         </div>
       </div>
@@ -210,7 +210,7 @@ export default function PetDetailPage() {
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
             </svg>
-            Allergy Alerts
+            {tr("allergyAlerts")}
           </h3>
           <ul className="space-y-1">
             {data.allergies.map((a) => (
@@ -273,18 +273,18 @@ export default function PetDetailPage() {
             <EmptyState
               className="py-10"
               icon={Shield}
-              title="No vaccination records yet"
+              title={tr("noVaccinationRecordsYet")}
             />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-gray-500">
-                    <th className="pb-2 font-medium">Vaccine</th>
-                    <th className="pb-2 font-medium">Given</th>
-                    <th className="pb-2 font-medium">Next Due</th>
-                    <th className="pb-2 font-medium">Status</th>
-                    <th className="pb-2 font-medium">Certificate</th>
+                    <th className="pb-2 font-medium">{tr("vaccine")}</th>
+                    <th className="pb-2 font-medium">{tr("given")}</th>
+                    <th className="pb-2 font-medium">{tr("nextDue")}</th>
+                    <th className="pb-2 font-medium">{tr("status")}</th>
+                    <th className="pb-2 font-medium">{tr("certificate")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -313,8 +313,8 @@ export default function PetDetailPage() {
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
                             {certificatePendingId === v.id
-                              ? "Checking..."
-                              : "Download"}
+                              ? tr("checking")
+                              : tr("download")}
                           </button>
                         </td>
                       </tr>
@@ -334,18 +334,18 @@ export default function PetDetailPage() {
             <EmptyState
               className="py-10"
               icon={Pill}
-              title="No active prescriptions"
+              title={tr("noActivePrescriptions")}
             />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 text-left text-gray-500">
-                    <th className="pb-2 font-medium">Medication</th>
-                    <th className="pb-2 font-medium">Dosage</th>
-                    <th className="pb-2 font-medium">Frequency</th>
-                    <th className="pb-2 font-medium">Refills</th>
-                    <th className="pb-2 font-medium">End Date</th>
+                    <th className="pb-2 font-medium">{tr("medication")}</th>
+                    <th className="pb-2 font-medium">{tr("dosage")}</th>
+                    <th className="pb-2 font-medium">{tr("frequency")}</th>
+                    <th className="pb-2 font-medium">{tr("refills")}</th>
+                    <th className="pb-2 font-medium">{tr("endDate")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -386,7 +386,7 @@ export default function PetDetailPage() {
             <EmptyState
               className="py-10"
               icon={Activity}
-              title="No weight records yet"
+              title={tr("noWeightRecordsYet")}
             />
           ) : (
             <div className="space-y-3">
@@ -404,9 +404,9 @@ export default function PetDetailPage() {
                   >
                     <div>
                       <p className="font-medium text-gray-900">
-                        {currentWeight.toFixed(1)} kg
+                        {currentWeight.toFixed(1)} {tr("kg")}
                         <span className="ml-1 text-gray-400 text-sm">
-                          ({(currentWeight * 2.205).toFixed(1)} lbs)
+                          ({(currentWeight * 2.205).toFixed(1)} {tr("lbs")}
                         </span>
                       </p>
                       <p className="text-xs text-gray-400">
@@ -424,7 +424,7 @@ export default function PetDetailPage() {
                         }`}
                       >
                         {diff > 0 ? "+" : ""}
-                        {diff.toFixed(1)} kg
+                        {diff.toFixed(1)} {tr("kg")}
                       </span>
                     )}
                   </div>

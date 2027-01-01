@@ -1,5 +1,5 @@
 import * as React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglish } from "@/i18n/render-english";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -86,7 +86,7 @@ function draw<P extends object>(
 ): string {
   harness.cursor = 0;
   harness.elements = [];
-  return renderToStaticMarkup(
+  return renderEnglish(
     React.createElement(component, props as P & React.Attributes),
   );
 }

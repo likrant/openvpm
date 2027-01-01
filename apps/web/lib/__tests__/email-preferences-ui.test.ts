@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { fileURLToPath } from "node:url";
 
-const page = readFileSync(
+const page = readEnglishSource(
   fileURLToPath(
     new URL("../../app/email-preferences/page.tsx", import.meta.url),
   ),
   "utf8",
 );
-const form = readFileSync(
+const form = readEnglishSource(
   fileURLToPath(
     new URL("../../app/email-preferences/preference-form.tsx", import.meta.url),
   ),

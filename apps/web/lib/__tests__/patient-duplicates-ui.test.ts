@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("patient duplicate review UI", () => {
-  const listSource = readFileSync("app/(dashboard)/patients/page.tsx", "utf8");
-  const reviewSource = readFileSync(
+  const listSource = readEnglishSource("app/(dashboard)/patients/page.tsx", "utf8");
+  const reviewSource = readEnglishSource(
     "app/(dashboard)/patients/duplicates/page.tsx",
     "utf8",
   );

@@ -1,36 +1,54 @@
 "use client";
 
-import { startTransition, useOptimistic } from "react";
-import { languageChoices, LANGUAGES, type Language } from "@/i18n/config";
-import { useLanguage } from "./language-provider";
+import { useLocale, useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { setLanguage, setPortalLanguage } from "@/i18n/actions";
+import { isLanguage } from "@/i18n/area-config";
+import { saveLanguage } from "@/i18n/saved-language";
+import { SUPPORTED_LANGUAGES } from "@/i18n/config";
 
-const choices = languageChoices();
+export function LanguageSwitcher({ compact = false, scope = "staff" }: { compact?: boolean; scope?: "staff" | "portal" } = {}) {
+  const t = useTranslations("common.language");
+  const locale = useLocale();
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [ready, setReady] = useState(false);
+  const [selected, setSelected] = useState<string>(locale);
 
-/** Shows nothing until there is a second language to offer. */
-export function LanguageSwitcher() {
-  const { language, chooseLanguage, text } = useLanguage();
-  // Shows the new choice while its text is loading.
-  const [selected, setSelected] = useOptimistic(language);
+  useEffect(() => {
+    setReady(true);
+    setSelected(locale);
+  }, [locale]);
 
-  if (choices.length < 2) return null;
+  function onChange(next: string) {
+    const previous = selected;
+    setSelected(next);
+    startTransition(async () => {
+      try {
+        await (scope === "portal" ? setPortalLanguage(next) : setLanguage(next));
+        if (scope === "staff" && isLanguage(next)) saveLanguage(next);
+        router.refresh();
+      } catch {
+        setSelected(previous);
+      }
+    });
+  }
 
   return (
-    <label className="mt-6 flex items-center justify-center gap-2">
-      <span className="text-sm text-muted-foreground">{text.language}</span>
+    <label className={compact ? "flex items-center gap-2 p-2" : "mt-6 flex items-center justify-center gap-2"}>
+      <span className={compact ? "sr-only" : "text-sm text-muted-foreground"}>
+        {t("label")}
+      </span>
       <select
         value={selected}
-        onChange={(event) => {
-          const next = event.target.value as Language;
-          startTransition(() => {
-            setSelected(next);
-            chooseLanguage(next);
-          });
-        }}
-        className="rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
+        disabled={!ready || pending}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-w-0 rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground"
       >
-        {choices.map((choice) => (
-          <option key={choice} value={choice} lang={choice}>
-            {LANGUAGES[choice].name}
+        {SUPPORTED_LANGUAGES.map((language) => (
+          <option key={language} value={language}>
+            {t(language)}
           </option>
         ))}
       </select>

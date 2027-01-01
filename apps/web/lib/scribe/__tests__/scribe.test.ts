@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import {
   canUseScribeRole,
   effectiveScribeEnabled,
@@ -179,7 +179,7 @@ describe("scribe drafting", () => {
   });
 
   it("keeps the page free of server-only drafting code", () => {
-    const page = readFileSync(
+    const page = readEnglishSource(
       new URL("../../../app/(dashboard)/scribe/page.tsx", import.meta.url),
       "utf8",
     );
@@ -187,12 +187,12 @@ describe("scribe drafting", () => {
     expect(page).not.toContain("@/lib/scribe/transcribe");
     expect(page).toMatch(/Nothing here\s+is saved to a chart/);
     // Recording never starts without the consent step, on any screen.
-    const consent = readFileSync(
+    const consent = readEnglishSource(
       new URL("../../../components/scribe/recorder-parts.tsx", import.meta.url),
       "utf8",
     );
     expect(consent).toContain("Everyone agrees, start recording");
-    const panel = readFileSync(
+    const panel = readEnglishSource(
       new URL(
         "../../../components/scribe/visit-scribe-panel.tsx",
         import.meta.url,

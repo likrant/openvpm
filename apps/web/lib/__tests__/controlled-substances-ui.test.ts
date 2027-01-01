@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   CONTROLLED_SUBSTANCE_DRUG_NAME_MAX_LENGTH,
@@ -14,7 +14,7 @@ import {
 } from "../controlled-substances/policy";
 
 describe("controlled substances UI bounds", () => {
-  const source = readFileSync(
+  const source = readEnglishSource(
     "app/(dashboard)/controlled-substances/page.tsx",
     "utf8"
   );

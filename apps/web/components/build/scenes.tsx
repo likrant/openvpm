@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import {
@@ -403,6 +404,7 @@ export function dayMoments(draft: BuildState): DayMoment[] {
 const MOMENT_HEIGHT = 76;
 
 export function WelcomeStage({ draft, playId, still }: SceneProps) {
+  const tr = useTranslations("buildScenes");
   const moments = dayMoments(draft);
   // Each moment arrives, then resolves, one after the next.
   const beat = useBeats(
@@ -413,7 +415,7 @@ export function WelcomeStage({ draft, playId, still }: SceneProps) {
   const arrived = Math.min(moments.length, Math.ceil(beat / 2));
   return (
     <Stage
-      label="A day at your clinic"
+      label={tr("aDayAtYourClinic")}
       icon={Sun}
     >
       <ol className="relative flex w-full flex-col justify-between">
@@ -541,6 +543,7 @@ export function BrandControls({
   onContinue,
   clinicLookup = false,
 }: SceneProps) {
+  const tr = useTranslations("buildScenes");
   const fileRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -592,7 +595,7 @@ export function BrandControls({
           htmlFor="build-clinic-name"
           className="mb-2 block text-[15px] font-medium text-slate-700"
         >
-          Clinic name
+          {tr("clinicName")}
         </label>
         <ClinicNameField
           inputRef={nameRef}
@@ -603,7 +606,7 @@ export function BrandControls({
           className="h-14 w-full rounded-xl border border-slate-200 bg-white px-4 text-lg font-medium [@media(max-height:720px)]:h-12 outline-none transition-colors placeholder:font-normal placeholder:text-slate-400 focus:border-[var(--b)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--b)_20%,white)]"
         />
       </form>
-      <Label>What kind of practice?</Label>
+      <Label>{tr("whatKindOfPractice")}</Label>
       <div className="flex flex-wrap gap-2">
         {BUILD_PRACTICE_TYPES.map((type) => (
           <Chip
@@ -628,13 +631,13 @@ export function BrandControls({
           </Chip>
         ))}
       </div>
-      <Label>Color and logo</Label>
+      <Label>{tr("colorAndLogo")}</Label>
       <div className="flex flex-wrap items-center gap-2">
         {BUILD_BRAND_COLORS.map((color) => (
           <button
             key={color}
             type="button"
-            aria-label={`Use ${color}`}
+            aria-label={tr("use", { color: String(color) })}
             aria-pressed={draft.brandColor === color}
             onClick={() => update({ brandColor: color })}
             className={cn(
@@ -653,10 +656,10 @@ export function BrandControls({
               : "border-[1.5px] border-dashed border-slate-300 bg-white text-slate-500 hover:border-slate-400 hover:text-slate-800",
           )}
           style={customColor ? { background: draft.brandColor } : undefined}
-          title={customColor ? "Change your color" : "Add your own color"}
+          title={customColor ? tr("changeYourColor") : tr("addYourOwnColor")}
         >
           <span className="sr-only">
-            {customColor ? "Change your color" : "Add your own color"}
+            {customColor ? tr("changeYourColor") : tr("addYourOwnColor")}
           </span>
           {customColor ? null : (
             <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
@@ -675,7 +678,7 @@ export function BrandControls({
           accept="image/png,image/jpeg,image/webp,image/svg+xml"
           className="sr-only"
           onChange={(event) => void onFile(event.target.files?.[0])}
-          aria-label="Upload your logo"
+          aria-label={tr("uploadYourLogo")}
         />
         {draft.logo ? (
           <span className="inline-flex items-center gap-3">
@@ -685,7 +688,7 @@ export function BrandControls({
               onClick={() => fileRef.current?.click()}
               className="text-sm font-medium text-slate-700 underline-offset-4 hover:underline"
             >
-              Change
+              {tr("change")}
             </button>
             <button
               type="button"
@@ -693,7 +696,7 @@ export function BrandControls({
               className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
             >
               <X className="h-3.5 w-3.5" />
-              Remove
+              {tr("remove")}
             </button>
           </span>
         ) : (
@@ -708,7 +711,7 @@ export function BrandControls({
             ) : (
               <ImagePlus className="h-4 w-4" />
             )}
-            Add your logo
+            {tr("addYourLogo")}
           </button>
         )}
       </div>
@@ -718,6 +721,7 @@ export function BrandControls({
 }
 
 export function BrandStage({ draft }: SceneProps) {
+  const tr = useTranslations("buildScenes");
   const name = brandName(draft);
   const sample = sampleFor(draft);
   const dueLabel = sample.due
@@ -725,7 +729,7 @@ export function BrandStage({ draft }: SceneProps) {
     .replace(/^./, (c) => c.toUpperCase());
   return (
     <Stage
-      label="What your clients see"
+      label={tr("whatYourClientsSee")}
     >
       <BrowserWindow className="bg-slate-50">
         <div className="flex items-center gap-2.5 border-b border-slate-100 bg-white px-4 py-2.5">
@@ -733,10 +737,10 @@ export function BrandStage({ draft }: SceneProps) {
           <div className="min-w-0 text-[11px] leading-4">
             <div className="truncate font-semibold">{name}</div>
             <div className="truncate text-slate-500">
-              {sample.pet}&apos;s visit is tomorrow
+              {sample.pet}{tr("sVisitIsTomorrow")}
             </div>
           </div>
-          <span className="ml-auto text-[10px] text-slate-400">8:00 AM</span>
+          <span className="ml-auto text-[10px] text-slate-400">{tr("text800AM")}</span>
         </div>
         <div className="mx-auto mt-4 w-[300px] overflow-hidden rounded-lg border border-slate-200 bg-white">
           <div
@@ -748,16 +752,15 @@ export function BrandStage({ draft }: SceneProps) {
               <ClinicMark name={name} logo={draft.logo} size={24} />
               <b className="truncate text-[12px] text-slate-900">{name}</b>
             </div>
-            <p className="font-semibold text-slate-900">Hi {sample.owner},</p>
+            <p className="font-semibold text-slate-900">{tr("hi")} {sample.owner},</p>
             <p className="mt-1">
-              {sample.pet}&apos;s {sample.visit.toLowerCase()} is tomorrow,
-              Tuesday at 9:00 AM. Reply to this email if you need to change it.
+              {sample.pet}{tr("s")} {sample.visit.toLowerCase()} {tr("isTomorrowTuesdayAt900AM")}
             </p>
             <span
               className="mt-3 inline-block rounded-md px-3 py-1.5 text-[10.5px] font-semibold text-white transition-colors duration-500"
               style={{ background: "var(--b)" }}
             >
-              View appointment
+              {tr("viewAppointment")}
             </span>
           </div>
         </div>
@@ -766,33 +769,33 @@ export function BrandStage({ draft }: SceneProps) {
         <PortalHeader clinicName={name} logo={draft.logo} />
         <div className="space-y-2 p-2.5">
           <div className="px-0.5 text-[12px] font-semibold">
-            Welcome back, {sample.owner}
+            {tr("welcomeBack")} {sample.owner}
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-2.5">
-            <div className="text-[9.5px] font-medium text-slate-500">Upcoming</div>
+            <div className="text-[9.5px] font-medium text-slate-500">{tr("upcoming")}</div>
             <div className="mt-0.5 font-medium">
               {sample.pet} · {sample.visit}
             </div>
-            <div className="text-[10px] text-slate-500">Tue, 9:00 AM</div>
+            <div className="text-[10px] text-slate-500">{tr("tue900AM")}</div>
           </div>
           <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
             <div className="min-w-0">
-              <div className="text-[9.5px] font-medium text-slate-500">Due soon</div>
+              <div className="text-[9.5px] font-medium text-slate-500">{tr("dueSoon")}</div>
               <div className="truncate font-medium">{dueLabel}</div>
             </div>
             <span
               className="rounded-md px-2 py-1 text-[10px] font-semibold text-white transition-colors duration-500"
               style={{ background: "var(--b)" }}
             >
-              Book
+              {tr("book")}
             </span>
           </div>
           <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-2.5">
             <div>
-              <div className="text-[9.5px] font-medium text-slate-500">Balance</div>
+              <div className="text-[9.5px] font-medium text-slate-500">{tr("balance")}</div>
               <div className="font-medium">$0.00</div>
             </div>
-            <StatusPill label="Paid up" tone="green" />
+            <StatusPill label={tr("paidUp")} tone="green" />
           </div>
         </div>
       </Phone>
@@ -820,6 +823,7 @@ export function bookWin(draft: BuildState): StoryWin {
 const HOUR_HEIGHT = 60;
 
 function ScheduleBlock({ visit, fresh = false }: { visit: DayVisit; fresh?: boolean }) {
+  const tr = useTranslations("buildScenes");
   const height = visit.length * HOUR_HEIGHT - 3;
   return (
     <motion.div
@@ -842,7 +846,7 @@ function ScheduleBlock({ visit, fresh = false }: { visit: DayVisit; fresh?: bool
         <span className="truncate">{visit.pet}</span>
         {fresh ? (
           <span className="ml-auto shrink-0 text-[9.5px] font-medium text-slate-500">
-            Booked online
+            {tr("bookedOnline")}
           </span>
         ) : null}
       </div>
@@ -856,6 +860,7 @@ function ScheduleBlock({ visit, fresh = false }: { visit: DayVisit; fresh?: bool
 }
 
 export function BookStage({ draft, playId, still }: SceneProps) {
+  const tr = useTranslations("buildScenes");
   const beat = useBeats([900, 1700, 2500, 2900, 3600], playId, still);
   const name = brandName(draft);
   const offered = draft.services.filter((service) => service.on);
@@ -878,7 +883,7 @@ export function BookStage({ draft, playId, still }: SceneProps) {
   );
   return (
     <Stage
-      label="Monday, 9:41 PM"
+      label={tr("monday941PM")}
       icon={Moon}
       pointers={[client]}
     >
@@ -887,11 +892,11 @@ export function BookStage({ draft, playId, still }: SceneProps) {
         logo={draft.logo}
         modules={profile.modules}
         active="Schedule"
-        title="Tuesday"
+        title={tr("tuesday")}
         actions={
           <span className="flex rounded-md border border-slate-200 text-[10px] font-medium">
-            <span className="rounded-l-md bg-slate-100 px-2 py-0.5">Day</span>
-            <span className="px-2 py-0.5 text-slate-500">Week</span>
+            <span className="rounded-l-md bg-slate-100 px-2 py-0.5">{tr("day")}</span>
+            <span className="px-2 py-0.5 text-slate-500">{tr("week")}</span>
           </span>
         }
       >
@@ -933,12 +938,12 @@ export function BookStage({ draft, playId, still }: SceneProps) {
         overlay={
           <PhoneOverlay
             on={beat >= 4}
-            title="Request sent"
+            title={tr("requestSent")}
             detail={
               <>
-                Tue, 9:00 AM · {first}
+                {tr("tue900AM2")} {first}
                 <br />
-                {name} will confirm shortly.
+                {name} {tr("willConfirmShortly")}
               </>
             }
           />
@@ -948,7 +953,7 @@ export function BookStage({ draft, playId, still }: SceneProps) {
           <BookingHeader clinicName={name} logo={draft.logo} />
           <div className="rounded-xl bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)]">
             <div className="mb-1 text-[10px] font-medium text-slate-600">
-              Appointment type
+              {tr("appointmentType")}
             </div>
             <div
               data-point="service"
@@ -957,10 +962,10 @@ export function BookStage({ draft, playId, still }: SceneProps) {
                 beat >= 1 ? "border-[var(--b)] text-slate-900" : "border-slate-200 text-slate-400",
               )}
             >
-              {beat >= 1 ? first : "Choose a service"}
+              {beat >= 1 ? first : tr("chooseAService")}
             </div>
             <div className="mb-1 mt-2.5 text-[10px] font-medium text-slate-600">
-              Tuesday
+              {tr("tuesday")}
             </div>
             <div className="grid grid-cols-3 gap-1">
               {["8:30", "9:00", "9:30", "1:00", "2:30", "4:00"].map((slot) => {
@@ -986,7 +991,7 @@ export function BookStage({ draft, playId, still }: SceneProps) {
               style={{ background: "var(--b)" }}
               animate={{ scale: beat === 3 ? 0.96 : 1 }}
             >
-              Request appointment
+              {tr("requestAppointment")}
             </motion.div>
           </div>
         </div>
@@ -1007,6 +1012,7 @@ export function remindWin(draft: BuildState): StoryWin {
 const CLIENT_REPLY = "Awesome, thank you! 😊";
 
 export function RemindStage({ draft, playId, still }: SceneProps) {
+  const tr = useTranslations("buildScenes");
   // The reminder lands, the client replies, and the front desk reads it.
   const beat = useBeats([500, 2700, 3200, 4500], playId, still);
   const reply = useTyped(CLIENT_REPLY, 1500, playId, still, 1);
@@ -1050,7 +1056,7 @@ export function RemindStage({ draft, playId, still }: SceneProps) {
   ];
   return (
     <Stage
-      label="Tuesday, 8:00 AM"
+      label={tr("tuesday800AM")}
       icon={Sunrise}
       pointers={[client, staff]}
     >
@@ -1059,21 +1065,21 @@ export function RemindStage({ draft, playId, still }: SceneProps) {
         logo={draft.logo}
         modules={profile.modules}
         active="Inbox"
-        title="Inbox"
+        title={tr("inbox")}
       >
         <div className="mb-2.5 grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-slate-200 px-2.5 py-2">
-            <div className="text-[10px] text-slate-500">Reminders sent</div>
+            <div className="text-[10px] text-slate-500">{tr("remindersSent")}</div>
             <div className="mt-0.5 flex items-center justify-between">
               <b className="font-heading text-[14px]">12</b>
-              <StatusPill label="Sent" tone="green" />
+              <StatusPill label={tr("sent")} tone="green" />
             </div>
           </div>
           <div className="rounded-lg border border-slate-200 px-2.5 py-2">
             <div className="truncate text-[10px] text-slate-500">{sample.recall.split(" · ")[0]}</div>
             <div className="mt-0.5 flex items-center justify-between">
               <b className="font-heading text-[14px]">{sample.recall.split(" · ")[1]?.split(" ")[0]}</b>
-              <StatusPill label="Sending" tone="brand" />
+              <StatusPill label={tr("sending")} tone="brand" />
             </div>
           </div>
         </div>
@@ -1114,7 +1120,7 @@ export function RemindStage({ draft, playId, still }: SceneProps) {
                 />
               ) : null}
               {thread.confirmed ? (
-                <StatusPill label="Confirmed" tone="green" />
+                <StatusPill label={tr("confirmed")} tone="green" />
               ) : null}
             </motion.div>
           ))}
@@ -1143,7 +1149,7 @@ export function RemindStage({ draft, playId, still }: SceneProps) {
         </div>
         <div className="absolute inset-x-2 bottom-2 flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1.5 text-[10.5px]">
           <span data-point="reply" className={cn("flex-1 truncate", !reply.count || replied ? "text-slate-400" : "text-slate-900")}>
-            {replied || !reply.count ? "Text message" : reply.shown}
+            {replied || !reply.count ? tr("textMessage") : reply.shown}
           </span>
           <span
             data-point="send"
@@ -1179,6 +1185,7 @@ export function visitWin(draft: BuildState): StoryWin {
 const VISIT_BEATS = [600, 3400, 3800, 4200, 4900] as const;
 
 export function VisitStage({ draft, playId, still }: SceneProps) {
+  const tr = useTranslations("buildScenes");
   const sample = sampleFor(draft);
   const sections = sample.soap.map((line) => {
     const at = line.indexOf(": ");
@@ -1205,15 +1212,15 @@ export function VisitStage({ draft, playId, still }: SceneProps) {
   const sent = beat >= 5;
   const status =
     sent
-      ? { label: "Ready for checkout", tone: "green" as const }
+      ? { label: tr("readyForCheckout"), tone: "green" as const }
       : beat >= 1
-        ? { label: "In exam", tone: "brand" as const }
-        : { label: "Checked in", tone: "amber" as const };
+        ? { label: tr("inExam"), tone: "brand" as const }
+        : { label: tr("checkedIn"), tone: "amber" as const };
   const charges = sample.charges.slice(0, Math.max(0, beat - 1));
   const total = charges.reduce((sum, line) => sum + line.price, 0);
   return (
     <Stage
-      label="Tuesday, 9:00 AM"
+      label={tr("tuesday900AM")}
       icon={Sun}
       pointers={[vet]}
     >
@@ -1236,17 +1243,17 @@ export function VisitStage({ draft, playId, still }: SceneProps) {
           <div className="text-[10.5px] leading-4">
             <div className="text-[12.5px] font-semibold">{sample.pet}</div>
             <div className="text-slate-500">
-              {patientLine(draft.practiceType)} · {sample.owner} Lee
+              {patientLine(draft.practiceType)} · {sample.owner} {tr("lee")}
             </div>
           </div>
         </div>
         <div className="grid grid-cols-[1fr_168px] gap-3">
           <div className="rounded-lg border border-slate-200 p-2.5">
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold">SOAP note</span>
+              <span className="text-[11px] font-semibold">{tr("sOAPNote")}</span>
               {beat >= 1 ? (
                 <span data-point="scribe" className="text-[9.5px] text-slate-500">
-                  {typed.done ? "Drafted for you · review to sign" : "Drafting from the exam…"}
+                  {typed.done ? tr("draftedForYouReviewToSign") : tr("draftingFromTheExam")}
                 </span>
               ) : (
                 <span
@@ -1255,7 +1262,7 @@ export function VisitStage({ draft, playId, still }: SceneProps) {
                   style={{ borderColor: "var(--b)", color: "var(--b)" }}
                 >
                   <Mic className="h-2.5 w-2.5" aria-hidden="true" />
-                  Start Scribe
+                  {tr("startScribe")}
                 </span>
               )}
             </div>
@@ -1279,7 +1286,7 @@ export function VisitStage({ draft, playId, still }: SceneProps) {
             </div>
           </div>
           <div className="flex flex-col rounded-lg border border-slate-200 p-2.5">
-            <span className="mb-1.5 text-[11px] font-semibold">Charges</span>
+            <span className="mb-1.5 text-[11px] font-semibold">{tr("charges")}</span>
             {charges.map((line) => (
               <motion.div
                 key={line.label}
@@ -1292,7 +1299,7 @@ export function VisitStage({ draft, playId, still }: SceneProps) {
               </motion.div>
             ))}
             <div className="mt-auto flex justify-between pt-1.5 text-[11px] font-semibold">
-              <span>Total</span>
+              <span>{tr("total")}</span>
               <span className="tabular-nums">{money(total)}</span>
             </div>
             <div
@@ -1315,10 +1322,10 @@ export function VisitStage({ draft, playId, still }: SceneProps) {
               {sent ? (
                 <>
                   <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
-                  Sent to checkout
+                  {tr("sentToCheckout")}
                 </>
               ) : (
-                "Send to checkout"
+                tr("sendToCheckout")
               )}
             </div>
           </div>
@@ -1340,6 +1347,7 @@ export function paidWin(draft: BuildState): StoryWin {
 }
 
 export function PaidStage({ draft, playId, still }: SceneProps) {
+  const tr = useTranslations("buildScenes");
   const beat = useBeats([1200, 1500, 2600], playId, still);
   const sample = sampleFor(draft);
   const total = sampleTotal(draft);
@@ -1381,7 +1389,7 @@ export function PaidStage({ draft, playId, still }: SceneProps) {
   ];
   return (
     <Stage
-      label="Tuesday, 9:42 AM"
+      label={tr("tuesday942AM")}
       icon={Sun}
       pointers={[client]}
     >
@@ -1390,17 +1398,17 @@ export function PaidStage({ draft, playId, still }: SceneProps) {
         logo={draft.logo}
         modules={profile.modules}
         active="Billing"
-        title="Billing"
+        title={tr("billing")}
       >
         <div className="mb-3 grid grid-cols-2 gap-2">
           <div className="rounded-lg border border-slate-200 px-2.5 py-2">
-            <div className="text-[10px] text-slate-500">Collected today</div>
+            <div className="text-[10px] text-slate-500">{tr("collectedToday")}</div>
             <div className="font-heading text-[17px] font-semibold tabular-nums">
               ${collected.toLocaleString("en-US")}
             </div>
           </div>
           <div className="rounded-lg border border-slate-200 px-2.5 py-2">
-            <div className="text-[10px] text-slate-500">Open invoices</div>
+            <div className="text-[10px] text-slate-500">{tr("openInvoices")}</div>
             <div className="font-heading text-[17px] font-semibold tabular-nums">
               {paid ? 0 : 1}
             </div>
@@ -1408,10 +1416,10 @@ export function PaidStage({ draft, playId, still }: SceneProps) {
         </div>
         <div className="overflow-hidden rounded-lg border border-slate-200">
           <div className="grid grid-cols-[40px_1fr_44px_56px] gap-2 border-b border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[9.5px] font-medium text-slate-500">
-            <span>Invoice</span>
-            <span>Client</span>
-            <span className="text-right">Total</span>
-            <span>Status</span>
+            <span>{tr("invoice")}</span>
+            <span>{tr("client")}</span>
+            <span className="text-right">{tr("total")}</span>
+            <span>{tr("status")}</span>
           </div>
           {invoices.map((invoice) => (
             <div
@@ -1423,7 +1431,7 @@ export function PaidStage({ draft, playId, still }: SceneProps) {
               <span className="text-right tabular-nums">{money(invoice.amount)}</span>
               <span className="justify-self-start">
                 <StatusPill
-                  label={invoice.paid ? "Paid" : "Open"}
+                  label={invoice.paid ? tr("paid") : tr("open")}
                   tone={invoice.paid ? "green" : "amber"}
                 />
               </span>
@@ -1437,7 +1445,7 @@ export function PaidStage({ draft, playId, still }: SceneProps) {
         overlay={
           <PhoneOverlay
             on={paid}
-            title={`Paid ${money(total)}`}
+            title={tr("paid2", { value: String(money(total)) })}
             detail={`Receipt sent to ${sample.owner}.`}
           />
         }
@@ -1446,8 +1454,8 @@ export function PaidStage({ draft, playId, still }: SceneProps) {
         <div className="p-2.5">
           <div className="rounded-lg border border-slate-200 bg-white p-2.5">
             <div className="flex items-baseline justify-between">
-              <b className="text-[11.5px]">Invoice #1042</b>
-              <span className="text-[9.5px] text-slate-500">Today</span>
+              <b className="text-[11.5px]">{tr("invoice1042")}</b>
+              <span className="text-[9.5px] text-slate-500">{tr("today")}</span>
             </div>
             <div className="mb-1.5 text-[10px] text-slate-500">
               {sample.pet} · {sample.visit}
@@ -1462,7 +1470,7 @@ export function PaidStage({ draft, playId, still }: SceneProps) {
               </div>
             ))}
             <div className="mt-1.5 flex justify-between text-[11px] font-semibold">
-              <span>Total</span>
+              <span>{tr("total")}</span>
               <span className="tabular-nums">{money(total)}</span>
             </div>
           </div>
@@ -1472,7 +1480,7 @@ export function PaidStage({ draft, playId, still }: SceneProps) {
             style={{ background: "var(--b)" }}
             animate={{ scale: beat === 1 ? 0.96 : 1 }}
           >
-            Pay {money(total)}
+            {tr("pay")} {money(total)}
           </motion.div>
         </div>
       </Phone>
@@ -1491,6 +1499,7 @@ interface ScenePoint {
 
 /** Features and activation requirements shown before Cloud checkout. */
 export function GateSummary({ draft }: SceneProps) {
+  const tr = useTranslations("buildScenes");
   const offered = draft.services.filter((service) => service.on).length;
   const included: ScenePoint[] = [
     { icon: Users, text: "Unlimited staff, with no per-seat fees" },
@@ -1508,7 +1517,7 @@ export function GateSummary({ draft }: SceneProps) {
   return (
     <div>
       <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-        Your Cloud plan
+        {tr("yourCloudPlan")}
       </p>
       <ul className="space-y-2.5 [@media(max-height:720px)]:lg:space-y-1.5">
         {included.map(({ icon: Icon, text }) => (
@@ -1528,9 +1537,11 @@ export function GateSummary({ draft }: SceneProps) {
         ))}
       </ul>
       <p className="mt-6 border-t border-slate-900/5 pt-4 text-[13px] leading-5 text-slate-500 [@media(max-height:720px)]:lg:hidden">
-        Already set up: {draft.logo ? "your logo and color" : "your color"},{" "}
-        {offered} service{offered === 1 ? "" : "s"}, and your booking page at
-        /book/{bookingSlug(draft)}.
+        {tr("bookingSetup", {
+          logo: draft.logo ? "yes" : "no",
+          count: offered,
+          path: "/book/" + bookingSlug(draft),
+        })}
       </p>
     </div>
   );

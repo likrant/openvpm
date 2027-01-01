@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   useEffect,
   useId,
@@ -46,6 +47,7 @@ export function ClinicNameField({
   lookup: boolean;
   className?: string;
 }) {
+  const tr = useTranslations("buildClinicNameField");
   const listId = useId();
   const [suggestions, setSuggestions] = useState<ClinicSuggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -138,7 +140,7 @@ export function ClinicNameField({
         // Let a click on a suggestion land before the list closes.
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         maxLength={120}
-        placeholder="Neighborhood Veterinary"
+        placeholder={tr("neighborhoodVeterinary")}
         autoComplete={lookup ? "off" : "organization"}
         enterKeyHint="next"
         role={lookup ? "combobox" : undefined}
@@ -152,7 +154,7 @@ export function ClinicNameField({
       />
       {open ? (
         <div className="absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_16px_40px_-12px_rgba(15,23,42,0.28)]">
-          <ul id={listId} role="listbox" aria-label="Matching businesses">
+          <ul id={listId} role="listbox" aria-label={tr("matchingBusinesses")}>
             {suggestions.map((suggestion, i) => (
               <li
                 key={suggestion.id}
@@ -192,7 +194,7 @@ export function ClinicNameField({
             ))}
           </ul>
           <p className="flex items-center justify-between gap-3 border-t border-slate-100 px-3.5 py-2 text-xs text-slate-500">
-            <span>Pick yours, or keep typing.</span>
+            <span>{tr("pickYoursOrKeepTyping")}</span>
             {/* Google's required attribution for Places suggestions. */}
             <span
               translate="no"
@@ -205,7 +207,7 @@ export function ClinicNameField({
                 color: "#5e5e5e",
               }}
             >
-              Google Maps
+              {tr("googleMaps")}
             </span>
           </p>
         </div>

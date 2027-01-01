@@ -1,16 +1,16 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const replacementPage = readFileSync(
+const replacementPage = readEnglishSource(
   "app/(dashboard)/records/replace-soap/[patientId]/page.tsx",
   "utf8",
 );
-const patientPage = readFileSync(
+const patientPage = readEnglishSource(
   "app/(dashboard)/patients/[id]/page.tsx",
   "utf8",
 );
-const recordsPage = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
-const encounterPage = readFileSync(
+const recordsPage = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
+const encounterPage = readEnglishSource(
   "app/(dashboard)/encounters/[appointmentId]/page.tsx",
   "utf8",
 );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -52,6 +53,7 @@ const JOURNEY_STEP_LABELS: Record<string, string> = {
  * concrete reason to come back, all the way to confirming billing is connected.
  */
 export function ActivationChecklist() {
+  const tr = useTranslations("dashboardActivationChecklist");
   const { start } = useTour();
   const { openJourney } = useOnboardingJourney();
   const [hidden, setHidden] = useState(false);
@@ -80,7 +82,7 @@ export function ActivationChecklist() {
   const requestSetupHelp = trpc.settings.requestOnboardingHelp.useMutation({
     onSuccess: async () => {
       await utils.settings.getOnboardingState.invalidate();
-      toast.success("Setup request received");
+      toast.success(tr("setupRequestReceived"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -167,7 +169,7 @@ export function ActivationChecklist() {
     checklistState.tourStatus === "skipped";
   const brandColor = (practiceData.settings as { brandColor?: string } | null)
     ?.brandColor;
-  const practiceName = practiceData.name ?? "your practice";
+  const practiceName = practiceData.name ?? tr("yourPractice");
   const pathway = getOnboardingIntentOption(
     checklistState.onboardingIntent ?? DEFAULT_ONBOARDING_INTENT,
   );
@@ -177,28 +179,28 @@ export function ActivationChecklist() {
   const explorationMilestones: Milestone[] = [
     {
       key: "tour",
-      label: "Take the 60-second tour",
+      label: tr("takeThe60SecondTour"),
       hint: "See the schedule, records, billing, and AI in a minute.",
       done: tourDone,
       onClick: () => start(),
     },
     {
       key: "brand",
-      label: "Make it your brand",
+      label: tr("makeItYourBrand"),
       hint: "Add your logo and accent color.",
       done: !!practiceData.logoUrl || !!brandColor,
       href: "/settings?tab=practice",
     },
     {
       key: "team",
-      label: "Invite a teammate",
+      label: tr("inviteATeammate"),
       hint: "Bring your doctors and front desk in. Staff is unlimited.",
       done: (subscriptionData.billableSeatCount ?? 1) > 1,
       href: "/settings?tab=staff",
     },
     {
       key: "ai",
-      label: "Ask the AI assistant something",
+      label: tr("askTheAIAssistantSomething"),
       hint: "Try “Which pets are overdue for vaccines?”",
       done:
         (subscriptionData.usage?.units.find((unit) => unit.unit === "ai_action")
@@ -210,21 +212,21 @@ export function ActivationChecklist() {
   const goLiveMilestones: Milestone[] = [
     {
       key: "data",
-      label: "Add one real client and pet",
+      label: tr("addOneRealClientAndPet"),
       hint: "Start small: create one client, then add their pet.",
       done: onboardingData.hasRealData,
       href: "/clients/new",
     },
     {
       key: "firstAppointment",
-      label: "Book that pet's first appointment",
+      label: tr("bookThatPetsFirstAppointment"),
       hint: "Put one real appointment on the schedule. Your current PIMS can stay in place.",
       done: onboardingData.hasRealAppointment,
       href: "/schedule",
     },
     {
       key: "firstVisit",
-      label: "Complete your first visit",
+      label: tr("completeYourFirstVisit"),
       hint: "Check in, start the exam, finalize the owner handoff, save the charge or no-charge reason, and complete checkout.",
       done: onboardingData.hasCompletedRealVisit,
       href: onboardingData.nextRealAppointmentId
@@ -233,14 +235,14 @@ export function ActivationChecklist() {
     },
     {
       key: "team",
-      label: "Invite a teammate",
+      label: tr("inviteATeammate"),
       hint: "Test the handoff between a doctor and the front desk.",
       done: (subscriptionData.billableSeatCount ?? 1) > 1,
       href: "/settings?tab=staff",
     },
     {
       key: "booking",
-      label: "Configure appointment requests",
+      label: tr("configureAppointmentRequests"),
       hint: "Choose which visit types and times clients can request, then publish the page.",
       done:
         bookingData.page?.published === true &&
@@ -251,7 +253,7 @@ export function ActivationChecklist() {
       ? [
           {
             key: "texting",
-            label: "Finish texting activation",
+            label: tr("finishTextingActivation"),
             hint: "Submit carrier registration and wait for approval. Texting is not live until an active number is enabled.",
             done: textingData.hasActiveNumber,
             href: "/settings?tab=messaging&setup=texting",
@@ -262,7 +264,7 @@ export function ActivationChecklist() {
       ? [
           {
             key: "clientPayments",
-            label: "Set up client card payments",
+            label: tr("setUpClientCardPayments"),
             hint: "Connect the clinic's Stripe account so pet-owner payments go directly to the clinic.",
             done: clientPaymentData.enabled,
             href: "/settings?tab=billing",
@@ -273,8 +275,8 @@ export function ActivationChecklist() {
       ? [
           {
             key: "billing",
-            label: "Confirm billing is connected",
-            hint: "Review your plan and payment details. Cancel anytime.",
+            label: tr("confirmBillingIsConnected"),
+            hint: tr("reviewPlan"),
             done: !!subscriptionData.hasBillingAccount,
             href: "/settings?tab=billing",
           } as Milestone,
@@ -313,8 +315,8 @@ export function ActivationChecklist() {
     ) ?? standardMilestones[0]!;
   const firstWin: Milestone = {
     ...firstWinBase,
-    label: pathway.firstWin,
-    hint: pathway.firstWinHint,
+    label: tr(`${pathway.value}.firstWin`),
+    hint: tr(`${pathway.value}.firstWinHint`),
   };
   const milestones = [
     firstWin,
@@ -353,11 +355,10 @@ export function ActivationChecklist() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-heading text-sm font-semibold">
-              Guided setup checks complete
+              {tr("guidedSetupChecksComplete")}
             </p>
             <p className="text-xs text-zinc-400">
-              Keep validating real clinic workflows with your team before
-              switching systems.
+              {tr("keepValidatingRealClinicWorkflowsWithYour")}
             </p>
           </div>
           <button
@@ -365,7 +366,7 @@ export function ActivationChecklist() {
             onClick={dontShowAgain}
             className="text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-100"
           >
-            Dismiss
+            {tr("dismiss")}
           </button>
         </div>
       </div>
@@ -380,8 +381,8 @@ export function ActivationChecklist() {
         <button
           type="button"
           onClick={snooze}
-          aria-label="Hide for now"
-          title="Hide for now"
+          aria-label={tr("hideForNow")}
+          title={tr("hideForNow")}
           className="absolute right-3 top-3 rounded-md p-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
         >
           <X className="h-4 w-4" />
@@ -393,10 +394,10 @@ export function ActivationChecklist() {
           </span>
           <div className="min-w-0">
             <p className="truncate font-heading text-sm font-semibold">
-              Finish {practiceName}&apos;s setup checks
+              {tr("setupTitle", { practiceName })}
             </p>
             <p className="text-xs text-zinc-400">
-              {pathway.shortLabel} · {doneCount} of {total} done
+              {tr(`${pathway.value}.shortLabel`)} · {doneCount} {tr("of")} {total} {tr("done")}
             </p>
           </div>
         </div>
@@ -416,13 +417,13 @@ export function ActivationChecklist() {
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">
                 {guidedSetupStarted
-                  ? "Resume guided setup"
-                  : "Start guided setup"}
+                  ? tr("resumeGuidedSetup")
+                  : tr("startGuidedSetup")}
               </span>
               <span className="block truncate text-xs text-emerald-950/75">
                 {guidedSetupStage
-                  ? `Continue at ${guidedSetupStage}`
-                  : "Choose your path and save progress as you go"}
+                  ? tr("continueAt", { guidedSetupStage: String(guidedSetupStage) })
+                  : tr("chooseYourPathAndSaveProgressAs")}
               </span>
             </span>
             <ArrowRight className="h-4 w-4 shrink-0" />
@@ -487,7 +488,7 @@ export function ActivationChecklist() {
           {setupHelpRequestedAt ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
               <Check className="h-3.5 w-3.5" />
-              Setup help requested
+              {tr("setupHelpRequested")}
             </span>
           ) : (
             <button
@@ -501,7 +502,7 @@ export function ActivationChecklist() {
               ) : (
                 <Headphones className="h-3.5 w-3.5" />
               )}
-              Help me set this up
+              {tr("helpMeSetThisUp")}
             </button>
           )}
           <button
@@ -509,7 +510,7 @@ export function ActivationChecklist() {
             onClick={dontShowAgain}
             className="text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-200"
           >
-            Don&apos;t show this again
+            {tr("dontShowThisAgain")}
           </button>
         </div>
       </div>
@@ -529,13 +530,14 @@ function ActivationChecklistError({
   message: string;
   onRetry: () => void;
 }) {
+  const tr = useTranslations("dashboardActivationChecklist");
   return (
     <div className="relative z-20 w-full sm:fixed sm:bottom-4 sm:right-4 sm:z-[70] sm:w-[340px]">
       <div className="flex items-start gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-zinc-50 shadow-2xl shadow-black/30">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">
-            Setup checklist could not load
+            {tr("setupChecklistCouldNotLoad")}
           </p>
           <p className="mt-1 text-xs text-zinc-400">{message}</p>
           <Button
@@ -544,7 +546,7 @@ function ActivationChecklistError({
             onClick={onRetry}
             className="mt-2 border-zinc-700 bg-transparent text-zinc-100 hover:bg-zinc-800"
           >
-            Retry
+            {tr("retry")}
           </Button>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglish } from "@/i18n/render-english";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, type Database } from "@openpims/db/client";
@@ -17,6 +17,15 @@ import {
   getStaffPilotSenderInTransaction,
   getStaffPilotSubmissionCandidateInTransaction,
 } from "../staff-pilot-sender";
+
+vi.mock("next-intl/server", async () => {
+  const { createTranslator } = await import("next-intl");
+  const { default: messages } = await import("@/messages/en.json");
+  return {
+    getTranslations: async (namespace: keyof typeof messages) =>
+      createTranslator({ locale: "en", messages, namespace }),
+  };
+});
 
 vi.mock("@/lib/tenant-db", () => ({ withSystem: vi.fn() }));
 
@@ -52,7 +61,7 @@ function mockProgram(enrollmentOpen: boolean, senderE164: string | null) {
 describe("public staff pilot pages", () => {
   it("shows the exact recorded disclosure and the dedicated number when enrollment is open", async () => {
     mockProgram(true, sender);
-    const html = renderToStaticMarkup(await SmsOptInPage(pageProps));
+    const html = renderEnglish(await SmsOptInPage(pageProps));
     expect(html).toContain(
       staffPilotConsentDisclosure(displayName, sender).snapshot,
     );
@@ -67,7 +76,7 @@ describe("public staff pilot pages", () => {
     "shows enrollment closed with attested number %s",
     async (number) => {
       mockProgram(false, number);
-      const html = renderToStaticMarkup(await SmsOptInPage(pageProps));
+      const html = renderEnglish(await SmsOptInPage(pageProps));
       expect(html.toLowerCase()).toContain("enrollment is closed");
       expect(html.includes(sender)).toBe(number !== null);
       expect(html).not.toContain("text <strong>START</strong> to");
@@ -78,7 +87,7 @@ describe("public staff pilot pages", () => {
     mockProgram(false, null);
     const [landing, terms, privacy] = await Promise.all(
       [SmsProgramPage, SmsTermsPage, SmsPrivacyPage].map(async (page) =>
-        renderToStaticMarkup(await page(pageProps)),
+        renderEnglish(await page(pageProps)),
       ),
     );
     expect(landing).toContain(`href="/sms/${practiceId}/opt-in"`);

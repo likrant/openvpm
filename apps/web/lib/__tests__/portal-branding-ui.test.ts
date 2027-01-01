@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("portal branding UI", () => {
-  const shell = readFileSync("components/portal/portal-shell.tsx", "utf8");
-  const layout = readFileSync("app/portal/layout.tsx", "utf8");
+  const shell = readEnglishSource("components/portal/portal-shell.tsx", "utf8");
+  const layout = readEnglishSource("app/portal/layout.tsx", "utf8");
   const portalPages = [
     "app/portal/[token]/page.tsx",
     "app/portal/[token]/book/page.tsx",
@@ -11,7 +11,7 @@ describe("portal branding UI", () => {
     "app/portal/[token]/messages/page.tsx",
     "app/portal/[token]/invoices/page.tsx",
     "app/portal/[token]/pets/[petId]/page.tsx",
-  ].map((path) => readFileSync(path, "utf8"));
+  ].map((path) => readEnglishSource(path, "utf8"));
 
   it("uses one token-aware shell across every client portal route", () => {
     expect(layout).toContain("<PortalShell>{children}</PortalShell>");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
@@ -38,6 +39,7 @@ export function ActionConfirmationDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const tr = useTranslations("commonActionConfirmationDialog");
   const titleId = useId();
   const descriptionId = useId();
   const reasonId = useId();
@@ -137,7 +139,7 @@ export function ActionConfirmationDialog({
             />
             <p className="mt-1 text-xs text-muted-foreground">
               {reason.minLength
-                ? `${reason.minLength} characters minimum. `
+                ? tr("charactersMinimum", { minLength: String(reason.minLength) })
                 : null}
               {reason.maxLength
                 ? `${reason.value.length}/${reason.maxLength}`
@@ -150,7 +152,7 @@ export function ActionConfirmationDialog({
 
         <div className="mt-5 flex justify-end gap-2">
           <Button variant="outline" disabled={isPending} onClick={onCancel}>
-            Cancel
+            {tr("cancel")}
           </Button>
           <Button
             ref={confirmRef}

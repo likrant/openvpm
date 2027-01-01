@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -74,6 +75,7 @@ function SignaturePad({
 }: {
   onChange: (dataUrl: string | null) => void;
 }) {
+  const tr = useTranslations("appSignTokenSignClient");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const hasInkRef = useRef(false);
@@ -151,21 +153,21 @@ function SignaturePad({
       <canvas
         ref={canvasRef}
         className="h-40 w-full touch-none rounded-lg border border-gray-300 bg-white"
-        aria-label="Signature area. Draw your signature here."
+        aria-label={tr("signatureAreaDrawYourSignatureHere")}
         onPointerDown={handleDown}
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onPointerCancel={handleUp}
       />
       <div className="mt-2 flex items-center justify-between">
-        <p className="text-xs text-gray-500">Sign above with your finger.</p>
+        <p className="text-xs text-gray-500">{tr("signAboveWithYourFinger")}</p>
         <button
           type="button"
           onClick={handleClear}
           className="inline-flex items-center gap-1 text-xs font-medium text-teal-700"
         >
           <Eraser className="h-3.5 w-3.5" />
-          Clear
+          {tr("clear")}
         </button>
       </div>
     </div>
@@ -173,6 +175,7 @@ function SignaturePad({
 }
 
 export function SignClient({ token }: { token: string }) {
+  const tr = useTranslations("appSignTokenSignClient");
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const [signerName, setSignerName] = useState("");
   const [signature, setSignature] = useState<string | null>(null);
@@ -233,7 +236,7 @@ export function SignClient({ token }: { token: string }) {
       }
       if (res.status === 429) {
         setSubmitError(
-          "Too many tries right now. Wait a minute and try again.",
+          tr("tooManyTriesRightNowWaitA"),
         );
         return;
       }
@@ -241,7 +244,7 @@ export function SignClient({ token }: { token: string }) {
         const data = (await res.json().catch(() => null)) as {
           error?: string;
         } | null;
-        setSubmitError(data?.error ?? "Signing failed. Please try again.");
+        setSubmitError(data?.error ?? tr("signingFailedPleaseTryAgain"));
         return;
       }
       const data = (await res.json().catch(() => null)) as {
@@ -255,7 +258,7 @@ export function SignClient({ token }: { token: string }) {
       });
     } catch {
       setSubmitError(
-        "Signing failed. Please check your connection and try again.",
+        tr("signingFailedPleaseCheckYourConnectionAnd"),
       );
     } finally {
       setSubmitting(false);
@@ -294,8 +297,8 @@ export function SignClient({ token }: { token: string }) {
       if (!response.ok) {
         setDownloadError(
           response.status === 429
-            ? "Too many download attempts. Wait a minute and try again."
-            : "This download is no longer available. Ask the clinic for a copy.",
+            ? tr("tooManyDownloadAttemptsWaitAMinute")
+            : tr("thisDownloadIsNoLongerAvailableAsk"),
         );
         return;
       }
@@ -306,7 +309,7 @@ export function SignClient({ token }: { token: string }) {
       anchor.click();
       URL.revokeObjectURL(blobUrl);
     } catch {
-      setDownloadError("Download failed. Please check your connection.");
+      setDownloadError(tr("downloadFailedPleaseCheckYourConnection"));
     } finally {
       setDownloading(false);
     }
@@ -324,7 +327,7 @@ export function SignClient({ token }: { token: string }) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-gray-500">
         <Loader2 className="h-6 w-6 animate-spin" />
-        <p className="text-sm">Loading the form…</p>
+        <p className="text-sm">{tr("loadingTheForm")}</p>
       </div>
     );
   }
@@ -351,9 +354,9 @@ export function SignClient({ token }: { token: string }) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
         <CheckCircle2 className="h-10 w-10 text-teal-600" />
-        <h1 className="text-lg font-semibold text-gray-900">All signed</h1>
+        <h1 className="text-lg font-semibold text-gray-900">{tr("allSigned")}</h1>
         <p className="text-sm text-gray-600">
-          Thank you. The clinic has your signed form.
+          {tr("thankYouTheClinicHasYourSigned")}
         </p>
         {state.receiptToken ? (
           <>
@@ -368,16 +371,15 @@ export function SignClient({ token }: { token: string }) {
               ) : (
                 <Download className="h-4 w-4" />
               )}
-              Download your signed PDF
+              {tr("downloadYourSignedPDF")}
             </button>
             <p className="max-w-sm text-xs text-gray-500">
-              This private download is available briefly on this device. Save it
-              now if you would like to keep a copy.
+              {tr("thisPrivateDownloadIsAvailableBrieflyOn")}
             </p>
           </>
         ) : (
           <p className="text-xs text-gray-500">
-            You can close this page. Ask the clinic if you need a copy.
+            {tr("youCanCloseThisPageAskThe")}
           </p>
         )}
         {downloadError && (
@@ -393,10 +395,9 @@ export function SignClient({ token }: { token: string }) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
         <CheckCircle2 className="h-10 w-10 text-teal-600" />
-        <h1 className="text-lg font-semibold text-gray-900">All signed</h1>
+        <h1 className="text-lg font-semibold text-gray-900">{tr("allSigned")}</h1>
         <p className="text-sm text-gray-600">
-          Thank you. The clinic has your signed form. Ask the clinic if you need
-          another copy.
+          {tr("thankYouTheClinicHasYourSigned2")}
         </p>
       </div>
     );
@@ -407,11 +408,10 @@ export function SignClient({ token }: { token: string }) {
       <div className="flex flex-col items-center gap-4 py-16 text-center">
         <CheckCircle2 className="h-10 w-10 text-teal-600" />
         <h1 className="text-lg font-semibold text-gray-900">
-          Your signature is safe
+          {tr("yourSignatureIsSafe")}
         </h1>
         <p className="max-w-sm text-sm text-gray-600">
-          The clinic has your exact signature. Finish saving the signed document
-          without drawing it again.
+          {tr("theClinicHasYourExactSignatureFinish")}
         </p>
         {submitError && (
           <p className="flex items-center gap-2 text-sm text-red-600">
@@ -436,7 +436,7 @@ export function SignClient({ token }: { token: string }) {
           onClick={() => void handleResume()}
           className="w-full max-w-sm rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {submitting ? "Finishing…" : "Finish saving"}
+          {submitting ? tr("finishing") : tr("finishSaving")}
         </button>
       </div>
     );
@@ -455,7 +455,7 @@ export function SignClient({ token }: { token: string }) {
       <div>
         <h1 className="text-lg font-semibold text-gray-900">{consent.title}</h1>
         <p className="mt-1 text-sm text-gray-500">
-          {consent.practiceName} · For {consent.patientName}
+          {consent.practiceName} {tr("for")} {consent.patientName}
         </p>
       </div>
 
@@ -468,7 +468,7 @@ export function SignClient({ token }: { token: string }) {
           htmlFor="signer-name"
           className="mb-1 block text-sm font-medium text-gray-700"
         >
-          Your full name
+          {tr("yourFullName")}
         </label>
         <input
           id="signer-name"
@@ -478,13 +478,13 @@ export function SignClient({ token }: { token: string }) {
           value={signerName}
           onChange={(e) => setSignerName(e.target.value)}
           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
-          placeholder="First and last name"
+          placeholder={tr("firstAndLastName")}
         />
       </div>
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium text-gray-700">
-          Choose how to sign
+          {tr("chooseHowToSign")}
         </legend>
         <div className="flex gap-4" role="radiogroup">
           <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -495,7 +495,7 @@ export function SignClient({ token }: { token: string }) {
               checked={signatureMethod === "drawn"}
               onChange={() => setSignatureMethod("drawn")}
             />
-            Draw signature
+            {tr("drawSignature")}
           </label>
           <label className="flex items-center gap-2 text-sm text-gray-700">
             <input
@@ -505,7 +505,7 @@ export function SignClient({ token }: { token: string }) {
               checked={signatureMethod === "typed"}
               onChange={() => setSignatureMethod("typed")}
             />
-            Type signature
+            {tr("typeSignature")}
           </label>
         </div>
         {signatureMethod === "drawn" ? (
@@ -516,7 +516,7 @@ export function SignClient({ token }: { token: string }) {
               htmlFor="typed-signature"
               className="mb-1 block text-sm font-medium text-gray-700"
             >
-              Type your signature
+              {tr("typeYourSignature")}
             </label>
             <input
               id="typed-signature"
@@ -526,10 +526,10 @@ export function SignClient({ token }: { token: string }) {
               value={typedSignature}
               onChange={(event) => setTypedSignature(event.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 font-serif text-lg italic focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
-              placeholder="First and last name"
+              placeholder={tr("firstAndLastName")}
             />
             <p className="mt-1 text-xs text-gray-500">
-              Your typed name will be saved as the signature image on the PDF.
+              {tr("yourTypedNameWillBeSavedAs")}
             </p>
           </div>
         )}
@@ -561,10 +561,10 @@ export function SignClient({ token }: { token: string }) {
         {submitting ? (
           <span className="inline-flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Signing…
+            {tr("signing")}
           </span>
         ) : (
-          "Agree and sign"
+          tr("agreeAndSign")
         )}
       </button>
 

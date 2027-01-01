@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("responsive dashboard shell", () => {
   it("uses a desktop-only sidebar plus a mobile navigation dialog", () => {
-    const source = readFileSync("app/(dashboard)/layout.tsx", "utf8");
+    const source = readEnglishSource("app/(dashboard)/layout.tsx", "utf8");
 
     expect(source).toContain('<Sidebar className="hidden lg:flex" />');
     expect(source).toContain('role="dialog"');
@@ -14,7 +14,7 @@ describe("responsive dashboard shell", () => {
   });
 
   it("keeps the mobile nav button accessible and phone-sized top bar controls compact", () => {
-    const source = readFileSync("components/layout/top-bar.tsx", "utf8");
+    const source = readEnglishSource("components/layout/top-bar.tsx", "utf8");
 
     expect(source).toContain('aria-label="Open navigation"');
     expect(source).toContain("lg:hidden");
@@ -27,10 +27,10 @@ describe("responsive dashboard shell", () => {
   });
 
   it("keeps top bar labels and quick-create actions aligned with app roles", () => {
-    const source = readFileSync("components/layout/top-bar.tsx", "utf8");
+    const source = readEnglishSource("components/layout/top-bar.tsx", "utf8");
 
-    expect(source).toContain('"/agent": "Agent"');
-    expect(source).toContain('"/controlled-substances": "Controlled Substances"');
+    expect(source).toContain('"/agent": "labelAgent"');
+    expect(source).toContain('"/controlled-substances": "labelControlledSubstances"');
     expect(source).toContain("useSession()");
     expect(source).toContain("availableNewActions");
     expect(source).toContain(
@@ -42,7 +42,7 @@ describe("responsive dashboard shell", () => {
   });
 
   it("allows the sidebar to render full width inside the mobile drawer without collapse controls", () => {
-    const source = readFileSync("components/layout/sidebar.tsx", "utf8");
+    const source = readEnglishSource("components/layout/sidebar.tsx", "utf8");
 
     expect(source).toContain('width?: "fixed" | "full"');
     expect(source).toContain('width === "full" ? "w-full"');
@@ -51,9 +51,9 @@ describe("responsive dashboard shell", () => {
   });
 
   it("does not default the sidebar to a writable staff role before session resolution", () => {
-    const source = readFileSync("components/layout/sidebar.tsx", "utf8");
+    const source = readEnglishSource("components/layout/sidebar.tsx", "utf8");
 
-    expect(readFileSync("lib/navigation.ts", "utf8")).toContain("function isUserRole(role?: string | null): role is UserRole");
+    expect(readEnglishSource("lib/navigation.ts", "utf8")).toContain("function isUserRole(role?: string | null): role is UserRole");
     expect(source).toContain("const { data: session, status } = useSession()");
     expect(source).toContain(
       "const role = isUserRole(session?.user?.role) ? session.user.role : undefined"
@@ -66,7 +66,7 @@ describe("responsive dashboard shell", () => {
   });
 
   it("shows a live inbox unread badge without querying before nav access is known", () => {
-    const source = readFileSync("components/layout/sidebar.tsx", "utf8");
+    const source = readEnglishSource("components/layout/sidebar.tsx", "utf8");
 
     expect(source).toContain(
       "trpc.communications.listConversations.useQuery"
@@ -77,11 +77,11 @@ describe("responsive dashboard shell", () => {
     expect(source).toContain("const unreadInboxCount =");
     expect(source).toContain('"/inbox": {');
     expect(source).toContain("count: unreadInboxCount");
-    expect(source).toContain("unread inbox conversations");
+    expect(source).toContain('t("unread", { count: unreadInboxCount })');
   });
 
   it("badges Forms with the submissions waiting for review", () => {
-    const source = readFileSync("components/layout/sidebar.tsx", "utf8");
+    const source = readEnglishSource("components/layout/sidebar.tsx", "utf8");
 
     expect(source).toContain("trpc.forms.newCount.useQuery");
     expect(source).toContain('enabled: canShowNav && role !== "viewer"');

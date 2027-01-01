@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import { WifiOff } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -15,6 +16,7 @@ export function PrepareFieldVisitLink({
   appointmentId?: string;
   doctorId?: string | null;
 }) {
+  const tr = useTranslations("patientsPrepareFieldVisitLink");
   const { data: session } = useSession();
   const eligible =
     session?.user?.role === "admin" &&
@@ -29,7 +31,7 @@ export function PrepareFieldVisitLink({
     <Button size="sm" variant="outline" asChild>
       <a href={fieldVisitHref(patientId, appointmentId)}>
         <WifiOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
-        Prepare for field visit
+        {tr("prepareForFieldVisit")}
       </a>
     </Button>
   );

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import * as React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglish } from "@/i18n/render-english";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WeightTrendChart } from "@/components/patients/patient-trend-charts";
 import { WEIGHT_UNITS, weightEntryText } from "@/lib/clinic-units";
@@ -25,7 +25,7 @@ describe("patient trend chart units", () => {
     ["g", "11793 g to 12247 g"],
   ] as const)("summarizes the weight trend in %s", (unit, expected) => {
     expect(
-      renderToStaticMarkup(
+      renderEnglish(
         React.createElement(WeightTrendChart, { data, unit }),
       ),
     ).toContain(expected);
@@ -44,7 +44,7 @@ describe("patient trend chart units", () => {
         { ...data[1]!, weightKg: second },
       ];
       expect(
-        renderToStaticMarkup(
+        renderEnglish(
           React.createElement(WeightTrendChart, { data: change, unit }),
         ),
       ).toContain(expected);

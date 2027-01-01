@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Suspense } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
@@ -16,6 +17,7 @@ export default function PublicFormPage() {
 }
 
 function PublicFormView() {
+  const tr = useTranslations("appFLink");
   const params = useParams();
   const linkId = (params.link as string) ?? "";
   const embedded = useSearchParams().get("embed") === "1";
@@ -34,8 +36,8 @@ function PublicFormView() {
       <EmptyState
         className="py-16"
         icon={AlertCircle}
-        title="This form isn't available"
-        description="The link may be incorrect, or the clinic may have taken this form down. Please contact the clinic directly."
+        title={tr("thisFormIsntAvailable")}
+        description={tr("theLinkMayBeIncorrectOrThe")}
       />
     );
   else {
@@ -86,7 +88,7 @@ function PublicFormView() {
       <main className="mx-auto max-w-2xl px-4 py-8">{body}</main>
       <footer className="mt-12 border-t border-gray-100 bg-white">
         <div className="mx-auto max-w-2xl px-4 py-6 text-center text-sm text-gray-400">
-          Powered by{" "}
+          {tr("poweredBy")}{" "}
           <a href="https://openvpm.com" className="underline-offset-2 hover:text-gray-600 hover:underline">
             OpenVPM
           </a>
@@ -94,7 +96,7 @@ function PublicFormView() {
             ·
           </span>
           <a href="/legal/privacy" className="underline-offset-2 hover:text-gray-600 hover:underline">
-            Privacy
+            {tr("privacy")}
           </a>
         </div>
       </footer>

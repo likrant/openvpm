@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -24,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { PATIENT_SPECIES_EMOJI } from "@/lib/patients/species";
+import { PATIENT_SPECIES, PATIENT_SPECIES_EMOJI } from "@/lib/patients/species";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,16 +39,12 @@ import {
   formatClinicalDate,
   formatClinicalDateTime,
 } from "@/lib/records/clinical-dates";
-import { communicationStatusLabel } from "@/lib/communications/status";
+import { communicationStatusKey } from "@/lib/communications/status";
 
 const speciesEmoji: Record<string, string> = PATIENT_SPECIES_EMOJI;
 
-const communicationChannelLabels = {
-  phone: "Phone",
-  sms: "SMS",
-  email: "Email",
-  portal: "Portal",
-} as const;
+const communicationChannels = ["phone", "sms", "email", "portal"] as const;
+type CommunicationChannel = (typeof communicationChannels)[number];
 
 function canManageClientDetailsRole(role?: string | null): boolean {
   return (
@@ -65,7 +62,7 @@ function canManageWellnessMembershipRole(role?: string | null): boolean {
 function CommunicationChannelIcon({
   channel,
 }: {
-  channel: keyof typeof communicationChannelLabels;
+  channel: CommunicationChannel;
 }) {
   const Icon =
     channel === "sms"
@@ -79,15 +76,31 @@ function CommunicationChannelIcon({
 }
 
 function ClientDetailLoadingPanel() {
+  const tr = useTranslations("clientsId");
   return (
     <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
       <Loader2 className="h-4 w-4 animate-spin" />
-      Loading client...
+      {tr("loadingClient")}
     </div>
   );
 }
 
 export default function ClientDetailPage() {
+  const tr = useTranslations("clientsId");
+  const speciesLabels = useTranslations("species");
+  const patientLabels = useTranslations("patients");
+
+  function speciesLabel(value: string) {
+    const key = PATIENT_SPECIES.find((species) => species === value);
+    return key ? speciesLabels(key) : value;
+  }
+
+  function patientStatusLabel(status: string | null | undefined) {
+    if (!status || status === "active") return patientLabels("statusActive");
+    if (status === "inactive") return patientLabels("statusInactive");
+    if (status === "deceased") return patientLabels("statusDeceased");
+    return status;
+  }
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const utils = trpc.useUtils();
@@ -112,7 +125,7 @@ export default function ClientDetailPage() {
       setIssuedPortalToken(result.accessToken);
       utils.clients.getById.invalidate({ id: params.id });
       setConfirmRotatePortal(false);
-      toast.success("One-time portal link created");
+      toast.success(tr("oneTimePortalLinkCreated"));
     },
     onError: (err) => {
       toast.error(err.message);
@@ -127,13 +140,13 @@ export default function ClientDetailPage() {
     return (
       <EmptyState
         icon={AlertCircle}
-        title="Unable to load client"
+        title={tr("unableToLoadClient")}
         description={
           error?.message ??
-          "Choose a client from the Clients list before opening the detail page."
+          tr("chooseAClientFromTheClientsList")
         }
         action={{
-          label: "Back to Clients",
+          label: tr("backToClients"),
           onClick: () => router.push("/clients"),
           icon: ArrowLeft,
         }}
@@ -154,10 +167,10 @@ export default function ClientDetailPage() {
       await navigator.clipboard.writeText(
         `${window.location.origin}${portalPath}`
       );
-      toast.success("Portal link copied");
+      toast.success(tr("portalLinkCopied"));
       emitGuideSignal(GUIDE_SIGNALS.portalLinkCopied);
     } catch {
-      toast.error("Could not copy portal link");
+      toast.error(tr("couldNotCopyPortalLink"));
     }
   };
 
@@ -179,7 +192,7 @@ export default function ClientDetailPage() {
         className="mb-4"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Clients
+        {tr("backToClients")}
       </Button>
 
       <div className="rounded-lg border border-border bg-card p-6">
@@ -215,7 +228,7 @@ export default function ClientDetailPage() {
               size="sm"
               onClick={() => router.push(`/clients/${client.id}/edit`)}
             >
-              Edit
+              {tr("edit")}
             </Button>
           )}
         </div>
@@ -228,15 +241,14 @@ export default function ClientDetailPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h3 className="font-heading text-lg font-semibold">
-              Client Portal
+              {tr("clientPortal")}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Create a private, one-time link so the client can start a secure
-              portal session. Links expire after 15 minutes.
+              {tr("createAPrivateOneTimeLinkSo")}
             </p>
             {!canManageClientDetails ? (
               <p className="mt-3 text-sm text-muted-foreground">
-                Portal links are available to staff with client write access.
+                {tr("portalLinksAreAvailableToStaffWith")}
               </p>
             ) : portalPath ? (
               <div className="mt-3 break-all rounded-md border border-border bg-muted px-3 py-2 text-sm">
@@ -245,18 +257,17 @@ export default function ClientDetailPage() {
             ) : (
               <p className="mt-3 text-sm text-muted-foreground">
                 {client.portalAccessState === "ready"
-                  ? "A one-time link is active, but its secret is no longer displayed. Reset access to create another."
+                  ? tr("aOneTimeLinkIsActiveBut")
                   : client.portalAccessState === "consumed"
-                    ? "The client has used their latest link. Reset access only if they need a new session."
+                    ? tr("theClientHasUsedTheirLatestLink")
                     : client.portalAccessState === "expired"
-                      ? "The latest one-time link has expired."
-                      : "No portal link has been issued for this client yet."}
+                      ? tr("theLatestOneTimeLinkHasExpired")
+                      : tr("noPortalLinkHasBeenIssuedFor")}
               </p>
             )}
             {confirmRotatePortal ? (
               <p className="mt-2 text-xs text-amber-700">
-                Resetting access invalidates the previous link and signs this
-                client out of every active portal session.
+                {tr("resettingAccessInvalidatesThePreviousLinkAnd")}
               </p>
             ) : null}
           </div>
@@ -270,7 +281,7 @@ export default function ClientDetailPage() {
                   className="gap-2"
                 >
                   <Copy className="h-4 w-4" />
-                  Copy
+                  {tr("copy")}
                 </Button>
                 <Button
                   variant="outline"
@@ -280,7 +291,7 @@ export default function ClientDetailPage() {
                 >
                   <a href={portalPath} target="_blank" rel="noreferrer">
                     <ExternalLink className="h-4 w-4" />
-                    Open
+                    {tr("open")}
                   </a>
                 </Button>
               </>
@@ -295,12 +306,12 @@ export default function ClientDetailPage() {
               >
                 <RefreshCw className="h-4 w-4" />
                 {rotatePortalToken.isPending
-                  ? "Updating..."
+                  ? tr("updating")
                   : client.portalAccessState !== "not_issued"
                     ? confirmRotatePortal
-                      ? "Confirm Reset"
-                      : "Reset Access"
-                    : "Create Link"}
+                      ? tr("confirmReset")
+                      : tr("resetAccess")
+                    : tr("createLink")}
               </Button>
             )}
             {canManageClientDetails && confirmRotatePortal ? (
@@ -309,7 +320,7 @@ export default function ClientDetailPage() {
                 size="sm"
                 onClick={() => setConfirmRotatePortal(false)}
               >
-                Cancel
+                {tr("cancel")}
               </Button>
             ) : null}
           </div>
@@ -327,7 +338,7 @@ export default function ClientDetailPage() {
 
       <div className="mt-6">
         <h3 className="font-heading text-lg font-semibold mb-4">
-          Patients ({client.patients.length})
+          {tr("patients")}{client.patients.length})
         </h3>
         {client.patients.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -344,9 +355,7 @@ export default function ClientDetailPage() {
                   <span className="font-medium">{patient.name}</span>
                 </div>
                 <div className="mt-1 text-sm text-muted-foreground">
-                  {patient.species &&
-                    patient.species.charAt(0).toUpperCase() +
-                      patient.species.slice(1)}
+                  {patient.species && speciesLabel(patient.species)}
                   {patient.breed ? ` \u00B7 ${patient.breed}` : ""}
                 </div>
                 <div className="mt-1">
@@ -359,7 +368,7 @@ export default function ClientDetailPage() {
                           : "bg-amber-100 text-amber-700"
                     }`}
                   >
-                    {patient.status ?? "active"}
+                    {patientStatusLabel(patient.status)}
                   </span>
                 </div>
               </div>
@@ -368,11 +377,11 @@ export default function ClientDetailPage() {
         ) : (
           <EmptyState
             icon={PawPrint}
-            title="No patients for this client yet"
+            title={tr("noPatientsForThisClientYet")}
             action={
               canManageClientDetails
                 ? {
-                    label: "Add patient",
+                    label: tr("addPatient"),
                     onClick: () => {
                       const ownerName = `${client.firstName} ${client.lastName}`;
                       router.push(
@@ -392,13 +401,14 @@ export default function ClientDetailPage() {
 
 /** Forms this client sent (online, on paper, or with a booking request), as filed. */
 function ClientFormsPanel({ clientId }: { clientId: string }) {
+  const tr = useTranslations("clientsId");
   const { data: submissions } = trpc.forms.clientSubmissions.useQuery({ clientId });
   if (!submissions?.length) return null;
   return (
     <div className="mt-6 rounded-lg border border-border bg-card p-6">
-      <h3 className="font-heading text-lg font-semibold">Forms</h3>
+      <h3 className="font-heading text-lg font-semibold">{tr("forms")}</h3>
       <p className="mt-1 text-sm text-muted-foreground">
-        Owner-reported answers, as sent.
+        {tr("ownerReportedAnswersAsSent")}
       </p>
       <ul className="mt-4 divide-y rounded-md border">
         {submissions.map((submission) => (
@@ -410,9 +420,9 @@ function ClientFormsPanel({ clientId }: { clientId: string }) {
               <span className="font-medium">{submission.formName}</span>
               <span className="text-muted-foreground">
                 {submission.source === "paper"
-                  ? "Paper · "
+                  ? tr("paper")
                   : submission.source === "booking"
-                    ? "With a booking request · "
+                    ? tr("withABookingRequest")
                     : ""}
                 {new Date(submission.submittedAt).toLocaleDateString()}
               </span>
@@ -425,6 +435,9 @@ function ClientFormsPanel({ clientId }: { clientId: string }) {
 }
 
 function CommunicationLogPanel({ clientId }: { clientId: string }) {
+  const tr = useTranslations("clientsId");
+  const labels = useTranslations("communicationLogLabels");
+  const locale = useLocale();
   const {
     data: communicationSettings,
     isLoading: settingsLoading,
@@ -456,22 +469,22 @@ function CommunicationLogPanel({ clientId }: { clientId: string }) {
     <div className="mt-6 rounded-lg border border-border bg-card p-6">
       <div>
         <h3 className="font-heading text-lg font-semibold">
-          Communication Log
+          {tr("communicationLog")}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Calls, texts, emails, and portal requests linked to this client.
+          {tr("callsTextsEmailsAndPortalRequestsLinked")}
         </p>
       </div>
 
       {communicationLogError || communicationLogMissing ? (
         <div className="mt-4 rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
           {communicationLogError?.message ??
-            "Unable to load communication log. Please retry."}
+            tr("unableToLoadCommunicationLogPleaseRetry")}
         </div>
       ) : isCommunicationLogLoading ? (
         <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading communication log...
+          {tr("loadingCommunicationLog")}
         </div>
       ) : verifiedCommunicationSettings &&
         communications &&
@@ -479,10 +492,9 @@ function CommunicationLogPanel({ clientId }: { clientId: string }) {
         <div className="mt-4 divide-y divide-border rounded-lg border border-border">
           {communications.map((message) => {
             const channel =
-              message.channel as keyof typeof communicationChannelLabels;
-            const directionLabel =
-              message.direction === "outbound" ? "Outbound" : "Inbound";
-            const statusLabel = communicationStatusLabel(message);
+              message.channel as CommunicationChannel;
+            const directionKey = message.direction === "outbound" ? "outbound" : "inbound";
+            const statusKey = communicationStatusKey(message);
 
             return (
               <article key={message.id} className="p-4">
@@ -491,27 +503,31 @@ function CommunicationLogPanel({ clientId }: { clientId: string }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline" className="gap-1.5">
                         <CommunicationChannelIcon channel={channel} />
-                        {communicationChannelLabels[channel]}
+                        {communicationChannels.includes(channel)
+                          ? labels(channel)
+                          : message.channel}
                       </Badge>
                       <span className="text-xs font-medium uppercase text-muted-foreground">
-                        {directionLabel}
+                        {labels(directionKey)}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {statusLabel}
+                        {statusKey ? labels(statusKey) : message.status?.trim() ?? ""}
                       </span>
                     </div>
                     {message.subject ? (
                       <p className="text-sm font-medium">{message.subject}</p>
                     ) : null}
                     <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-                      {message.content?.trim() || "No content"}
+                      {message.content?.trim() || tr("noContent")}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                     <Clock className="h-3.5 w-3.5" />
                     {formatClinicalDateTime(
                       message.createdAt,
-                      verifiedCommunicationSettings.timezone
+                      verifiedCommunicationSettings.timezone,
+                      "--",
+                      locale
                     )}
                   </div>
                 </div>
@@ -523,8 +539,8 @@ function CommunicationLogPanel({ clientId }: { clientId: string }) {
         <EmptyState
           className="mt-4"
           icon={MessageSquare}
-          title="No communication log yet"
-          description="Messages, calls, and portal requests linked to this client will appear here."
+          title={tr("noCommunicationLogYet")}
+          description={tr("messagesCallsAndPortalRequestsLinkedTo")}
         />
       )}
     </div>
@@ -546,6 +562,7 @@ function WellnessEnrollmentPanel({
   };
   canManageWellnessMemberships: boolean;
 }) {
+  const tr = useTranslations("clientsId");
   const formatCurrency = useCurrencyFormatter();
   const utils = trpc.useUtils();
   const { data: plans, isLoading, error } = trpc.wellness.listPlans.useQuery();
@@ -581,7 +598,7 @@ function WellnessEnrollmentPanel({
   );
   const enroll = trpc.wellness.enroll.useMutation({
     onSuccess: () => {
-      toast.success("Wellness enrollment created");
+      toast.success(tr("wellnessEnrollmentCreated"));
       utils.wellness.listEnrollments.invalidate({
         clientId: client.id,
         status: "active",
@@ -595,7 +612,7 @@ function WellnessEnrollmentPanel({
   });
   const cancelEnrollment = trpc.wellness.cancel.useMutation({
     onSuccess: () => {
-      toast.success("Wellness enrollment cancelled");
+      toast.success(tr("wellnessEnrollmentCancelled"));
       utils.wellness.listEnrollments.invalidate({
         clientId: client.id,
         status: "active",
@@ -608,7 +625,7 @@ function WellnessEnrollmentPanel({
   });
 
   const handleCancelEnrollment = (enrollmentId: string) => {
-    if (!window.confirm("Cancel this wellness enrollment?")) return;
+    if (!window.confirm(tr("cancelThisWellnessEnrollment"))) return;
     cancelEnrollment.mutate({ enrollmentId });
   };
   const canCreateEnrollment =
@@ -625,24 +642,23 @@ function WellnessEnrollmentPanel({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-heading text-lg font-semibold">
-                Wellness Membership
+                {tr("wellnessMembership")}
               </h3>
-              <Badge variant="secondary">Invoice schedule</Badge>
+              <Badge variant="secondary">{tr("invoiceSchedule")}</Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {isLoading
-                ? "Loading plans..."
+                ? tr("loadingPlans")
                 : error
                 ? error.message
                 : plansMissing
-                ? "Unable to load wellness plans. Please retry."
+                ? tr("unableToLoadWellnessPlansPleaseRetry")
                 : activePlans.length === 0
-                ? "No active wellness plans configured."
-                : `${activePlans.length} active plan${activePlans.length === 1 ? "" : "s"}`}
+                ? tr("noActiveWellnessPlansConfigured")
+                : tr("activePlans", { count: activePlans.length })}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Enrollment creates scheduled invoices; saved cards are not
-              auto-charged.
+              {tr("enrollmentCreatesScheduledInvoicesSavedCardsAre")}
             </p>
           </div>
         </div>
@@ -655,7 +671,7 @@ function WellnessEnrollmentPanel({
               onChange={(e) => setSelectedPlanId(e.target.value)}
               disabled={enroll.isPending || !enrollmentsReady}
             >
-              <option value="">Select plan</option>
+              <option value="">{tr("selectPlan")}</option>
               {activePlans.map((plan) => (
                 <option key={plan.id} value={plan.id}>
                   {plan.name}
@@ -668,7 +684,7 @@ function WellnessEnrollmentPanel({
               onChange={(e) => setSelectedPatientId(e.target.value)}
               disabled={enroll.isPending || !enrollmentsReady}
             >
-              <option value="">Client account</option>
+              <option value="">{tr("clientAccount")}</option>
               {activePatients.map((patient) => (
                 <option key={patient.id} value={patient.id}>
                   {patient.name}
@@ -691,7 +707,7 @@ function WellnessEnrollmentPanel({
               ) : (
                 <HeartPulse className="mr-2 h-4 w-4" />
               )}
-              Enroll
+              {tr("enroll")}
             </Button>
           </div>
         )}
@@ -702,26 +718,26 @@ function WellnessEnrollmentPanel({
         </div>
       ) : enrollmentsMissing ? (
         <div className="mt-4 rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
-          Unable to load wellness memberships. Please retry.
+          {tr("unableToLoadWellnessMembershipsPleaseRetry")}
         </div>
       ) : enrollmentsQuery.isLoading ? (
         <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading memberships...
+          {tr("loadingMemberships")}
         </div>
       ) : activeEnrollments.length > 0 ? (
         <div className="mt-4 overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <th className="px-4 py-3 text-left font-medium">Plan</th>
-                <th className="px-4 py-3 text-left font-medium">Patient</th>
+                <th className="px-4 py-3 text-left font-medium">{tr("plan")}</th>
+                <th className="px-4 py-3 text-left font-medium">{tr("patient")}</th>
                 <th className="px-4 py-3 text-left font-medium">
-                  Next Invoice
+                  {tr("nextInvoice")}
                 </th>
-                <th className="px-4 py-3 text-right font-medium">Price</th>
+                <th className="px-4 py-3 text-right font-medium">{tr("price")}</th>
                 <th className="px-4 py-3 text-right font-medium">
-                  {canManageWellnessMemberships ? "Actions" : "Access"}
+                  {canManageWellnessMemberships ? tr("actions") : tr("access")}
                 </th>
               </tr>
             </thead>
@@ -735,7 +751,7 @@ function WellnessEnrollmentPanel({
                     {enrollment.planName}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {enrollment.patientName || "Client account"}
+                    {enrollment.patientName || tr("clientAccount")}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {formatClinicalDate(
@@ -756,7 +772,7 @@ function WellnessEnrollmentPanel({
                         onClick={() =>
                           handleCancelEnrollment(enrollment.enrollmentId)
                         }
-                        title="Cancel enrollment"
+                        title={tr("cancelEnrollment")}
                       >
                         {cancelEnrollment.isPending ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -766,7 +782,7 @@ function WellnessEnrollmentPanel({
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">
-                        Read-only
+                        {tr("readOnly")}
                       </span>
                     )}
                   </td>

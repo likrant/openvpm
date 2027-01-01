@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   createContext,
   useContext,
@@ -534,6 +535,7 @@ export function PortalHeader({
   clinicName: string;
   logo?: string | null;
 }) {
+  const tr = useTranslations("buildMockups");
   return (
     <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-3 py-2">
       <ClinicMark name={clinicName} logo={logo} size={28} />
@@ -543,7 +545,7 @@ export function PortalHeader({
           className="text-[10px] font-medium transition-colors duration-500"
           style={{ color: "var(--b)" }}
         >
-          Pet Portal
+          {tr("petPortal")}
         </div>
       </div>
     </div>
@@ -558,12 +560,13 @@ export function BookingHeader({
   clinicName: string;
   logo?: string | null;
 }) {
+  const tr = useTranslations("buildMockups");
   return (
     <div className="flex items-center gap-2.5 rounded-xl bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)]">
       <ClinicMark name={clinicName} logo={logo} size={30} className="rounded-lg" />
       <div className="min-w-0">
         <div className="truncate text-[11.5px] font-bold">{clinicName}</div>
-        <div className="text-[10px] text-slate-500">Request an appointment</div>
+        <div className="text-[10px] text-slate-500">{tr("requestAnAppointment")}</div>
       </div>
     </div>
   );

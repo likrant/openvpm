@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { BarChart3, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +20,7 @@ function formatWhen(value: Date | string | null | undefined): string | null {
  * that would be sent. Renders nothing on OpenVPM Cloud.
  */
 export function UsageStatisticsSettings() {
+  const tr = useTranslations("settingsUsageStatisticsSettings");
   const utils = trpc.useUtils();
   const { data, error, isLoading } = trpc.telemetry.settings.useQuery(
     undefined,
@@ -29,8 +31,8 @@ export function UsageStatisticsSettings() {
       await utils.telemetry.settings.invalidate();
       toast.success(
         enabled
-          ? "Thank you. Anonymous usage statistics are on."
-          : "Anonymous usage statistics are off.",
+          ? tr("thankYouAnonymousUsageStatisticsAreOn")
+          : tr("anonymousUsageStatisticsAreOff"),
       );
     },
     onError: (mutationError) => toast.error(mutationError.message),
@@ -49,23 +51,17 @@ export function UsageStatisticsSettings() {
         </div>
         <div>
           <h3 className="text-sm font-semibold">
-            Share anonymous usage statistics
+            {tr("shareAnonymousUsageStatistics")}
           </h3>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Help the OpenVPM project see how many installations are in use,
-            where, and which tools they rely on. When on, this installation
-            sends one small report a day: a random installation id, the
-            OpenVPM and Node.js versions, your clinic&apos;s country, rough
-            counts in ranges (such as 6–20 staff), and which tools are in use.
-            It never includes names, emails, addresses, IP-based location,
-            free text, or any client, patient, or medical record.{" "}
+            {tr("helpTheOpenVPMProjectSeeHowMany")}{" "}
             <a
               href={TELEMETRY_DOCS_URL}
               target="_blank"
               rel="noreferrer"
               className="underline"
             >
-              What is sent and how to turn it off
+              {tr("whatIsSentAndHowToTurn")}
             </a>
             .
           </p>
@@ -75,17 +71,17 @@ export function UsageStatisticsSettings() {
       {isLoading ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading…
+          {tr("loading")}
         </p>
       ) : error ? (
         <p className="text-sm text-destructive">
-          Could not load this setting: {error.message}
+          {tr("couldNotLoadThisSetting")} {error.message}
         </p>
       ) : !data ? null : !data.available ? (
         <p className="text-sm text-muted-foreground">
           {data.reason === "disabled"
-            ? "Turned off for this installation by TELEMETRY_DISABLED. Nothing is sent."
-            : "TELEMETRY_ENDPOINT is not a valid https address, so nothing can be sent."}
+            ? tr("turnedOffForThisInstallationByTELEMETRY")
+            : tr("tELEMETRYENDPOINTIsNotAValidHttps")}
         </p>
       ) : (
         <>
@@ -99,24 +95,24 @@ export function UsageStatisticsSettings() {
             />
             <span>
               <span className="block text-sm font-medium">
-                Share anonymous usage statistics
+                {tr("shareAnonymousUsageStatistics")}
               </span>
               <span className="mt-0.5 block text-xs text-muted-foreground">
-                Off by default. Applies to this whole installation.
+                {tr("offByDefaultAppliesToThisWhole")}
                 {data.enabled
                   ? lastSent
-                    ? ` Last sent ${lastSent}.`
-                    : " The first report goes out within a day of activity."
+                    ? tr("lastSent", { lastSent: String(lastSent) })
+                    : tr("theFirstReportGoesOutWithinA")
                   : ""}
                 {data.enabled && data.lastStatus === "failed"
-                  ? " The last attempt did not get through; it will try again tomorrow."
+                  ? tr("theLastAttemptDidNotGetThrough")
                   : ""}
               </span>
             </span>
           </label>
           <div>
             <p className="text-xs font-medium">
-              Exactly what would be sent to {data.endpoint}
+              {tr("exactlyWhatWouldBeSentTo")} {data.endpoint}
             </p>
             <pre className="mt-2 max-h-80 overflow-auto rounded-md border border-border bg-muted/30 p-3 text-xs leading-5">
               {JSON.stringify(data.preview, null, 2)}

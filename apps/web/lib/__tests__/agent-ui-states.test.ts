@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   AGENT_INSTRUCTION_MAX_LENGTH,
@@ -6,9 +6,9 @@ import {
 } from "../agent/policy";
 
 describe("agent UI states", () => {
-  const source = readFileSync("app/(dashboard)/agent/page.tsx", "utf8");
-  const routerSource = readFileSync("server/routers/agent.ts", "utf8");
-  const apiRouteSource = readFileSync("app/api/v1/agent/route.ts", "utf8");
+  const source = readEnglishSource("app/(dashboard)/agent/page.tsx", "utf8");
+  const routerSource = readEnglishSource("server/routers/agent.ts", "utf8");
+  const apiRouteSource = readEnglishSource("app/api/v1/agent/route.ts", "utf8");
 
   it("fails closed until agent status is loaded and configured", () => {
     expect(source).toContain(

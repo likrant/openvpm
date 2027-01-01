@@ -1,11 +1,11 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const scheduleSource = readFileSync(
+const scheduleSource = readEnglishSource(
   "app/(dashboard)/schedule/page.tsx",
   "utf8",
 );
-const whiteboardSource = readFileSync(
+const whiteboardSource = readEnglishSource(
   "app/(dashboard)/whiteboard/page.tsx",
   "utf8",
 );

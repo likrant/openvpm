@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Activity } from "lucide-react";
 import {
   CartesianGrid,
@@ -70,12 +71,13 @@ export function WeightTrendChart({
   data: WeightTrendPoint[];
   unit: WeightUnit;
 }) {
+  const tr = useTranslations("patientsPatientTrendCharts");
   if (data.length < 2) {
     return (
       <div className="rounded-lg border border-dashed border-border bg-card p-6 text-center">
         <Activity className="mx-auto h-8 w-8 text-muted-foreground/50" />
         <p className="mt-2 text-sm text-muted-foreground">
-          Not enough weight history for a trend yet.
+          {tr("notEnoughWeightHistoryForATrend")}
         </p>
       </div>
     );
@@ -91,10 +93,9 @@ export function WeightTrendChart({
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <h3 className="font-heading text-base font-semibold">Weight Trend</h3>
+          <h3 className="font-heading text-base font-semibold">{tr("weightTrend")}</h3>
           <p className="text-sm text-muted-foreground">
-            {points[0]!.weight} {unit} to {points[points.length - 1]!.weight}{" "}
-            {unit}
+            {points[0]!.weight} {unit} {tr("to")} {points[points.length - 1]!.weight} {unit}
           </p>
         </div>
       </div>
@@ -141,6 +142,7 @@ export function VitalsTrendChart({
   data: VitalTrendPoint[];
   temperatureUnit: TemperatureUnit;
 }) {
+  const tr = useTranslations("patientsPatientTrendCharts");
   const hasTemp = hasTrendValues(data, ["temperatureC"]);
   const hasRates = hasTrendValues(data, ["heartRateBpm", "respiratoryRateBpm"]);
   const hasScores = hasTrendValues(data, ["bodyConditionScore", "painScore"]);
@@ -150,7 +152,7 @@ export function VitalsTrendChart({
       <div className="rounded-lg border border-dashed border-border bg-card p-6 text-center">
         <Activity className="mx-auto h-8 w-8 text-muted-foreground/50" />
         <p className="mt-2 text-sm text-muted-foreground">
-          Not enough vitals history for trends yet.
+          {tr("notEnoughVitalsHistoryForTrendsYet")}
         </p>
       </div>
     );
@@ -168,7 +170,7 @@ export function VitalsTrendChart({
     <div className="grid gap-4 lg:grid-cols-2">
       {hasTemp && (
         <div className="rounded-lg border border-border bg-card p-4">
-          <h3 className="font-heading text-base font-semibold">Temperature</h3>
+          <h3 className="font-heading text-base font-semibold">{tr("temperature")}</h3>
           <div className="mt-3 h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={temperaturePoints} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
@@ -185,7 +187,7 @@ export function VitalsTrendChart({
 
       {hasRates && (
         <div className="rounded-lg border border-border bg-card p-4">
-          <h3 className="font-heading text-base font-semibold">Heart / Respiratory Rate</h3>
+          <h3 className="font-heading text-base font-semibold">{tr("heartRespiratoryRate")}</h3>
           <div className="mt-3 h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
@@ -203,7 +205,7 @@ export function VitalsTrendChart({
 
       {hasScores && (
         <div className="rounded-lg border border-border bg-card p-4 lg:col-span-2">
-          <h3 className="font-heading text-base font-semibold">Body / Pain Scores</h3>
+          <h3 className="font-heading text-base font-semibold">{tr("bodyPainScores")}</h3>
           <div className="mt-3 h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>

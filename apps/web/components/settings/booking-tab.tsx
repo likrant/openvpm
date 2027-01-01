@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import {
   Check,
@@ -26,26 +27,35 @@ import {
 
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const LEAD_TIME_OPTIONS = [
-  { value: 0, label: "No notice needed" },
-  { value: 60, label: "1 hour" },
-  { value: 240, label: "4 hours" },
-  { value: 1440, label: "1 day" },
-  { value: 2880, label: "2 days" },
-];
+function getLeadTimeOptionsLabels(tr: ReturnType<typeof useTranslations<"settingsBookingTab">>) {
+  const LEAD_TIME_OPTIONS = [
+    { value: 0, label: tr("labelNoNoticeNeeded") },
+    { value: 60, label: tr("label1Hour") },
+    { value: 240, label: tr("label4Hours") },
+    { value: 1440, label: tr("label1Day") },
+    { value: 2880, label: tr("label2Days") },
+  ];
+  return LEAD_TIME_OPTIONS;
+}
 
-const WINDOW_OPTIONS = [
-  { value: 14, label: "2 weeks" },
-  { value: 30, label: "1 month" },
-  { value: 60, label: "2 months" },
-  { value: 90, label: "3 months" },
-  { value: 180, label: "6 months" },
-];
+function getWindowOptionsLabels(tr: ReturnType<typeof useTranslations<"settingsBookingTab">>) {
+  const WINDOW_OPTIONS = [
+    { value: 14, label: tr("label2Weeks") },
+    { value: 30, label: tr("label1Month") },
+    { value: 60, label: tr("label2Months") },
+    { value: 90, label: tr("label3Months") },
+    { value: 180, label: tr("label6Months") },
+  ];
+  return WINDOW_OPTIONS;
+}
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500";
 
 export function BookingTab() {
+  const tr = useTranslations("settingsBookingTab");
+  const LEAD_TIME_OPTIONS = getLeadTimeOptionsLabels(tr);
+  const WINDOW_OPTIONS = getWindowOptionsLabels(tr);
   const utils = trpc.useUtils();
   const myPage = trpc.booking.getMyPage.useQuery();
   const types = trpc.settings.listAppointmentTypes.useQuery();
@@ -56,8 +66,8 @@ export function BookingTab() {
       setPublishError(null);
       toast.success(
         saved.published
-          ? "Appointment request page published"
-          : "Appointment request page saved"
+          ? tr("appointmentRequestPagePublished")
+          : tr("appointmentRequestPageSaved")
       );
       utils.booking.getMyPage.invalidate();
     },
@@ -139,10 +149,10 @@ export function BookingTab() {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(which);
-      toast.success("Copied");
+      toast.success(tr("copied"));
       setTimeout(() => setCopied(null), 2000);
     } catch {
-      toast.error("Could not copy");
+      toast.error(tr("couldNotCopy"));
     }
   }
 
@@ -177,10 +187,10 @@ export function BookingTab() {
             className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900"
           >
             <p className="text-sm font-semibold">
-              Appointment request settings could not be loaded
+              {tr("appointmentRequestSettingsCouldNotBeLoaded")}
             </p>
             <p className="mt-1 text-sm text-red-800">
-              Nothing can be changed until the saved settings are available.
+              {tr("nothingCanBeChangedUntilTheSaved")}
             </p>
             <Button
               type="button"
@@ -193,7 +203,7 @@ export function BookingTab() {
               {myPage.isFetching ? (
                 <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
               ) : null}
-              Retry loading settings
+              {tr("retryLoadingSettings")}
             </Button>
           </div>
         ) : null}
@@ -203,11 +213,10 @@ export function BookingTab() {
             className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900"
           >
             <p className="text-sm font-semibold">
-              Active visit types could not be loaded
+              {tr("activeVisitTypesCouldNotBeLoaded")}
             </p>
             <p className="mt-1 text-sm text-red-800">
-              Publishing and editing are unavailable so saved selections are
-              not accidentally erased.
+              {tr("publishingAndEditingAreUnavailableSoSaved")}
             </p>
             <Button
               type="button"
@@ -220,7 +229,7 @@ export function BookingTab() {
               {types.isFetching ? (
                 <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
               ) : null}
-              Retry loading visit types
+              {tr("retryLoadingVisitTypes")}
             </Button>
           </div>
         ) : null}
@@ -233,13 +242,10 @@ export function BookingTab() {
       <div>
         <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
           <Globe className="h-5 w-5 text-teal-600" />
-          Online appointment requests
+          {tr("onlineAppointmentRequests")}
         </h2>
         <p className="text-sm text-gray-500 mt-1">
-          Give new and existing clients a simple way to request a preferred
-          appointment time. Every request lands on your schedule for your team
-          to review, assign, and confirm. Share the link, print the QR code, or
-          add the button to your website.
+          {tr("giveNewAndExistingClientsASimple")}
         </p>
       </div>
 
@@ -249,7 +255,7 @@ export function BookingTab() {
           htmlFor="booking-page-slug"
           className="block text-sm font-medium text-gray-700"
         >
-          Your appointment request link
+          {tr("yourAppointmentRequestLink")}
         </label>
         <div className="flex items-center gap-2">
           <span className="text-sm text-gray-500 shrink-0">{origin}/book/</span>
@@ -266,18 +272,18 @@ export function BookingTab() {
           {slug && slugValid && !slugCheck.isLoading && (
             slugTaken ? (
               <span className="flex items-center gap-1 text-xs text-red-600">
-                <X className="h-3.5 w-3.5" /> Taken
+                <X className="h-3.5 w-3.5" /> {tr("taken")}
               </span>
             ) : (
               <span className="flex items-center gap-1 text-xs text-emerald-600">
-                <Check className="h-3.5 w-3.5" /> Available
+                <Check className="h-3.5 w-3.5" /> {tr("available")}
               </span>
             )
           )}
         </div>
         {slug && !slugValid && (
           <p className="text-xs text-red-600">
-            Use 3 to 64 lowercase letters, numbers, and dashes.
+            {tr("use3To64LowercaseLettersNumbers")}
           </p>
         )}
 
@@ -294,12 +300,12 @@ export function BookingTab() {
               ) : (
                 <Copy className="h-3.5 w-3.5 mr-1.5" />
               )}
-              Copy link
+              {tr("copyLink")}
             </Button>
             <Button type="button" variant="outline" size="sm" asChild>
               <a href={liveUrl} target="_blank" rel="noreferrer">
                 <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-                Open page
+                {tr("openPage")}
               </a>
             </Button>
             <Button
@@ -313,7 +319,7 @@ export function BookingTab() {
               ) : (
                 <Copy className="h-3.5 w-3.5 mr-1.5" />
               )}
-              Copy website button
+              {tr("copyWebsiteButton")}
             </Button>
           </div>
         )}
@@ -322,9 +328,9 @@ export function BookingTab() {
       {/* Hours */}
       <div className="rounded-xl border border-gray-200 p-4 space-y-3">
         <div>
-          <h3 className="text-sm font-semibold text-gray-900">Request hours</h3>
+          <h3 className="text-sm font-semibold text-gray-900">{tr("requestHours")}</h3>
           <p className="text-xs text-gray-500 mt-0.5">
-            When clients can request times online. Uses your practice timezone.
+            {tr("whenClientsCanRequestTimesOnlineUses")}
           </p>
         </div>
         <div className="space-y-2">
@@ -358,7 +364,7 @@ export function BookingTab() {
                       }
                       className="rounded-md border border-gray-300 px-2 py-1 text-sm"
                     />
-                    <span className="text-gray-400">to</span>
+                    <span className="text-gray-400">{tr("to")}</span>
                     <input
                       type="time"
                       value={hours.close}
@@ -369,7 +375,7 @@ export function BookingTab() {
                     />
                   </div>
                 ) : (
-                  <span className="text-sm text-gray-400">Closed</span>
+                  <span className="text-sm text-gray-400">{tr("closed")}</span>
                 )}
               </div>
             );
@@ -381,16 +387,15 @@ export function BookingTab() {
       <div className="rounded-xl border border-gray-200 p-4 space-y-3">
         <div>
           <h3 className="text-sm font-semibold text-gray-900">
-            Requestable visit types
+            {tr("requestableVisitTypes")}
           </h3>
           <p className="text-xs text-gray-500 mt-0.5">
-            Select each active visit type clients may request online. The public
-            page stays unavailable until at least one type is selected.
+            {tr("selectEachActiveVisitTypeClientsMay")}
           </p>
         </div>
         {allTypes.length === 0 ? (
           <p className="text-sm text-gray-500">
-            No appointment types yet. Add them in the Appointment Types tab.
+            {tr("noAppointmentTypesYetAddThemIn")}
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -403,7 +408,7 @@ export function BookingTab() {
                   className="h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500"
                 />
                 {t.name}
-                <span className="text-gray-400">({t.durationMinutes} min)</span>
+                <span className="text-gray-400">({t.durationMinutes} {tr("min")}</span>
               </label>
             ))}
           </div>
@@ -425,14 +430,14 @@ export function BookingTab() {
 
       {/* Request rules */}
       <div className="rounded-xl border border-gray-200 p-4 space-y-4">
-        <h3 className="text-sm font-semibold text-gray-900">Request rules</h3>
+        <h3 className="text-sm font-semibold text-gray-900">{tr("requestRules")}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor="booking-minimum-notice"
               className="block text-sm font-medium text-gray-700 mb-1.5"
             >
-              Minimum notice
+              {tr("minimumNotice")}
             </label>
             <select
               id="booking-minimum-notice"
@@ -457,7 +462,7 @@ export function BookingTab() {
               htmlFor="booking-window"
               className="block text-sm font-medium text-gray-700 mb-1.5"
             >
-              How far ahead
+              {tr("howFarAhead")}
             </label>
             <select
               id="booking-window"
@@ -488,28 +493,26 @@ export function BookingTab() {
             className="mt-0.5 h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500"
           />
           <span>
-            Let new clients request appointments
+            {tr("letNewClientsRequestAppointments")}
             <span className="block text-xs text-gray-500">
-              New clients and their pets are added to your records automatically.
+              {tr("newClientsAndTheirPetsAreAdded")}
             </span>
           </span>
         </label>
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          Requests are never confirmed automatically. Your team reviews the
-          requested time, assigns a doctor and room as needed, and confirms it
-          from the schedule.
+          {tr("requestsAreNeverConfirmedAutomaticallyYourTeam")}
         </p>
       </div>
 
       {/* Look and feel */}
       <div className="rounded-xl border border-gray-200 p-4 space-y-4">
-        <h3 className="text-sm font-semibold text-gray-900">Look and feel</h3>
+        <h3 className="text-sm font-semibold text-gray-900">{tr("lookAndFeel")}</h3>
         <div>
           <label
             htmlFor="booking-welcome-message"
             className="block text-sm font-medium text-gray-700 mb-1.5"
           >
-            Welcome message <span className="text-gray-400 font-normal">(optional)</span>
+            {tr("welcomeMessage")} <span className="text-gray-400 font-normal">{tr("optional")}</span>
           </label>
           <textarea
             id="booking-welcome-message"
@@ -519,7 +522,7 @@ export function BookingTab() {
             }
             rows={2}
             maxLength={BOOKING_WELCOME_MAX_LENGTH}
-            placeholder="A short hello shown at the top of your page"
+            placeholder={tr("aShortHelloShownAtTheTop")}
             className={`${inputClass} resize-none`}
           />
         </div>
@@ -528,7 +531,7 @@ export function BookingTab() {
             htmlFor="booking-accent-color"
             className="text-sm font-medium text-gray-700"
           >
-            Accent color
+            {tr("accentColor")}
           </label>
           <input
             id="booking-accent-color"
@@ -545,9 +548,9 @@ export function BookingTab() {
       {/* QR code, only when live */}
       {isLive && (
         <div className="rounded-xl border border-gray-200 p-4">
-          <h3 className="text-sm font-semibold text-gray-900 mb-1">QR code</h3>
+          <h3 className="text-sm font-semibold text-gray-900 mb-1">{tr("qRCode")}</h3>
           <p className="text-xs text-gray-500 mb-3">
-            Print it for your front desk. Clients scan it to request a visit.
+            {tr("printItForYourFrontDeskClients")}
           </p>
           <div className="inline-block rounded-lg bg-white p-3 border border-gray-100">
             <QRCodeSVG value={liveUrl} size={144} />
@@ -570,7 +573,7 @@ export function BookingTab() {
           {save.isPending && published ? (
             <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
           ) : null}
-          {isLive ? "Save changes" : "Publish page"}
+          {isLive ? tr("saveChanges") : tr("publishPage")}
         </Button>
         {isLive ? (
           <Button
@@ -579,7 +582,7 @@ export function BookingTab() {
             onClick={() => handleSave(false)}
             disabled={save.isPending}
           >
-            Unpublish
+            {tr("unpublish")}
           </Button>
         ) : (
           <Button
@@ -588,12 +591,12 @@ export function BookingTab() {
             onClick={() => handleSave(false)}
             disabled={!slugValid || slugTaken || save.isPending}
           >
-            Save draft
+            {tr("saveDraft")}
           </Button>
         )}
         {published && !isLive && !save.isPending && (
           <span className="text-xs text-gray-500">
-            Publishing makes your page public right away.
+            {tr("publishingMakesYourPagePublicRightAway")}
           </span>
         )}
       </div>

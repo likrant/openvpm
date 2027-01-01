@@ -1,21 +1,44 @@
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { checkMessages, type MessageFiles } from "../i18n/check-messages";
+import "./check-area-messages";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkCatalogs } from "../i18n/catalog-check";
+import { SUPPORTED_LANGUAGES, type Language } from "../i18n/config";
+import { isMessageTree, type MessageTree } from "../i18n/merge";
 
-const root = path.resolve(__dirname, "../messages");
-const files: MessageFiles = {};
-for (const language of readdirSync(root)) {
-  files[language] = {};
-  for (const file of readdirSync(path.join(root, language))) {
-    const area = path.basename(file, ".json");
-    const source = readFileSync(path.join(root, language, file), "utf8");
-    files[language][area] = JSON.parse(source);
+const messagesDir = resolve(dirname(fileURLToPath(import.meta.url)), "../messages");
+const catalogs: Partial<Record<Language, MessageTree>> = {};
+let invalid = false;
+
+for (const language of SUPPORTED_LANGUAGES) {
+  const file = resolve(messagesDir, `${language}.json`);
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (!isMessageTree(parsed)) {
+      console.error(`${language}: catalog must be a JSON object.`);
+      invalid = true;
+      continue;
+    }
+    catalogs[language] = parsed;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "Could not read catalog.";
+    console.error(`${language}: invalid JSON (${detail}).`);
+    invalid = true;
   }
 }
 
-const { problems, coverage } = checkMessages(files);
-for (const { language, translated, total } of coverage) {
-  console.log(`${language}: ${translated} of ${total} texts translated`);
+if (invalid) process.exit(1);
+
+const result = checkCatalogs(catalogs);
+for (const coverage of result.coverage) {
+  console.log(
+    `${coverage.language}: ${coverage.missing} missing of ${coverage.total} (${coverage.percentMissing}% missing)`,
+  );
 }
-for (const problem of problems) console.error(problem);
-if (problems.length > 0) process.exit(1);
+
+for (const issue of result.errors) {
+  const path = issue.path ? ` ${issue.path}` : "";
+  console.error(`${issue.language}:${path} ${issue.message}`);
+}
+
+if (result.errors.length > 0) process.exit(1);

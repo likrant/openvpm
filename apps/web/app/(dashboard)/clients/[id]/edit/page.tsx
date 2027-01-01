@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -29,15 +30,17 @@ import {
 } from "@/lib/messaging/consent";
 
 function EditClientLoadingPanel() {
+  const tr = useTranslations("clientsIdEdit");
   return (
     <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
       <Loader2 className="h-4 w-4 animate-spin" />
-      Loading client...
+      {tr("loadingClient")}
     </div>
   );
 }
 
 export default function EditClientPage() {
+  const tr = useTranslations("clientsIdEdit");
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -46,7 +49,7 @@ export default function EditClientPage() {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Checking client access...
+        {tr("checkingClientAccess")}
       </div>
     );
   }
@@ -61,14 +64,14 @@ export default function EditClientPage() {
           className="mb-4"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Client
+          {tr("backToClient")}
         </Button>
         <EmptyState
           icon={AlertCircle}
-          title="Client actions are read-only"
-          description="Only staff roles with client write access can edit clients."
+          title={tr("clientActionsAreReadOnly")}
+          description={tr("onlyStaffRolesWithClientWriteAccess")}
           action={{
-            label: "Back to Client",
+            label: tr("backToClient"),
             onClick: () => router.push(`/clients/${params.id}`),
           }}
         />
@@ -89,6 +92,7 @@ function canManageClientFormRole(role?: string | null): boolean {
 }
 
 function EditClientForm() {
+  const tr = useTranslations("clientsIdEdit");
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [form, setForm] = useState({
@@ -139,7 +143,7 @@ function EditClientForm() {
 
   const updateClient = trpc.clients.update.useMutation({
     onSuccess: () => {
-      toast.success("Client updated");
+      toast.success(tr("clientUpdated"));
       router.push(`/clients/${params.id}`);
     },
     onError: (err) => {
@@ -150,7 +154,7 @@ function EditClientForm() {
   const revokeSms = trpc.clients.revokeSms.useMutation({
     onSuccess: async ({ clientsRevoked }) => {
       toast.success(
-        `Texting revoked for this number${clientsRevoked > 1 ? ` across ${clientsRevoked} matching client records` : ""}.`,
+        tr("textingRevokedForThisNumber", { value: String(clientsRevoked > 1 ? ` across ${clientsRevoked} matching client records` : "") }),
       );
       setSmsConsent(false);
       setSmsConsentTouched(false);
@@ -198,23 +202,23 @@ function EditClientForm() {
     setError(null);
 
     if (!client) {
-      setError("Load the client before saving changes.");
+      setError(tr("loadTheClientBeforeSavingChanges"));
       return;
     }
     if (smsConsentTouched && smsConsent && !smsPhoneValid) {
       setError(
-        "Enter a valid mobile phone number before recording SMS consent.",
+        tr("enterAValidMobilePhoneNumberBefore"),
       );
       return;
     }
     if (smsPreferenceNeedsValidation && !smsPreferenceReady) {
       setError(
-        "Confirm current SMS consent before using text messages for reminders.",
+        tr("confirmCurrentSMSConsentBeforeUsingText"),
       );
       return;
     }
     if (!canSubmit) {
-      setError("Check required fields and field lengths.");
+      setError(tr("checkRequiredFieldsAndFieldLengths"));
       return;
     }
 
@@ -261,13 +265,13 @@ function EditClientForm() {
     return (
       <EmptyState
         icon={AlertCircle}
-        title="Unable to load client"
+        title={tr("unableToLoadClient")}
         description={
           loadError?.message ??
-          "Choose a client from the Clients list before editing."
+          tr("chooseAClientFromTheClientsList")
         }
         action={{
-          label: "Back to Clients",
+          label: tr("backToClients"),
           onClick: () => router.push("/clients"),
           icon: ArrowLeft,
         }}
@@ -284,12 +288,12 @@ function EditClientForm() {
         className="mb-4"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Client
+        {tr("backToClient")}
       </Button>
 
-      <h2 className="font-heading text-xl font-semibold">Edit Client</h2>
+      <h2 className="font-heading text-xl font-semibold">{tr("editClient")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Update client information
+        {tr("updateClientInformation")}
       </p>
 
       {error && (
@@ -302,13 +306,13 @@ function EditClientForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="firstName">
-              First Name *
+              {tr("firstName")}
             </label>
             <Input
               id="firstName"
               value={form.firstName}
               onChange={(e) => updateField("firstName", e.target.value)}
-              placeholder="First name"
+              placeholder={tr("firstName2")}
               className="mt-1"
               maxLength={CLIENT_NAME_MAX_LENGTH}
               required
@@ -316,13 +320,13 @@ function EditClientForm() {
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="lastName">
-              Last Name *
+              {tr("lastName")}
             </label>
             <Input
               id="lastName"
               value={form.lastName}
               onChange={(e) => updateField("lastName", e.target.value)}
-              placeholder="Last name"
+              placeholder={tr("lastName2")}
               className="mt-1"
               maxLength={CLIENT_NAME_MAX_LENGTH}
               required
@@ -333,7 +337,7 @@ function EditClientForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="email">
-              Email
+              {tr("email")}
             </label>
             <Input
               id="email"
@@ -347,7 +351,7 @@ function EditClientForm() {
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="phone">
-              Phone
+              {tr("phone")}
             </label>
             <Input
               id="phone"
@@ -365,7 +369,7 @@ function EditClientForm() {
             className="text-sm font-medium"
             htmlFor="preferredContactMethod"
           >
-            Preferred contact for reminders
+            {tr("preferredContactForReminders")}
           </label>
           <select
             id="preferredContactMethod"
@@ -378,21 +382,19 @@ function EditClientForm() {
             }}
             className="mt-2 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           >
-            <option value="phone">Phone call</option>
-            <option value="email">Email</option>
-            <option value="sms">Text message</option>
-            <option value="portal">Client portal</option>
+            <option value="phone">{tr("phoneCall")}</option>
+            <option value="email">{tr("email")}</option>
+            <option value="sms">{tr("textMessage")}</option>
+            <option value="portal">{tr("clientPortal")}</option>
           </select>
           <p className="mt-2 text-xs text-muted-foreground">
-            Text message uses SMS for appointment and vaccination reminders when
-            clinic texting is active. Current permission and a valid mobile
-            number are required.
+            {tr("textMessageUsesSMSForAppointmentAnd")}
           </p>
           {preferredContactMethod === "sms" && !smsPreferenceReady ? (
             <p className="mt-2 text-xs font-medium text-amber-700">
               {smsPreferenceNeedsValidation
-                ? "Reconfirm the disclosure below before saving text reminders as the preference."
-                : "Text reminders are paused until the client has current SMS consent."}
+                ? tr("reconfirmTheDisclosureBelowBeforeSavingText")
+                : tr("textRemindersArePausedUntilTheClient")}
             </p>
           ) : null}
         </div>
@@ -413,32 +415,28 @@ function EditClientForm() {
           />
           <span>
             <span className="font-medium">
-              I confirm the client explicitly consented to SMS
+              {tr("iConfirmTheClientExplicitlyConsentedTo")}
             </span>
             <span className="block text-xs text-muted-foreground">
               {SMS_CONSENT_DISCLOSURE.snapshot}
             </span>
             <span className="mt-1 block text-xs text-muted-foreground">
-              Saving other details does not renew consent. Only check this after
-              the client has read this disclosure or you have read it to them.
+              {tr("savingOtherDetailsDoesNotRenewConsent")}
               {phoneChanged
-                ? " The phone number changed, so prior SMS consent will be removed unless the client explicitly re-consents."
+                ? tr("thePhoneNumberChangedSoPriorSMS")
                 : !smsPhoneValid && !smsConsent
-                  ? " Enter a valid mobile phone number to record consent."
+                  ? tr("enterAValidMobilePhoneNumberTo")
                   : ""}
             </span>
           </span>
         </label>
 
         <div className="rounded-md border border-border p-3">
-          <p className="text-sm font-medium">Practice-wide do-not-text</p>
+          <p className="text-sm font-medium">{tr("practiceWideDoNotText")}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Use this when the client asks staff to stop texts. It immediately
-            suppresses this phone number and clears SMS consent on every active
-            client record that shares it. Saving the client or checking consent
-            later will not silently remove the manual suppression.
+            {tr("useThisWhenTheClientAsksStaff")}
             {phoneChanged
-              ? " Save or discard the unsaved phone change before using this action."
+              ? tr("saveOrDiscardTheUnsavedPhoneChange")
               : ""}
           </p>
           <Button
@@ -451,7 +449,7 @@ function EditClientForm() {
               setError(null);
               if (
                 window.confirm(
-                  "Stop all SMS to this phone number across the practice?",
+                  tr("stopAllSMSToThisPhoneNumber"),
                 )
               ) {
                 revokeSms.mutate({
@@ -466,19 +464,18 @@ function EditClientForm() {
             ) : (
               <Ban className="mr-2 h-4 w-4" />
             )}
-            Do not text this number
+            {tr("doNotTextThisNumber")}
           </Button>
         </div>
 
         <div className="rounded-md border border-border p-3">
-          <p className="text-sm font-medium">SMS consent history</p>
+          <p className="text-sm font-medium">{tr("sMSConsentHistory")}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Append-only evidence for this client. Destination-wide events may
-            affect other client records that share the same phone number.
+            {tr("appendOnlyEvidenceForThisClientDestination")}
           </p>
           {client.smsConsentHistory.length === 0 ? (
             <p className="mt-3 text-xs text-muted-foreground">
-              No consent events have been recorded yet.
+              {tr("noConsentEventsHaveBeenRecordedYet")}
             </p>
           ) : (
             <ol className="mt-3 space-y-2">
@@ -489,8 +486,8 @@ function EditClientForm() {
                 >
                   <p className="font-medium">
                     {event.action === "granted"
-                      ? "Consent granted"
-                      : "Consent revoked"}
+                      ? tr("consentGranted")
+                      : tr("consentRevoked")}
                     {` · ${event.destinationE164}`}
                   </p>
                   <p className="mt-0.5 text-muted-foreground">
@@ -500,7 +497,7 @@ function EditClientForm() {
                       ? ` · ${event.actorName}`
                       : event.provider
                         ? ` · ${event.provider}`
-                        : " · system"}
+                        : tr("system")}
                   </p>
                   {event.detail ? (
                     <p className="mt-1 text-muted-foreground">{event.detail}</p>
@@ -513,13 +510,13 @@ function EditClientForm() {
 
         <div>
           <label className="text-sm font-medium" htmlFor="address">
-            Address
+            {tr("address")}
           </label>
           <Input
             id="address"
             value={form.address}
             onChange={(e) => updateField("address", e.target.value)}
-            placeholder="Street address"
+            placeholder={tr("streetAddress")}
             className="mt-1"
             maxLength={CLIENT_ADDRESS_MAX_LENGTH}
           />
@@ -528,39 +525,39 @@ function EditClientForm() {
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="text-sm font-medium" htmlFor="city">
-              City
+              {tr("city")}
             </label>
             <Input
               id="city"
               value={form.city}
               onChange={(e) => updateField("city", e.target.value)}
-              placeholder="City"
+              placeholder={tr("city")}
               className="mt-1"
               maxLength={CLIENT_CITY_MAX_LENGTH}
             />
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="state">
-              State
+              {tr("state")}
             </label>
             <Input
               id="state"
               value={form.state}
               onChange={(e) => updateField("state", e.target.value)}
-              placeholder="State"
+              placeholder={tr("state")}
               className="mt-1"
               maxLength={CLIENT_STATE_MAX_LENGTH}
             />
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="zip">
-              Zip
+              {tr("zip")}
             </label>
             <Input
               id="zip"
               value={form.zip}
               onChange={(e) => updateField("zip", e.target.value)}
-              placeholder="Zip code"
+              placeholder={tr("zipCode")}
               className="mt-1"
               maxLength={CLIENT_ZIP_MAX_LENGTH}
             />
@@ -569,14 +566,14 @@ function EditClientForm() {
 
         <div className="flex gap-3 pt-4">
           <Button type="submit" disabled={!canSubmit || updateClient.isPending}>
-            {updateClient.isPending ? "Saving..." : "Save Changes"}
+            {updateClient.isPending ? tr("saving") : tr("saveChanges")}
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => router.push(`/clients/${params.id}`)}
           >
-            Cancel
+            {tr("cancel")}
           </Button>
         </div>
       </form>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -24,6 +25,7 @@ import {
 import { canUseScribeRole, scribeRolloutEnabled } from "@/lib/scribe/availability";
 import { signOutStaff } from "@/lib/staff-sign-out";
 import { useSidebarPins } from "@/lib/use-sidebar-pins";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { SidebarTools } from "./sidebar-tools";
 import { PawMark } from "@/components/brand/paw-mark";
 
@@ -40,6 +42,8 @@ export function Sidebar({
   onNavigate,
   width = "fixed",
 }: SidebarProps = {}) {
+  const t = useTranslations("sidebar");
+  const brand = useTranslations("common")("brand");
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
   const { data: session, status } = useSession();
@@ -81,7 +85,11 @@ export function Sidebar({
         role,
         fieldPilot?.enabled,
         scribe?.available === true && (scribe.enabled || scribe.canManage),
-      )
+      ).map((item) => ({
+        ...item,
+        label: t(`labels.${item.label}`),
+        description: item.description ? t(`descriptions.${item.description}`) : "",
+      }))
     : [];
   const coreItems = CORE_PATHS.flatMap((href) =>
     availableItems.filter((item) => item.href === href),
@@ -108,11 +116,11 @@ export function Sidebar({
   const badges: Record<string, { count: number; label: string }> = {
     "/inbox": {
       count: unreadInboxCount,
-      label: `${unreadInboxCount} unread inbox conversations`,
+      label: t("unread", { count: unreadInboxCount }),
     },
     "/forms": {
       count: Math.max(0, Number(formsToReview ?? 0)),
-      label: `${Number(formsToReview ?? 0)} form submissions to review`,
+      label: t("review", { count: Number(formsToReview ?? 0) }),
     },
   };
 
@@ -171,7 +179,7 @@ export function Sidebar({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={branding.logoUrl}
-              alt={branding.name ?? "Practice logo"}
+              alt={branding.name ?? t("logo")}
               className="h-8 w-8 rounded-lg object-cover"
             />
           ) : (
@@ -180,7 +188,7 @@ export function Sidebar({
             </div>
           )}
           {!isCollapsed && (
-            <span className="font-heading text-lg font-semibold">OpenVPM</span>
+            <span className="font-heading text-lg font-semibold">{brand}</span>
           )}
         </Link>
       </div>
@@ -189,11 +197,11 @@ export function Sidebar({
       <nav
         className="flex-1 overflow-y-auto px-2 py-2"
         role="navigation"
-        aria-label="Main navigation"
+        aria-label={t("main")}
       >
         <ul
           className="space-y-0.5"
-          aria-label={focused ? "Core navigation" : "Full navigation"}
+          aria-label={focused ? t("core") : t("full")}
         >
           {(focused ? coreItems : availableItems).map((item) => (
             <li key={item.href}>{navLink(item)}</li>
@@ -205,10 +213,10 @@ export function Sidebar({
               <>
                 {!isCollapsed && (
                   <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Your tools
+                    {t("yourTools")}
                   </p>
                 )}
-                <ul className="space-y-0.5" aria-label="Pinned tools">
+                <ul className="space-y-0.5" aria-label={t("pinned")}>
                   {pinnedItems.map((item) => (
                     <li key={item.href} className="flex items-center">
                       {navLink(item)}
@@ -216,8 +224,8 @@ export function Sidebar({
                         <button
                           type="button"
                           onClick={() => togglePin(item.href)}
-                          aria-label={`Unpin ${item.label}`}
-                          title={`Unpin ${item.label}`}
+                          aria-label={t("unpin", { name: item.label })}
+                          title={t("unpin", { name: item.label })}
                           className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
                         >
                           <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -228,14 +236,14 @@ export function Sidebar({
                 </ul>
                 {!isCollapsed && !pinnedItems.length && (
                   <p className="px-3 pb-2 text-xs leading-relaxed text-muted-foreground">
-                    Keep the tools you use most here.
+                    {t("hint")}
                   </p>
                 )}
                 {currentTool && (
-                  <div className="my-2" aria-label="Current tool">
+                  <div className="my-2" aria-label={t("current")}>
                     {!isCollapsed && (
                       <p className="px-3 text-[10px] uppercase tracking-wide text-muted-foreground">
-                        Currently viewing
+                        {t("viewing")}
                       </p>
                     )}
                     <div className="flex items-center">
@@ -244,8 +252,8 @@ export function Sidebar({
                         <button
                           type="button"
                           onClick={() => togglePin(currentTool.href)}
-                          aria-label={`Pin ${currentTool.label}`}
-                          title={`Pin ${currentTool.label}`}
+                          aria-label={t("pin", { name: currentTool.label })}
+                          title={t("pin", { name: currentTool.label })}
                           className="rounded-md p-2 text-muted-foreground hover:bg-accent"
                         >
                           <Pin className="h-3.5 w-3.5" aria-hidden="true" />
@@ -268,14 +276,14 @@ export function Sidebar({
             >
               <button
                 type="button"
-                aria-label="All tools"
-                title={isCollapsed ? "All tools" : undefined}
+                aria-label={t("all")}
+                title={isCollapsed ? t("all") : undefined}
                 className="mt-1 flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <Grid2X2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {!isCollapsed && (
                   <>
-                    <span>All tools</span>
+                    <span>{t("all")}</span>
                     <ChevronRight
                       className="ml-auto h-3.5 w-3.5"
                       aria-hidden="true"
@@ -294,6 +302,8 @@ export function Sidebar({
         </div>
       )}
 
+      {!isCollapsed && <LanguageSwitcher compact />}
+
       {/* User & Collapse */}
       <div className="border-t border-border p-2">
         {session?.user && !isCollapsed && (
@@ -310,12 +320,12 @@ export function Sidebar({
                 {session.user.name}
               </p>
               <p className="truncate text-xs text-muted-foreground capitalize">
-                {session.user.role?.replace("_", " ")}
+                {role ? t(`roles.${role}`) : session.user.role?.replace("_", " ")}
               </p>
             </div>
             <button
               onClick={() => void signOutStaff()}
-              aria-label="Sign out"
+              aria-label={t("logout")}
               className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <LogOut className="h-4 w-4" />
@@ -325,7 +335,7 @@ export function Sidebar({
         {collapsible && (
           <button
             onClick={() => setCollapsed(!collapsed)}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? t("expand") : t("collapse")}
             className="flex w-full items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             {collapsed ? (

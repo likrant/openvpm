@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -85,6 +86,9 @@ function RegisterPageInner({
   annualPriceUsd,
   previewPercent = 0,
 }: RegisterFormProps) {
+  const tr = useTranslations("registerRegisterForm");
+  const locale = useLocale();
+  const countryNames = new Intl.DisplayNames([locale], { type: "region" });
   const router = useRouter();
   const searchParams = useSearchParams();
   const cloudIntent = searchParams.get("intent") === "cloud";
@@ -152,7 +156,7 @@ function RegisterPageInner({
         arm: reportedArm,
       });
       if (data.checkoutUrl && !isSafeCheckoutRedirectUrl(data.checkoutUrl)) {
-        toast.error("Hosted checkout is unavailable. Please try again.");
+        toast.error(tr("hostedCheckoutIsUnavailablePleaseTryAgain"));
         setLoading(false);
         return;
       }
@@ -179,7 +183,7 @@ function RegisterPageInner({
         // accounts to the login page right after signup.
         window.location.assign(nextPath);
       } else {
-        toast.success("Account created. Please sign in.");
+        toast.success(tr("accountCreatedPleaseSignIn"));
         router.push(`/login?next=${encodeURIComponent(nextPath)}`);
       }
     },
@@ -258,7 +262,7 @@ function RegisterPageInner({
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <PawMark className="h-4 w-4" />
               </span>
-              OpenVPM {cloudIntent ? "Cloud" : ""}
+              OpenVPM {cloudIntent ? tr("cloud") : ""}
             </Link>
           </div>
 
@@ -268,12 +272,12 @@ function RegisterPageInner({
           <p className="mt-2 text-sm leading-6 text-slate-600">
             You can customize your clinic after signup.
             {previewFirst
-              ? " Next, explore your workspace with sample data. Subscribe when you're ready."
+              ? tr("nextExploreYourWorkspaceWithSampleData")
               : cardFirst
               ? " Next, pay securely through Stripe."
               : hostedBilling
-                ? " Your free trial starts immediately."
-                : " Your self-hosted workspace is free."}
+                ? tr("yourFreeTrialStartsImmediately")
+                : tr("yourSelfHostedWorkspaceIsFree")}
           </p>
 
           <form ref={form} onSubmit={handleSubmit} className="mt-8 grid min-w-0 gap-4">
@@ -317,10 +321,10 @@ function RegisterPageInner({
             </FormField>
 
             <FormField
-              label="Clinic country"
+              label={tr("clinicCountry")}
               htmlFor="country"
               className="min-w-0"
-              description="This sets your currency, tax defaults, time zone, and rollout eligibility."
+              description={tr("thisSetsYourCurrencyTaxDefaultsTime")}
             >
               <select
                 id="country"
@@ -334,13 +338,13 @@ function RegisterPageInner({
                 }}
                 required
               >
-                <option value="">Choose your clinic country</option>
+                <option value="">{tr("chooseYourClinicCountry")}</option>
                 {CLINIC_REGION_OPTIONS.map((option) => (
                   <option key={option.code} value={option.code}>
-                    {option.label}
+                    {countryNames.of(option.code) ?? option.label}
                   </option>
                 ))}
-                <option value="OTHER">Another country</option>
+                <option value="OTHER">{tr("anotherCountry")}</option>
               </select>
             </FormField>
 
@@ -348,10 +352,7 @@ function RegisterPageInner({
               <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>
-                  OpenVPM can format this workspace for your region, but the
-                  supported design-partner rollout is currently limited to US
-                  clinics. Explore with sample data only; do not move live
-                  clinic work yet.
+                  {tr("openVPMCanFormatThisWorkspaceForYour")}
                 </p>
               </div>
             ) : null}
@@ -359,10 +360,10 @@ function RegisterPageInner({
             {country === "OTHER" ? <UnlistedCountryNote /> : null}
 
             <FormField
-              label="Password"
+              label={tr("password")}
               htmlFor="password"
               className="min-w-0"
-              description={`At least ${AUTH_PASSWORD_MIN_LENGTH} characters.`}
+              description={tr("atLeastCharacters", { aUTHPASSWORDMINLENGTH: String(AUTH_PASSWORD_MIN_LENGTH) })}
             >
               <Input
                 id="password"
@@ -370,7 +371,7 @@ function RegisterPageInner({
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create a password"
+                placeholder={tr("createAPassword")}
                 autoComplete="new-password"
                 minLength={AUTH_PASSWORD_MIN_LENGTH}
                 maxLength={AUTH_PASSWORD_MAX_LENGTH}
@@ -405,11 +406,11 @@ function RegisterPageInner({
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating your workspace
+                  {tr("creatingYourWorkspace")}
                 </>
               ) : (
                 <>
-                  {previewFirst ? "Build my workspace" : cardFirst ? "Continue to secure checkout" : hostedBilling ? "Start my free trial" : "Create my workspace"}
+                  {previewFirst ? tr("buildMyWorkspace") : cardFirst ? tr("continueToSecureCheckout") : hostedBilling ? tr("startMyFreeTrial") : tr("createMyWorkspace")}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </>
               )}
@@ -435,31 +436,20 @@ function RegisterPageInner({
             )}
 
             <p className="text-center text-xs text-slate-400">
-              By creating a workspace you agree to the{" "}
-              <Link
-                href="/legal/terms"
-                className="underline underline-offset-2 hover:text-slate-600"
-              >
-                Terms of Service
-              </Link>{" "}
-              and{" "}
-              <Link
-                href="/legal/privacy"
-                className="underline underline-offset-2 hover:text-slate-600"
-              >
-                Privacy Policy
-              </Link>
-              .
+              {tr.rich("legalAgreement", {
+                terms: (chunks) => <Link href="/legal/terms" className="underline underline-offset-2 hover:text-slate-600">{chunks}</Link>,
+                privacy: (chunks) => <Link href="/legal/privacy" className="underline underline-offset-2 hover:text-slate-600">{chunks}</Link>,
+              })}
             </p>
           </form>
 
           <p className="mt-8 text-center text-sm text-slate-500">
-            Already have an account?{" "}
+            {tr("alreadyHaveAnAccount")}{" "}
             <Link
               href={`/login?next=${encodeURIComponent(nextPath)}`}
               className="font-medium text-primary hover:underline"
             >
-              Sign in
+              {tr("signIn")}
             </Link>
           </p>
         </div>
@@ -484,28 +474,37 @@ function RegisterPageInner({
   );
 }
 
-const NAV = [
-  { label: "Dashboard", icon: LayoutDashboard },
-  { label: "Patients", icon: PawPrint },
-  { label: "Schedule", icon: Calendar },
-  { label: "Records", icon: FileText },
-  { label: "Billing", icon: Receipt },
-  { label: "Inventory", icon: Package },
-];
+function getNavLabels(tr: ReturnType<typeof useTranslations<"registerRegisterForm">>) {
+  const NAV = [
+    { label: tr("dashboard"), icon: LayoutDashboard },
+    { label: tr("labelPatients"), icon: PawPrint },
+    { label: tr("labelSchedule"), icon: Calendar },
+    { label: tr("labelRecords"), icon: FileText },
+    { label: tr("labelBilling"), icon: Receipt },
+    { label: tr("labelInventory"), icon: Package },
+  ];
+  return NAV;
+}
 
-const KPIS = [
-  { label: "Today's visits", value: "8", icon: Calendar },
-  { label: "New patients", value: "3", icon: PawPrint },
-  { label: "Revenue", value: "$1,240", icon: Receipt },
-];
+function getKpisLabels(tr: ReturnType<typeof useTranslations<"registerRegisterForm">>) {
+  const KPIS = [
+    { label: tr("labelTodaySVisits"), value: "8", icon: Calendar },
+    { label: tr("labelNewPatients"), value: "3", icon: PawPrint },
+    { label: tr("labelRevenue"), value: "$1,240", icon: Receipt },
+  ];
+  return KPIS;
+}
 
 // Appointment colors mirror the real schedule.
-const APPTS = [
-  { time: "9:00", title: "Wellness exam", pet: "Biscuit", color: "#0d9488" },
-  { time: "10:30", title: "Vaccination", pet: "Luna", color: "#2563eb" },
-  { time: "1:15", title: "Dental cleaning", pet: "Mango", color: "#0891b2" },
-  { time: "3:00", title: "Sick visit", pet: "Olive", color: "#dc2626" },
-];
+function getApptsLabels(tr: ReturnType<typeof useTranslations<"registerRegisterForm">>) {
+  const APPTS = [
+    { time: "9:00", title: tr("labelWellnessExam"), pet: "Biscuit", color: "#0d9488" },
+    { time: "10:30", title: tr("labelVaccination"), pet: "Luna", color: "#2563eb" },
+    { time: "1:15", title: tr("labelDentalCleaning"), pet: "Mango", color: "#0891b2" },
+    { time: "3:00", title: tr("labelSickVisit"), pet: "Olive", color: "#dc2626" },
+  ];
+  return APPTS;
+}
 
 /**
  * A clean, value-first snapshot of the real app: the icon side nav, the
@@ -513,6 +512,10 @@ const APPTS = [
  * Ask AI card. Rendered flush to the bottom-right edge of the pane.
  */
 function PlatformPreview({ practiceName }: { practiceName: string }) {
+  const tr = useTranslations("registerRegisterForm");
+  const NAV = getNavLabels(tr);
+  const KPIS = getKpisLabels(tr);
+  const APPTS = getApptsLabels(tr);
   const clinic = practiceName.trim() || "Neighborhood Veterinary";
   return (
     <div className="h-full w-full overflow-hidden rounded-tl-2xl border-l border-t border-white/80 bg-white shadow-2xl shadow-rose-200/40">
@@ -545,7 +548,7 @@ function PlatformPreview({ practiceName }: { practiceName: string }) {
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
               DV
             </span>
-            <span className="truncate text-[11px] text-slate-500">Dr. Vet</span>
+            <span className="truncate text-[11px] text-slate-500">{tr("drVet")}</span>
           </div>
         </aside>
 
@@ -553,10 +556,10 @@ function PlatformPreview({ practiceName }: { practiceName: string }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <p className="font-heading text-sm font-semibold text-slate-900">
-              Dashboard
+              {tr("dashboard")}
             </p>
             <span className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground">
-              New
+              {tr("new")}
             </span>
           </div>
 
@@ -584,7 +587,7 @@ function PlatformPreview({ practiceName }: { practiceName: string }) {
             {/* Today's schedule with appointment colors */}
             <div className="rounded-lg border border-slate-100 p-3">
               <p className="text-xs font-semibold text-slate-900">
-                Today's schedule
+                {tr("todaysSchedule")}
               </p>
               <div className="mt-2 space-y-1.5">
                 {APPTS.map((a) => (
@@ -617,14 +620,14 @@ function PlatformPreview({ practiceName }: { practiceName: string }) {
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                   <Bot className="h-3.5 w-3.5" />
                 </span>
-                <p className="text-xs font-semibold text-slate-900">Ask AI</p>
+                <p className="text-xs font-semibold text-slate-900">{tr("askAI")}</p>
               </div>
               <div className="mt-2 flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2">
                 <span className="truncate text-[11px] text-slate-500">
-                  Which pets are due for vaccines?
+                  {tr("whichPetsAreDueForVaccines")}
                 </span>
                 <span className="ml-auto rounded bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
-                  Ask
+                  {tr("ask")}
                 </span>
               </div>
             </div>

@@ -1,10 +1,9 @@
-import type auth from "@/messages/en/auth.json";
+import messages from "../messages/en.json";
 import type { Language } from "./config";
 
-/** Makes a misspelled text key a type error. Join the English files of all areas with `&`. */
-declare module "use-intl" {
+declare module "next-intl" {
   interface AppConfig {
     Locale: Language;
-    Messages: typeof auth;
+    Messages: typeof messages;
   }
 }

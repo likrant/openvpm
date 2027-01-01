@@ -1,22 +1,22 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const schema = readFileSync(
+const schema = readEnglishSource(
   "../../packages/db/schema/clinic-pilots.ts",
   "utf8",
 );
-const rls = readFileSync("../../packages/db/rls/enable-rls.sql", "utf8");
-const migration = readFileSync(
+const rls = readEnglishSource("../../packages/db/rls/enable-rls.sql", "utf8");
+const migration = readEnglishSource(
   "../../packages/db/drizzle/0072_lucky_kate_bishop.sql",
   "utf8",
 );
-const evidenceBindingMigration = readFileSync(
+const evidenceBindingMigration = readEnglishSource(
   "../../packages/db/drizzle/0073_omniscient_phil_sheldon.sql",
   "utf8",
 );
-const service = readFileSync("lib/admin/clinic-pilots.ts", "utf8");
-const router = readFileSync("server/routers/admin.ts", "utf8");
-const ui = readFileSync("components/admin/clinic-pilot-console.tsx", "utf8");
+const service = readEnglishSource("lib/admin/clinic-pilots.ts", "utf8");
+const router = readEnglishSource("server/routers/admin.ts", "utf8");
+const ui = readEnglishSource("components/admin/clinic-pilot-console.tsx", "utf8");
 
 describe("clinic pilot operating boundary", () => {
   it("uses bounded PHI-free state plus immutable snapshots", () => {

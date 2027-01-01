@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { fileURLToPath } from "node:url";
 
-const source = readFileSync(
+const source = readEnglishSource(
   fileURLToPath(
     new URL("../../app/(dashboard)/settings/page.tsx", import.meta.url),
   ),

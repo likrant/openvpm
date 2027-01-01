@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
 import { PawMark } from "@/components/brand/paw-mark";
 
@@ -18,6 +19,7 @@ export default function SignLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const tr = useTranslations("appSignLayout");
   return (
     <div className="min-h-screen bg-white">
       <header className="border-b border-gray-200 bg-white sticky top-0 z-10">
@@ -31,7 +33,7 @@ export default function SignLayout({
                 OpenVPM
               </span>
               <span className="text-teal-600 text-sm ml-1.5 font-medium">
-                Consent Form
+                {tr("consentForm")}
               </span>
             </div>
           </div>
@@ -40,7 +42,7 @@ export default function SignLayout({
       <main className="mx-auto max-w-lg px-4 py-6">{children}</main>
       <footer className="border-t border-gray-100 mt-12">
         <div className="mx-auto max-w-lg px-4 py-6 text-center text-sm text-gray-400">
-          Powered by OpenVPM
+          {tr("poweredByOpenVPM")}
         </div>
       </footer>
     </div>

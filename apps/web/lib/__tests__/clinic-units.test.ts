@@ -334,7 +334,7 @@ describe("measurement form wiring", () => {
       ),
     ).toBe(1);
     expect(count(chart, "{...weightFormProps} onSubmit={handleRecordWeight}")).toBe(1);
-    expect(count(chart, "Weight ({weightEntryUnit})")).toBe(1);
+    expect(count(chart, 'tr("weight", { unit: weightEntryUnit ?? "" })')).toBe(1);
     expect(count(chart, 'type="number" name="weightKg" {...(weightEntryUnit')).toBe(1);
     expect(
       count(

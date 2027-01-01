@@ -1,4 +1,5 @@
 "use client";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ export function ReconciliationReasonActions({
     reason: string;
   }) => void;
 }) {
+  const tr = useTranslations("recordsReconciliationReasonActions");
   const [status, setStatus] = useState<"no_charge" | "voided" | null>(null);
   const [reason, setReason] = useState("");
   return (
@@ -32,7 +34,7 @@ export function ReconciliationReasonActions({
             disabled={disabled}
             onClick={() => setStatus("no_charge")}
           >
-            No charge
+            {tr("noCharge")}
           </Button>
         )}
         {canVoid && (
@@ -43,41 +45,39 @@ export function ReconciliationReasonActions({
             disabled={disabled}
             onClick={() => setStatus("voided")}
           >
-            Void/corrected
+            {tr("voidCorrected")}
           </Button>
         )}
       </div>
       {!canNoCharge && (
         <p className="text-xs text-muted-foreground">
-          Only an administrator or front desk teammate can mark performed work
-          as no charge.
+          {tr("onlyAnAdministratorOrFrontDeskTeammate")}
         </p>
       )}
       {status && (
         <div className="space-y-2 rounded-md border p-3">
           <label className="block text-sm">
             {status === "voided"
-              ? "Why is this work void or corrected?"
-              : "Why is there no charge?"}
+              ? tr("whyIsThisWorkVoidOrCorrected")
+              : tr("whyIsThereNoCharge")}
             <Input
               autoFocus
               value={reason}
               maxLength={500}
-              aria-label={`Reconciliation reason for ${label}`}
+              aria-label={tr("reconciliationReasonFor", { label: String(label) })}
               disabled={disabled}
               onChange={(event) => setReason(event.target.value)}
             />
           </label>
           <p className="text-xs text-muted-foreground">
-            Enter at least 3 characters. This reason and your name will be
-            recorded.
+            {tr("enterAtLeast3CharactersThisReason")}
           </p>
           <Button
             type="button"
             disabled={disabled || reason.trim().length < 3}
             onClick={() => onResolve({ status, reason: reason.trim() })}
           >
-            Confirm {status === "voided" ? "void/correction" : "no charge"}
+            {tr("confirm")} {status === "voided" ? tr("voidCorrection") : tr("noCharge2")}
           </Button>
         </div>
       )}

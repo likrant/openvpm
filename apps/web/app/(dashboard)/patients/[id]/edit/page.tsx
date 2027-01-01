@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -17,33 +18,32 @@ import {
   isOptionalPatientTextValid,
   isRequiredPatientTextValid,
 } from "@/lib/patients/policy";
+import { PATIENT_SEX_OPTIONS } from "@/lib/patients/sex";
 import { PATIENT_SPECIES_OPTIONS } from "@/lib/patients/species";
 
 function EditPatientLoadingPanel() {
+  const tr = useTranslations("patientsIdEdit");
   return (
     <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
       <Loader2 className="h-4 w-4 animate-spin" />
-      Loading patient...
+      {tr("loadingPatient")}
     </div>
   );
 }
 
 const speciesOptions = PATIENT_SPECIES_OPTIONS;
 
-const sexOptions = [
-  { value: "male", label: "Male (Intact)" },
-  { value: "female", label: "Female (Intact)" },
-  { value: "male_neutered", label: "Male (Neutered)" },
-  { value: "female_spayed", label: "Female (Spayed)" },
-] as const;
-
-const statusOptions = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-  { value: "deceased", label: "Deceased" },
-] as const;
+function getStatusOptionsLabels(tr: ReturnType<typeof useTranslations<"patientsIdEdit">>) {
+  const statusOptions = [
+    { value: "active", label: tr("labelActive") },
+    { value: "inactive", label: tr("labelInactive") },
+    { value: "deceased", label: tr("labelDeceased") },
+  ] as const;
+  return statusOptions;
+}
 
 export default function EditPatientPage() {
+  const tr = useTranslations("patientsIdEdit");
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -52,7 +52,7 @@ export default function EditPatientPage() {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Checking patient access...
+        {tr("checkingPatientAccess")}
       </div>
     );
   }
@@ -67,14 +67,14 @@ export default function EditPatientPage() {
           className="mb-4"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Patient
+          {tr("backToPatient")}
         </Button>
         <EmptyState
           icon={AlertCircle}
-          title="Patient actions are read-only"
-          description="Only staff roles with patient write access can edit patients."
+          title={tr("patientActionsAreReadOnly")}
+          description={tr("onlyStaffRolesWithPatientWriteAccess")}
           action={{
-            label: "Back to Patient",
+            label: tr("backToPatient"),
             onClick: () => router.push(`/patients/${params.id}`),
           }}
         />
@@ -95,6 +95,10 @@ function canManagePatientFormRole(role?: string | null): boolean {
 }
 
 function EditPatientForm() {
+  const speciesLabel = useTranslations("species");
+  const tr = useTranslations("patientsIdEdit");
+  const sexLabel = useTranslations("patientSex");
+  const statusOptions = getStatusOptionsLabels(tr);
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const utils = trpc.useUtils();
@@ -141,7 +145,7 @@ function EditPatientForm() {
           ? { ...currentPatient, ...updatedPatient }
           : currentPatient,
       );
-      toast.success("Patient updated");
+      toast.success(tr("patientUpdated"));
       router.push(`/patients/${params.id}`);
     },
     onError: (err) => {
@@ -168,15 +172,15 @@ function EditPatientForm() {
         ?.value ?? form.dob;
 
     if (!patient) {
-      setError("Load the patient before saving changes.");
+      setError(tr("loadThePatientBeforeSavingChanges"));
       return;
     }
     if (!form.name.trim()) {
-      setError("Patient name is required.");
+      setError(tr("patientNameIsRequired"));
       return;
     }
     if (!canSubmit) {
-      setError("Check required fields and field lengths.");
+      setError(tr("checkRequiredFieldsAndFieldLengths"));
       return;
     }
 
@@ -205,13 +209,13 @@ function EditPatientForm() {
     return (
       <EmptyState
         icon={AlertCircle}
-        title="Unable to load patient"
+        title={tr("unableToLoadPatient")}
         description={
           loadError?.message ??
-          "Choose a patient from the Patients list before editing."
+          tr("chooseAPatientFromThePatientsList")
         }
         action={{
-          label: "Back to Patients",
+          label: tr("backToPatients"),
           onClick: () => router.push("/patients"),
           icon: ArrowLeft,
         }}
@@ -228,12 +232,12 @@ function EditPatientForm() {
         className="mb-4"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to Patient
+        {tr("backToPatient")}
       </Button>
 
-      <h2 className="font-heading text-xl font-semibold">Edit Patient</h2>
+      <h2 className="font-heading text-xl font-semibold">{tr("editPatient")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Update patient information
+        {tr("updatePatientInformation")}
       </p>
 
       {error && (
@@ -245,13 +249,13 @@ function EditPatientForm() {
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div>
           <label className="text-sm font-medium" htmlFor="name">
-            Patient Name *
+            {tr("patientName")}
           </label>
           <Input
             id="name"
             value={form.name}
             onChange={(e) => updateField("name", e.target.value)}
-            placeholder="Patient name"
+            placeholder={tr("patientName2")}
             className="mt-1"
             maxLength={PATIENT_NAME_MAX_LENGTH}
             required
@@ -261,7 +265,7 @@ function EditPatientForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="species">
-              Species *
+              {tr("species")}
             </label>
             <select
               id="species"
@@ -271,20 +275,20 @@ function EditPatientForm() {
             >
               {speciesOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {speciesLabel(opt.value)}
                 </option>
               ))}
             </select>
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="breed">
-              Breed
+              {tr("breed")}
             </label>
             <Input
               id="breed"
               value={form.breed}
               onChange={(e) => updateField("breed", e.target.value)}
-              placeholder="Breed"
+              placeholder={tr("breed")}
               className="mt-1"
               maxLength={PATIENT_BREED_MAX_LENGTH}
             />
@@ -294,7 +298,7 @@ function EditPatientForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="sex">
-              Sex
+              {tr("sex")}
             </label>
             <select
               id="sex"
@@ -302,17 +306,17 @@ function EditPatientForm() {
               onChange={(e) => updateField("sex", e.target.value)}
               className="mt-1 flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="">Select sex...</option>
-              {sexOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              <option value="">{tr("selectSex")}</option>
+              {PATIENT_SEX_OPTIONS.map((value) => (
+                <option key={value} value={value}>
+                    {sexLabel(value)}
                 </option>
               ))}
             </select>
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="dob">
-              Date of Birth
+              {tr("dateOfBirth")}
             </label>
             <Input
               id="dob"
@@ -328,26 +332,26 @@ function EditPatientForm() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="text-sm font-medium" htmlFor="color">
-              Color/Markings
+              {tr("colorMarkings")}
             </label>
             <Input
               id="color"
               value={form.color}
               onChange={(e) => updateField("color", e.target.value)}
-              placeholder="e.g., Black and white"
+              placeholder={tr("eGBlackAndWhite")}
               className="mt-1"
               maxLength={PATIENT_COLOR_MAX_LENGTH}
             />
           </div>
           <div>
             <label className="text-sm font-medium" htmlFor="microchipNumber">
-              Microchip Number
+              {tr("microchipNumber")}
             </label>
             <Input
               id="microchipNumber"
               value={form.microchipNumber}
               onChange={(e) => updateField("microchipNumber", e.target.value)}
-              placeholder="Microchip ID"
+              placeholder={tr("microchipID")}
               className="mt-1"
               maxLength={PATIENT_MICROCHIP_NUMBER_MAX_LENGTH}
             />
@@ -356,7 +360,7 @@ function EditPatientForm() {
 
         <div>
           <label className="text-sm font-medium" htmlFor="status">
-            Status
+            {tr("status")}
           </label>
           <select
             id="status"
@@ -377,14 +381,14 @@ function EditPatientForm() {
             type="submit"
             disabled={!canSubmit || updatePatient.isPending}
           >
-            {updatePatient.isPending ? "Saving..." : "Save Changes"}
+            {updatePatient.isPending ? tr("saving") : tr("saveChanges")}
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={() => router.push(`/patients/${params.id}`)}
           >
-            Cancel
+            {tr("cancel")}
           </Button>
         </div>
       </form>

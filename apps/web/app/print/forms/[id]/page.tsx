@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { Printer } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -16,6 +17,7 @@ const Line = ({ tall = false }: { tall?: boolean }) => (
 );
 
 function Boxes({ choices, other = false }: { choices: string[]; other?: boolean }) {
+  const tr = useTranslations("appPrintFormsId");
   return (
     <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
       {choices.map((choice) => (
@@ -24,17 +26,18 @@ function Boxes({ choices, other = false }: { choices: string[]; other?: boolean 
           {choice}
         </span>
       ))}
-      {other ? <span className="inline-flex items-center gap-1.5">Other: ____________</span> : null}
+      {other ? <span className="inline-flex items-center gap-1.5">{tr("other")}</span> : null}
     </div>
   );
 }
 
 function PaperField({ field }: { field: FormField }) {
+  const tr = useTranslations("appPrintFormsId");
   const label = (
     <p className="text-sm font-medium">
       {field.label}
       {field.required ? " *" : ""}
-      {field.type === "multiselect" ? <span className="font-normal text-gray-600"> (check all that apply)</span> : null}
+      {field.type === "multiselect" ? <span className="font-normal text-gray-600"> {tr("checkAllThatApply")}</span> : null}
     </p>
   );
   let answer: React.ReactNode;
@@ -71,8 +74,8 @@ function PaperField({ field }: { field: FormField }) {
             <Line tall />
           </div>
           <div className="mt-0.5 grid grid-cols-[1fr_5rem_7rem] gap-4 text-[10px] uppercase tracking-wide text-gray-500">
-            <span>City</span>
-            <span>State</span>
+            <span>{tr("city")}</span>
+            <span>{tr("state")}</span>
             <span>ZIP</span>
           </div>
         </>
@@ -92,7 +95,7 @@ function PaperField({ field }: { field: FormField }) {
       );
       break;
     case "file":
-      answer = <p className="mt-1 text-sm text-gray-600">Bring a copy to your visit, or attach it on the online form.</p>;
+      answer = <p className="mt-1 text-sm text-gray-600">{tr("bringACopyToYourVisitOr")}</p>;
       break;
     default:
       answer = <Line tall />;
@@ -107,6 +110,7 @@ function PaperField({ field }: { field: FormField }) {
 }
 
 function PaperSection({ section }: { section: FormSection }) {
+  const tr = useTranslations("appPrintFormsId");
   const copies = section.repeat ? Math.min(section.repeat.max, Math.max(2, section.repeat.min)) : 1;
   return (
     <section className="space-y-4">
@@ -125,18 +129,19 @@ function PaperSection({ section }: { section: FormSection }) {
         </div>
       ))}
       {section.repeat ? (
-        <p className="text-xs text-gray-600">More than {copies}? Use the back of this page.</p>
+        <p className="text-xs text-gray-600">{tr("moreThan")} {copies}{tr("useTheBackOfThisPage")}</p>
       ) : null}
     </section>
   );
 }
 
 export default function PrintFormPage() {
+  const tr = useTranslations("appPrintFormsId");
   const id = useParams().id as string;
   const form = trpc.forms.get.useQuery({ id });
   const branding = trpc.settings.getBranding.useQuery();
-  if (form.isLoading) return <p className="p-8 text-sm">Loading…</p>;
-  if (!form.data) return <p className="p-8 text-sm">This form couldn&apos;t be opened.</p>;
+  if (form.isLoading) return <p className="p-8 text-sm">{tr("loading")}</p>;
+  if (!form.data) return <p className="p-8 text-sm">{tr("thisFormCouldntBeOpened")}</p>;
   const definition = form.data.definition;
   const logo =
     definition.branding.logo === "clinic"
@@ -156,7 +161,7 @@ export default function PrintFormPage() {
           className="inline-flex items-center gap-2 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white"
         >
           <Printer className="h-4 w-4" aria-hidden="true" />
-          Print
+          {tr("print")}
         </button>
       </div>
       <header className="mb-8 flex items-start justify-between gap-6">
@@ -181,15 +186,15 @@ export default function PrintFormPage() {
       <div className="mt-8 grid grid-cols-[1fr_12rem] gap-6 break-inside-avoid">
         <div>
           <Line tall />
-          <p className="mt-1 text-xs text-gray-600">Signature</p>
+          <p className="mt-1 text-xs text-gray-600">{tr("signature")}</p>
         </div>
         <div>
           <Line tall />
-          <p className="mt-1 text-xs text-gray-600">Date</p>
+          <p className="mt-1 text-xs text-gray-600">{tr("date")}</p>
         </div>
       </div>
       <p className="mt-10 text-[10px] text-gray-500">
-        {definition.name} · version {form.data.revision}
+        {definition.name} {tr("version")} {form.data.revision}
       </p>
     </main>
   );

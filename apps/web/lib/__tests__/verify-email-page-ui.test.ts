@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("verify email recovery UI", () => {
-  const source = readFileSync("app/(auth)/verify-email/page.tsx", "utf8");
+  const source = readEnglishSource("app/(auth)/verify-email/page.tsx", "utf8");
 
   it("keeps verification optional and routes recovery through the signed-in app", () => {
     expect(source).toContain("Sign in to OpenVPM and use the verification banner");

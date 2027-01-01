@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandBadge } from "@/components/brand/paw-mark";
@@ -44,6 +45,7 @@ export default async function NpsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const tr = await getTranslations("appFeedbackNps");
   const params = await searchParams;
   const token = param(params.token);
   const preselected = scoreParam(param(params.score));
@@ -70,10 +72,10 @@ export default async function NpsPage({
         {!valid ? (
           <div className="mt-8 space-y-3">
             <h1 className="font-heading text-2xl font-semibold">
-              This link has expired
+              {tr("thisLinkHasExpired")}
             </h1>
             <p className="text-sm leading-6 text-muted-foreground">
-              We&apos;d still love to hear from you at{" "}
+              {tr("wedStillLoveToHearFromYou")}{" "}
               <a className="underline" href={`mailto:${supportEmail}`}>
                 {supportEmail}
               </a>
@@ -83,7 +85,7 @@ export default async function NpsPage({
         ) : saved !== null ? (
           <div className="mt-8 space-y-3">
             <h1 className="font-heading text-2xl font-semibold">
-              Thank you
+              {tr("thankYou")}
             </h1>
             <p className="text-sm leading-6 text-muted-foreground">
               {THANKS[npsCategory(saved)]}
@@ -93,15 +95,15 @@ export default async function NpsPage({
           <form method="post" action="/api/growth/nps" className="mt-8 space-y-5">
             <div className="space-y-2">
               <h1 className="font-heading text-2xl font-semibold">
-                How likely are you to recommend OpenVPM to another clinic?
+                {tr("howLikelyAreYouToRecommendOpenVPM")}
               </h1>
               <p className="text-sm leading-6 text-muted-foreground">
-                0 is not at all likely, 10 is extremely likely.
+                {tr("text0IsNotAtAllLikely10")}
               </p>
             </div>
             <input type="hidden" name="token" value={token} />
             <fieldset className="grid grid-cols-11 gap-1">
-              <legend className="sr-only">Score</legend>
+              <legend className="sr-only">{tr("score")}</legend>
               {Array.from({ length: 11 }, (_, score) => (
                 <label
                   key={score}
@@ -121,7 +123,7 @@ export default async function NpsPage({
             </fieldset>
             <label className="block space-y-1.5 text-sm">
               <span className="text-muted-foreground">
-                What&apos;s the main reason for your score? (optional)
+                {tr("whatsTheMainReasonForYourScore")}
               </span>
               <textarea
                 name="comment"
@@ -134,7 +136,7 @@ export default async function NpsPage({
               type="submit"
               className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
-              Send
+              {tr("send")}
             </button>
           </form>
         )}

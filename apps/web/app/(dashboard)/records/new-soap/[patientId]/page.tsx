@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -48,15 +49,20 @@ import {
 } from "@/lib/records/soap-navigation";
 import { useOnlineStatus } from "@/lib/use-online-status";
 
+function EditorLoading() {
+  const tr = useTranslations("recordsNewSoapPatientId");
+  return (
+    <div className="min-h-32 rounded-lg border border-border bg-muted/20 p-3 text-sm text-muted-foreground">
+      {tr("loadingEditor")}
+    </div>
+  );
+}
+
 const SoapNoteEditor = dynamic(
   () => import("@/components/SoapNoteEditor").then((mod) => mod.SoapNoteEditor),
   {
     ssr: false,
-    loading: () => (
-      <div className="min-h-32 rounded-lg border border-border bg-muted/20 p-3 text-sm text-muted-foreground">
-        Loading editor...
-      </div>
-    ),
+    loading: () => <EditorLoading />,
   },
 );
 
@@ -136,6 +142,7 @@ async function copyTextToClipboard(text: string): Promise<void> {
 }
 
 export default function NewSoapNotePage() {
+  const tr = useTranslations("recordsNewSoapPatientId");
   const params = useParams<{ patientId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -339,7 +346,7 @@ export default function NewSoapNotePage() {
             soapLengthMessage(sections) ??
               (error instanceof Error
                 ? error.message
-                : "SOAP draft could not be saved"),
+                : tr("sOAPDraftCouldNotBeSaved")),
           );
         }
         return null;
@@ -428,7 +435,7 @@ export default function NewSoapNotePage() {
     onSuccess: (draft) => {
       if (finalizedElsewhereRef.current) return;
       applyAiDraft(draft);
-      toast.success("Draft ready. Please review and edit before you save.");
+      toast.success(tr("draftReadyPleaseReviewAndEditBefore"));
     },
     onError: (err) => toast.error(err.message),
   });
@@ -444,7 +451,7 @@ export default function NewSoapNotePage() {
       return;
     if (
       canSave &&
-      !window.confirm("Replace what you typed with the AI draft?")
+      !window.confirm(tr("replaceWhatYouTypedWithTheAI"))
     ) {
       return;
     }
@@ -454,19 +461,19 @@ export default function NewSoapNotePage() {
   async function handleFinalize() {
     if (finalizedElsewhereRef.current) return;
     if (!appointmentId) {
-      toast.error("Open an active visit before finalizing a SOAP note");
+      toast.error(tr("openAnActiveVisitBeforeFinalizingA"));
       return;
     }
     if (!params.patientId || !patient) {
-      toast.error("Load the patient before finalizing a SOAP note");
+      toast.error(tr("loadThePatientBeforeFinalizingASOAP"));
       return;
     }
     if (!canSave) {
-      toast.error("Add at least one SOAP section before finalizing");
+      toast.error(tr("addAtLeastOneSOAPSectionBefore"));
       return;
     }
     if (hasTemplatePrompts) {
-      toast.error("Replace or delete every draft prompt before finalizing");
+      toast.error(tr("replaceOrDeleteEveryDraftPromptBefore"));
       return;
     }
     if (hasReviewMarkers) {
@@ -477,7 +484,7 @@ export default function NewSoapNotePage() {
     if (!saved) return;
     if (
       !window.confirm(
-        "Finalize this SOAP note? The signed note cannot be edited; later clarification must be an attributed addendum.",
+        tr("finalizeThisSOAPNoteTheSignedNote"),
       )
     ) {
       return;
@@ -502,13 +509,13 @@ export default function NewSoapNotePage() {
         setSaveState("conflict");
         return;
       }
-      toast.success("SOAP note finalized");
+      toast.success(tr("sOAPNoteFinalized"));
       router.push(returnPath);
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "SOAP note could not be finalized",
+          : tr("sOAPNoteCouldNotBeFinalized"),
       );
     }
   }
@@ -539,7 +546,7 @@ export default function NewSoapNotePage() {
     if (finalizedElsewhereRef.current || !conflictDraft) return;
     if (
       !window.confirm(
-        "Replace the newer server draft with the version in this editor?",
+        tr("replaceTheNewerServerDraftWithThe"),
       )
     )
       return;
@@ -562,7 +569,7 @@ export default function NewSoapNotePage() {
       return;
     if (
       !window.confirm(
-        "Discard this unfinished SOAP draft? This cannot be undone.",
+        tr("discardThisUnfinishedSOAPDraftThisCannot"),
       )
     )
       return;
@@ -586,13 +593,13 @@ export default function NewSoapNotePage() {
         setSaveState("conflict");
         return;
       }
-      toast.success("SOAP draft discarded");
+      toast.success(tr("sOAPDraftDiscarded"));
       router.push(returnPath);
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "SOAP draft could not be discarded",
+          : tr("sOAPDraftCouldNotBeDiscarded"),
       );
     }
   }
@@ -610,8 +617,8 @@ export default function NewSoapNotePage() {
     setPlan(next.plan);
     toast.info(
       replaceTemplateContent || !canSave
-        ? `${selectedTemplate.name} draft prompts applied`
-        : `${selectedTemplate.name} draft prompts filled blank sections`,
+        ? tr("draftPromptsApplied", { name: String(selectedTemplate.name) })
+        : tr("draftPromptsFilledBlankSections", { name: String(selectedTemplate.name) }),
     );
   }
 
@@ -631,11 +638,11 @@ export default function NewSoapNotePage() {
         persistDraft,
         confirmFinalizedLocalTextLeave: () =>
           window.confirm(
-            "Your local SOAP text was not included in the finalized note and has not been copied. Leave anyway?",
+            tr("yourLocalSOAPTextWasNotIncluded"),
           ),
         confirmUnsavedLeave: () =>
           window.confirm(
-            "The latest draft changes could not be saved. Leave the editor anyway?",
+            tr("theLatestDraftChangesCouldNotBe"),
           ),
         navigate: () => router.push(destination),
       });
@@ -654,19 +661,19 @@ export default function NewSoapNotePage() {
   const copyLocalSoapText = useCallback(async () => {
     const text = localSoapTextForClipboard(sectionsRef.current);
     if (!text) {
-      toast.error("There is no local SOAP text to copy");
+      toast.error(tr("thereIsNoLocalSOAPTextTo"));
       return;
     }
     try {
       await copyTextToClipboard(text);
       localTextCopiedRef.current = true;
       setLocalTextCopied(true);
-      toast.success("Local SOAP text copied");
+      toast.success(tr("localSOAPTextCopied"));
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Local SOAP text could not be copied",
+          : tr("localSOAPTextCouldNotBeCopied"),
       );
     }
   }, []);
@@ -708,16 +715,16 @@ export default function NewSoapNotePage() {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
         <ShieldAlert className="h-12 w-12 text-muted-foreground mb-4" />
-        <h2 className="font-heading text-xl font-semibold">Access Denied</h2>
+        <h2 className="font-heading text-xl font-semibold">{tr("accessDenied")}</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Only veterinarians and administrators can create SOAP notes.
+          {tr("onlyVeterinariansAndAdministratorsCanCreateSOAP")}
         </p>
         <Button
           variant="outline"
           className="mt-4"
           onClick={() => router.push(returnPath)}
         >
-          {appointmentId ? "Back to visit" : "Back to Records"}
+          {appointmentId ? tr("backToVisit") : tr("backToRecords")}
         </Button>
       </div>
     );
@@ -727,7 +734,7 @@ export default function NewSoapNotePage() {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Checking SOAP note access...
+        {tr("checkingSOAPNoteAccess")}
       </div>
     );
   }
@@ -736,10 +743,10 @@ export default function NewSoapNotePage() {
     return (
       <EmptyState
         icon={ClipboardList}
-        title="Open an active visit first"
-        description="SOAP notes must be attached to a visit that is currently in exam. Open the appointment from the schedule, start the exam, and write the note from the encounter workspace."
+        title={tr("openAnActiveVisitFirst")}
+        description={tr("sOAPNotesMustBeAttachedToA")}
         action={{
-          label: "Back to Records",
+          label: tr("backToRecords"),
           onClick: () => router.push("/records"),
           icon: ArrowLeft,
         }}
@@ -751,7 +758,7 @@ export default function NewSoapNotePage() {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading patient...
+        {tr("loadingPatient")}
       </div>
     );
   }
@@ -760,13 +767,13 @@ export default function NewSoapNotePage() {
     return (
       <EmptyState
         icon={AlertCircle}
-        title="Unable to load patient"
+        title={tr("unableToLoadPatient")}
         description={
           patientError?.message ??
-          "Choose a patient from Records before creating a SOAP note."
+          tr("chooseAPatientFromRecordsBeforeCreating")
         }
         action={{
-          label: "Back to Records",
+          label: tr("backToRecords"),
           onClick: () => router.push("/records"),
           icon: ArrowLeft,
         }}
@@ -778,7 +785,7 @@ export default function NewSoapNotePage() {
     return (
       <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-card p-8 text-sm text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Loading saved SOAP draft...
+        {tr("loadingSavedSOAPDraft")}
       </div>
     );
   }
@@ -787,10 +794,10 @@ export default function NewSoapNotePage() {
     return (
       <EmptyState
         icon={AlertCircle}
-        title="Unable to load the saved draft"
-        description={`${draftQuery.error.message} Editing is paused to prevent a duplicate clinical record.`}
+        title={tr("unableToLoadTheSavedDraft")}
+        description={tr("editingIsPausedToPreventADuplicate", { message: String(draftQuery.error.message) })}
         action={{
-          label: "Back to visit",
+          label: tr("backToVisit"),
           onClick: () => router.push(returnPath),
           icon: ArrowLeft,
         }}
@@ -815,24 +822,20 @@ export default function NewSoapNotePage() {
             <AlertCircle className="mt-0.5 h-6 w-6 shrink-0 text-destructive" />
             <div>
               <h2 className="font-heading text-xl font-semibold text-destructive">
-                SOAP note finalized in another session
+                {tr("sOAPNoteFinalizedInAnotherSession")}
               </h2>
               <p className="mt-2 font-medium">
-                Important: the local SOAP text below was NOT included in the
-                finalized note.
+                {tr("importantTheLocalSOAPTextBelowWas")}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Copy it before leaving, compare it with the signed chart, and
-                add any clinically relevant clarification as an attributed
-                addendum. Editing, autosave, AI drafting, templates,
-                finalization, and discard are now disabled.
+                {tr("copyItBeforeLeavingCompareItWith")}
               </p>
             </div>
           </div>
         </div>
 
         <div className="rounded-lg border border-border bg-card p-5">
-          <h3 className="font-semibold">Preserved local SOAP text</h3>
+          <h3 className="font-semibold">{tr("preservedLocalSOAPText")}</h3>
           <div className="mt-4 space-y-4">
             {localSections.length > 0 ? (
               localSections.map(([label, content]) => (
@@ -845,7 +848,7 @@ export default function NewSoapNotePage() {
               ))
             ) : (
               <p className="text-sm text-muted-foreground">
-                No local SOAP text was present.
+                {tr("noLocalSOAPTextWasPresent")}
               </p>
             )}
           </div>
@@ -863,8 +866,8 @@ export default function NewSoapNotePage() {
               <Copy className="mr-2 h-4 w-4" />
             )}
             {localTextCopied
-              ? "Local SOAP text copied"
-              : "Copy local SOAP text"}
+              ? tr("localSOAPTextCopied")
+              : tr("copyLocalSOAPText")}
           </Button>
           <Button
             type="button"
@@ -872,7 +875,7 @@ export default function NewSoapNotePage() {
             onClick={() => void leaveEditorSafely(returnPath)}
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to visit
+            {tr("backToVisit")}
           </Button>
           <Button
             type="button"
@@ -883,7 +886,7 @@ export default function NewSoapNotePage() {
               )
             }
           >
-            View signed patient chart
+            {tr("viewSignedPatientChart")}
           </Button>
         </div>
       </div>
@@ -899,17 +902,17 @@ export default function NewSoapNotePage() {
         className="mb-4"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        Back to visit
+        {tr("backToVisit")}
       </Button>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-heading text-xl font-semibold">
-            SOAP Documentation
+            {tr("sOAPDocumentation")}
           </h2>
           {patient && (
             <p className="text-sm text-muted-foreground">
-              Patient: {patient.name}
+              {tr("patient")} {patient.name}
               {patient.species
                 ? ` - ${patient.species.charAt(0).toUpperCase() + patient.species.slice(1)}`
                 : ""}
@@ -917,8 +920,7 @@ export default function NewSoapNotePage() {
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Draft changes save automatically. Finalization creates the signed
-            clinical record.
+            {tr("draftChangesSaveAutomaticallyFinalizationCreatesThe")}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
@@ -926,7 +928,7 @@ export default function NewSoapNotePage() {
             {process.env.NEXT_PUBLIC_OFFLINE_WORKSPACE_ENABLED === "true" && appointmentId ? (
               <Button variant="outline" size="sm" asChild>
                 <a href={`/offline/index.html#patientId=${params.patientId}&appointmentId=${appointmentId}`}>
-                  Save chart for offline notes
+                  {tr("saveChartForOfflineNotes")}
                 </a>
               </Button>
             ) : null}
@@ -944,32 +946,32 @@ export default function NewSoapNotePage() {
               ) : (
                 <Sparkles className="mr-2 h-4 w-4" />
               )}
-              {draftWithAi.isPending ? "Drafting..." : "Draft with AI"}
+              {draftWithAi.isPending ? tr("drafting") : tr("draftWithAI")}
             </Button>
           </div>
           {needsAiBillingSetup && !agentStatus.isLoading ? (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Add a card to your trial to try AI.</span>
+              <span>{tr("addACardToYourTrialTo")}</span>
               {userRole === "admin" ? (
                 <button
                   type="button"
                   className="font-medium text-primary underline-offset-4 hover:underline"
                   onClick={() => router.push("/settings?tab=billing")}
                 >
-                  Add a card
+                  {tr("addACard")}
                 </button>
               ) : (
-                <span>Ask a practice administrator.</span>
+                <span>{tr("askAPracticeAdministrator")}</span>
               )}
             </div>
           ) : !canUseAi && !agentStatus.isLoading ? (
             <p className="text-xs text-muted-foreground">
               {agentStatus.data?.accessMessage ??
-                "AI is not available for this workspace."}
+                tr("aIIsNotAvailableForThisWorkspace")}
             </p>
           ) : !aiConfigured && !agentStatus.isLoading ? (
             <p className="text-xs text-muted-foreground">
-              AI is not available right now. Please try again later.
+              {tr("aIIsNotAvailableRightNowPlease")}
             </p>
           ) : null}
         </div>
@@ -1004,18 +1006,18 @@ export default function NewSoapNotePage() {
             )}
             <span>
               {saveState === "saving"
-                ? "Saving draft..."
+                ? tr("savingDraft")
                 : saveState === "offline"
-                  ? "Offline — autosave is paused"
+                  ? tr("offlineAutosaveIsPaused")
                   : saveState === "saved"
-                    ? `Draft saved${lastSavedAt ? ` at ${lastSavedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}`
+                    ? tr("draftSaved", { value: String(lastSavedAt ? ` at ${lastSavedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "") })
                     : saveState === "error"
-                      ? "Draft could not be saved"
+                      ? tr("draftCouldNotBeSaved")
                       : saveState === "conflict"
-                        ? "A newer draft exists in another session"
+                        ? tr("aNewerDraftExistsInAnotherSession")
                         : saveState === "unsaved"
-                          ? "Changes not saved yet"
-                          : "Draft will save after you begin typing"}
+                          ? tr("changesNotSavedYet")
+                          : tr("draftWillSaveAfterYouBeginTyping")}
             </span>
           </div>
           <div className="flex gap-2">
@@ -1026,7 +1028,7 @@ export default function NewSoapNotePage() {
                 size="sm"
                 onClick={() => void persistDraft()}
               >
-                Retry save
+                {tr("retrySave")}
               </Button>
             ) : null}
             {draftIdRef.current ? (
@@ -1042,7 +1044,7 @@ export default function NewSoapNotePage() {
                 }
                 onClick={() => void handleDiscardDraft()}
               >
-                {discardMutation.isPending ? "Discarding..." : "Discard draft"}
+                {discardMutation.isPending ? tr("discarding") : tr("discardDraft")}
               </Button>
             ) : null}
           </div>
@@ -1053,9 +1055,7 @@ export default function NewSoapNotePage() {
             role="status"
             className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
           >
-            Keep this tab open. New SOAP changes remain only in this tab, and
-            OpenVPM will retry the same revision-checked draft automatically
-            when the connection returns.
+            {tr("keepThisTabOpenNewSOAPChanges")}
           </div>
         ) : null}
 
@@ -1065,16 +1065,15 @@ export default function NewSoapNotePage() {
             className="rounded-lg border border-destructive/40 bg-destructive/5 p-4"
           >
             <h3 className="font-medium">
-              This draft changed in another session
+              {tr("thisDraftChangedInAnotherSession")}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              The saved draft was updated in another session at{" "}
-              {conflictDraft.updatedAt.toLocaleString()}. Your editor content
-              has been kept unchanged.
+              {tr("theSavedDraftWasUpdatedInAnother")}{" "}
+              {conflictDraft.updatedAt.toLocaleString()}{tr("yourEditorContentHasBeenKeptUnchanged")}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" size="sm" onClick={useServerDraft}>
-                Use server version
+                {tr("useServerVersion")}
               </Button>
               <Button
                 type="button"
@@ -1082,7 +1081,7 @@ export default function NewSoapNotePage() {
                 variant="outline"
                 onClick={() => void overwriteServerDraft()}
               >
-                Overwrite with my version
+                {tr("overwriteWithMyVersion")}
               </Button>
             </div>
           </div>
@@ -1091,7 +1090,7 @@ export default function NewSoapNotePage() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
             <div className="w-full lg:max-w-sm">
               <label className="mb-1 block text-sm font-medium">
-                SOAP Template
+                {tr("sOAPTemplate")}
               </label>
               <select
                 value={selectedTemplateId}
@@ -1113,7 +1112,7 @@ export default function NewSoapNotePage() {
                     setReplaceTemplateContent(event.target.checked)
                   }
                 />
-                Replace existing content
+                {tr("replaceExistingContent")}
               </label>
             )}
             <Button
@@ -1123,12 +1122,11 @@ export default function NewSoapNotePage() {
               disabled={!selectedTemplate}
             >
               <ClipboardList className="mr-2 h-4 w-4" />
-              Apply template
+              {tr("applyTemplate")}
             </Button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Templates add drafting prompts, not assumed findings. Replace or
-            delete every prompt before finalizing the clinical record.
+            {tr("templatesAddDraftingPromptsNotAssumedFindings")}
           </p>
         </div>
 
@@ -1137,9 +1135,7 @@ export default function NewSoapNotePage() {
             role="alert"
             className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
           >
-            This draft still contains template prompts. Replace each prompt with
-            findings verified during this visit, or delete it if it does not
-            apply.
+            {tr("thisDraftStillContainsTemplatePromptsReplace")}
           </div>
         ) : hasReviewMarkers ? (
           <div
@@ -1159,58 +1155,58 @@ export default function NewSoapNotePage() {
           {/* Subjective */}
           <div>
             <label className="block text-sm font-medium mb-1.5">
-              Subjective
+              {tr("subjective")}
             </label>
             <p className="text-xs text-muted-foreground mb-2">
-              Owner&apos;s complaint, history, and symptoms reported
+              {tr("ownersComplaintHistoryAndSymptomsReported")}
             </p>
             <SoapNoteEditor
               value={subjective}
               onChange={setSubjective}
-              placeholder="What the owner reports..."
+              placeholder={tr("whatTheOwnerReports")}
             />
           </div>
 
           {/* Objective */}
           <div>
             <label className="block text-sm font-medium mb-1.5">
-              Objective
+              {tr("objective")}
             </label>
             <p className="text-xs text-muted-foreground mb-2">
-              Physical examination findings, vitals, and test results
+              {tr("physicalExaminationFindingsVitalsAndTestResults")}
             </p>
             <SoapNoteEditor
               value={objective}
               onChange={setObjective}
-              placeholder="Physical exam findings, vitals, lab results..."
+              placeholder={tr("physicalExamFindingsVitalsLabResults")}
             />
           </div>
 
           {/* Assessment */}
           <div>
             <label className="block text-sm font-medium mb-1.5">
-              Assessment
+              {tr("assessment")}
             </label>
             <p className="text-xs text-muted-foreground mb-2">
-              Diagnosis or differential diagnoses
+              {tr("diagnosisOrDifferentialDiagnoses")}
             </p>
             <SoapNoteEditor
               value={assessment}
               onChange={setAssessment}
-              placeholder="Diagnosis, differential diagnoses..."
+              placeholder={tr("diagnosisDifferentialDiagnoses")}
             />
           </div>
 
           {/* Plan */}
           <div>
-            <label className="block text-sm font-medium mb-1.5">Plan</label>
+            <label className="block text-sm font-medium mb-1.5">{tr("plan")}</label>
             <p className="text-xs text-muted-foreground mb-2">
-              Treatment plan, medications, follow-up instructions
+              {tr("treatmentPlanMedicationsFollowUpInstructions")}
             </p>
             <SoapNoteEditor
               value={plan}
               onChange={setPlan}
-              placeholder="Treatment plan, medications, follow-up..."
+              placeholder={tr("treatmentPlanMedicationsFollowUp")}
             />
           </div>
         </div>
@@ -1230,16 +1226,16 @@ export default function NewSoapNotePage() {
           >
             <Save className="mr-2 h-4 w-4" />
             {finalizeMutation.isPending
-              ? "Finalizing..."
-              : "Finalize SOAP note"}
+              ? tr("finalizing")
+              : tr("finalizeSOAPNote")}
           </Button>
           {!canSave ? (
             <p className="text-sm text-muted-foreground">
-              Add at least one section before finalizing.
+              {tr("addAtLeastOneSectionBeforeFinalizing")}
             </p>
           ) : hasTemplatePrompts ? (
             <p className="text-sm text-amber-700 dark:text-amber-300">
-              Replace or delete every draft prompt before finalizing.
+              {tr("replaceOrDeleteEveryDraftPromptBefore2")}
             </p>
           ) : hasReviewMarkers ? (
             <p className="text-sm text-amber-700 dark:text-amber-300">
@@ -1254,7 +1250,7 @@ export default function NewSoapNotePage() {
             variant="outline"
             onClick={() => void leaveEditorSafely(returnPath)}
           >
-            Cancel
+            {tr("cancel")}
           </Button>
         </div>
       </div>

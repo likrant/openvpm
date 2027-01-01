@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Bot } from "lucide-react";
 import { AI_VIGNETTE } from "../welcome-copy";
@@ -30,6 +31,7 @@ function useInViewport(ref: React.RefObject<Element | null>): boolean {
 }
 
 export function AiVignette() {
+  const tr = useTranslations("welcomeVignettesAiVignette");
   const rootRef = useRef<HTMLDivElement>(null);
   const inView = useInViewport(rootRef);
 
@@ -38,7 +40,7 @@ export function AiVignette() {
       ref={rootRef}
       data-paused={inView ? undefined : ""}
       className="ai-vignette flex h-full w-full flex-col justify-center gap-2 bg-gradient-to-br from-violet-50 to-emerald-50 p-3"
-      aria-label={`Example: you ask "${AI_VIGNETTE.question}" and the AI answers "${AI_VIGNETTE.answer}"`}
+      aria-label={tr("exampleYouAskAndTheAIAnswers", { question: String(AI_VIGNETTE.question), answer: String(AI_VIGNETTE.answer) })}
     >
       <div className="flex justify-end">
         <span className="ai-vignette-question max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-1.5 text-left text-xs leading-5 text-primary-foreground">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Pin, PinOff, Search, X } from "lucide-react";
@@ -29,6 +30,7 @@ export function SidebarTools({
   onTogglePin: (href: string) => void;
   onNavigate?: () => void;
 }) {
+  const t = useTranslations("sidebar");
   const [query, setQuery] = useState("");
   const terms = query.trim().toLocaleLowerCase().split(/\s+/);
   const filtered = items.filter((item) => {
@@ -54,35 +56,35 @@ export function SidebarTools({
           <div className="flex items-start justify-between gap-4">
             <div>
               <Dialog.Title className="font-heading text-xl font-semibold">
-                Tools
+                {t("tools")}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                Open a tool or pin it for focused navigation.
+                {t("intro")}
               </Dialog.Description>
             </div>
             <Dialog.Close
               className="rounded-md p-2 text-muted-foreground hover:bg-accent"
-              aria-label="Close tools"
+              aria-label={t("close")}
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
           </div>
           <fieldset className="mt-4 shrink-0">
             <legend className="mb-2 text-xs font-medium text-muted-foreground">
-              Sidebar layout
+              {t("layout")}
             </legend>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
                   [
                     "full",
-                    "Full navigation",
-                    "All tabs in their familiar order",
+                    t("full"),
+                    t("fullHint"),
                   ],
                   [
                     "focused",
-                    "Focused navigation",
-                    "Six core tabs plus your pinned tools",
+                    t("focused"),
+                    t("focusedHint"),
                   ],
                 ] as const
               ).map(([value, label, description]) => (
@@ -119,18 +121,18 @@ export function SidebarTools({
               className="h-4 w-4 text-muted-foreground"
               aria-hidden="true"
             />
-            <span className="sr-only">Search tools</span>
+            <span className="sr-only">{t("search")}</span>
             <input
               autoFocus
               className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none"
-              placeholder="Search tools…"
+              placeholder={t("placeholder")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
           <ul
             className="min-h-0 flex-1 space-y-1 overflow-y-auto"
-            aria-label="Available tools"
+            aria-label={t("available")}
           >
             {filtered.map((item) => {
               const isPinned = pinned.includes(item.href);
@@ -153,7 +155,7 @@ export function SidebarTools({
                 className:
                   "flex min-w-0 flex-1 items-center gap-3 rounded-lg p-2 hover:bg-accent",
                 onClick: navigate,
-                "aria-label": `Open ${item.label}`,
+                "aria-label": t("open", { name: item.label }),
               };
               return (
                 <li
@@ -173,8 +175,8 @@ export function SidebarTools({
                     type="button"
                     onClick={() => onTogglePin(item.href)}
                     aria-pressed={isPinned}
-                    aria-label={`${isPinned ? "Unpin" : "Pin"} ${item.label}`}
-                    title={`${isPinned ? "Unpin" : "Pin"} ${item.label}`}
+                    aria-label={t(isPinned ? "unpin" : "pin", { name: item.label })}
+                    title={t(isPinned ? "unpin" : "pin", { name: item.label })}
                     className={cn(
                       "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border",
                       isPinned
@@ -194,12 +196,11 @@ export function SidebarTools({
           </ul>
           {!filtered.length && (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              No tools match your search.
+              {t("empty")}
             </p>
           )}
           <p className="mt-4 shrink-0 border-t pt-3 text-xs text-muted-foreground">
-            Switch layouts anytime. Your layout and pins are saved for this
-            account in this browser.
+            {t("saved")}
           </p>
         </Dialog.Content>
       </Dialog.Portal>

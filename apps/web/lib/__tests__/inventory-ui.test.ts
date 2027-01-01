@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   INVENTORY_ADJUSTMENT_QUANTITY_MIN,
@@ -25,8 +25,8 @@ import {
 } from "../inventory/policy";
 
 describe("inventory product form UX", () => {
-  const source = readFileSync("app/(dashboard)/inventory/page.tsx", "utf8");
-  const routerSource = readFileSync("server/routers/inventory.ts", "utf8");
+  const source = readEnglishSource("app/(dashboard)/inventory/page.tsx", "utf8");
+  const routerSource = readEnglishSource("server/routers/inventory.ts", "utf8");
 
   it("defines medication inventory and pricing in one dispensing unit", () => {
     expect(source).toContain("Price per unit *");

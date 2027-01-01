@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useTranslations } from "use-intl";
+import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -47,7 +47,9 @@ export default function LoginPage() {
 }
 
 function PracticeLogin() {
+  const tr = useTranslations("login");
   const t = useTranslations("auth.signIn");
+  const common = useTranslations("common");
   const router = useRouter();
   const searchParams = useSearchParams();
   // Stripe returns signups to /post-login; a signed-out browser arrives here
@@ -66,7 +68,11 @@ function PracticeLogin() {
     password.length > 0 && password.length <= AUTH_PASSWORD_MAX_LENGTH;
   const canSubmit =
     isAuthEmailLengthValid(email) && isValidEmail(email) && passwordMeetsPolicy;
-  const errorMessage = failure ? signInErrorMessage(failure, t) : "";
+  const errorMessage = failure
+    ? signInErrorMessage(failure, (key, values) =>
+        values ? t(key, values) : t(key),
+      )
+    : "";
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -105,7 +111,7 @@ function PracticeLogin() {
             <PawMark className="h-6 w-6" />
           </span>
           <h1 className="font-heading text-2xl font-bold text-foreground">
-            OpenVPM
+            {common("brand")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
@@ -116,8 +122,8 @@ function PracticeLogin() {
             className="mb-6 rounded-md border border-primary/20 bg-primary/5 p-4 text-sm leading-6"
           >
             {checkoutState === "success"
-              ? "Checkout completed. Sign in to open your clinic workspace. Your billing status updates after Stripe confirms checkout."
-              : "Your account is saved, but your subscription has not started. Sign in to resume secure checkout in Plan & Billing. No subscription charge was made."}
+              ? tr("checkoutCompletedSignInToOpenYour")
+              : tr("subscriptionPending")}
           </div>
         )}
         <form onSubmit={handleSubmit} className="space-y-4">

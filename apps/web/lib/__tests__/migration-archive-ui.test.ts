@@ -1,19 +1,19 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const page = readFileSync(
+const page = readEnglishSource(
   new URL("../../app/(dashboard)/migration-archive/page.tsx", import.meta.url),
   "utf8",
 );
-const navigation = readFileSync(
+const navigation = readEnglishSource(
   new URL("../navigation.ts", import.meta.url),
   "utf8",
 );
-const router = readFileSync(
+const router = readEnglishSource(
   new URL("../../server/routers/migration-archive.ts", import.meta.url),
   "utf8",
 );
-const checklist = readFileSync(
+const checklist = readEnglishSource(
   new URL("../../components/migration/migration-review-checklist.tsx", import.meta.url),
   "utf8",
 );
@@ -21,7 +21,7 @@ const checklist = readFileSync(
 describe("imported history workspace", () => {
   it("is discoverable and explains its non-operational safety boundary", () => {
     expect(navigation).toContain('href: "/migration-archive"');
-    expect(navigation).toContain('label: "Imported History"');
+    expect(navigation).toContain('label: "history"');
     expect(page).toContain("Source-attributed history from a prior system");
     expect(page).toContain("do not silently create live");
   });

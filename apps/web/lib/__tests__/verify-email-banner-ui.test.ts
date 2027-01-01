@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 describe("verify email banner UI", () => {
-  const source = readFileSync(
+  const source = readEnglishSource(
     "components/layout/verify-email-banner.tsx",
     "utf8",
   );

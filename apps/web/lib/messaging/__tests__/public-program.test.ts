@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import { messagingProgramUrls } from "../public-program";
 
@@ -23,7 +23,7 @@ describe("public clinic messaging program", () => {
   });
 
   it("renders the server-owned consent disclosure on the public opt-in page", () => {
-    const source = readFileSync(
+    const source = readEnglishSource(
       new URL("../../../app/sms/[practiceId]/opt-in/page.tsx", import.meta.url),
       "utf8",
     );

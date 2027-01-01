@@ -1,17 +1,17 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const component = readFileSync(
+const component = readEnglishSource(
   "components/patients/patient-history-search.tsx",
   "utf8",
 );
-const patientPage = readFileSync(
+const patientPage = readEnglishSource(
   "app/(dashboard)/patients/[id]/page.tsx",
   "utf8",
 );
-const recordsRouter = readFileSync("server/routers/records.ts", "utf8");
-const providers = readFileSync("lib/providers.tsx", "utf8");
-const trpcRoute = readFileSync("app/api/trpc/[trpc]/route.ts", "utf8");
+const recordsRouter = readEnglishSource("server/routers/records.ts", "utf8");
+const providers = readEnglishSource("lib/providers.tsx", "utf8");
+const trpcRoute = readEnglishSource("app/api/trpc/[trpc]/route.ts", "utf8");
 
 describe("patient history search UI", () => {
   it("keeps the existing SOAP timeline until read-only filters are applied", () => {
@@ -28,7 +28,7 @@ describe("patient history search UI", () => {
     expect(component).toContain("onSearchModeChange(true)");
     expect(component).toContain("onSearchModeChange(false)");
     expect(component).toContain(
-      "The complete SOAP\n          timeline remains below.",
+      "The complete SOAP timeline remains below.",
     );
   });
 
@@ -64,7 +64,7 @@ describe("patient history search UI", () => {
 
   it("provides responsive accessible filters, result states, counts, and paging", () => {
     for (const marker of [
-      'aria-label="Find in patient history"',
+      'aria-label="Search patient history"',
       "aria-pressed={selected}",
       "aria-pressed={state === value}",
       'aria-live="polite"',

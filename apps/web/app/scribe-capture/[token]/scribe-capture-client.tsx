@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Mic, Pause, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,7 @@ async function post(token: string, body: unknown) {
  * the visit; the transcript and the note appear in the chart, not here.
  */
 export function ScribeCaptureClient({ token }: { token: string }) {
+  const tr = useTranslations("appScribeCaptureTokenScribeCaptureClient");
   const [link, setLink] = useState<LinkState>("checking");
   const [sentParts, setSentParts] = useState(0);
   const [finishing, setFinishing] = useState(false);
@@ -146,7 +148,7 @@ export function ScribeCaptureClient({ token }: { token: string }) {
   if (link === "checking") {
     return (
       <p className="flex items-center gap-2 text-sm text-gray-500" role="status">
-        <Loader2 className="h-4 w-4 animate-spin" /> Opening the recorder...
+        <Loader2 className="h-4 w-4 animate-spin" /> {tr("openingTheRecorder")}
       </p>
     );
   }
@@ -155,11 +157,10 @@ export function ScribeCaptureClient({ token }: { token: string }) {
     return (
       <div className="space-y-2">
         <h1 className="text-lg font-semibold text-gray-900">
-          This code is already in use
+          {tr("thisCodeIsAlreadyInUse")}
         </h1>
         <p className="text-sm text-gray-600">
-          Each code works on one phone. To record on this phone, stop phone
-          recording in the visit&apos;s note and show a new code.
+          {tr("eachCodeWorksOnOnePhoneTo")}
         </p>
       </div>
     );
@@ -168,13 +169,13 @@ export function ScribeCaptureClient({ token }: { token: string }) {
   if (link === "closed") {
     return (
       <div className="space-y-2">
-        <h1 className="text-lg font-semibold text-gray-900">This link is closed</h1>
+        <h1 className="text-lg font-semibold text-gray-900">{tr("thisLinkIsClosed")}</h1>
         <p className="text-sm text-gray-600">
-          It has expired or recording was stopped in the chart.
+          {tr("itHasExpiredOrRecordingWasStopped")}
           {sentParts > 0
-            ? " What this phone already sent is in the visit's note."
+            ? tr("whatThisPhoneAlreadySentIsIn")
             : ""}{" "}
-          Show a new code from the visit&apos;s note to keep recording.
+          {tr("showANewCodeFromTheVisits")}
         </p>
       </div>
     );
@@ -184,9 +185,9 @@ export function ScribeCaptureClient({ token }: { token: string }) {
     return (
       <div className="space-y-2">
         <CheckCircle2 className="h-8 w-8 text-teal-600" />
-        <h1 className="text-lg font-semibold text-gray-900">Recording sent</h1>
+        <h1 className="text-lg font-semibold text-gray-900">{tr("recordingSent")}</h1>
         <p className="text-sm text-gray-600">
-          The note is being written in the chart. You can close this page.
+          {tr("theNoteIsBeingWrittenInThe")}
         </p>
       </div>
     );
@@ -195,10 +196,9 @@ export function ScribeCaptureClient({ token }: { token: string }) {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-lg font-semibold text-gray-900">Record the visit</h1>
+        <h1 className="text-lg font-semibold text-gray-900">{tr("recordTheVisit")}</h1>
         <p className="text-sm text-gray-600">
-          Keep this page open and the phone near the conversation. Audio is sent
-          to be written up and is not kept.
+          {tr("keepThisPageOpenAndThePhone")}
         </p>
       </div>
 
@@ -219,7 +219,7 @@ export function ScribeCaptureClient({ token }: { token: string }) {
                 className="h-14"
                 onClick={() => void recorder.pause()}
               >
-                <Pause className="mr-2 h-5 w-5" /> Pause
+                <Pause className="mr-2 h-5 w-5" /> {tr("pause")}
               </Button>
             ) : (
               <Button
@@ -228,7 +228,7 @@ export function ScribeCaptureClient({ token }: { token: string }) {
                 className="h-14"
                 onClick={() => void recorder.resume()}
               >
-                <Play className="mr-2 h-5 w-5" /> Resume
+                <Play className="mr-2 h-5 w-5" /> {tr("resume")}
               </Button>
             )}
             <Button
@@ -239,18 +239,18 @@ export function ScribeCaptureClient({ token }: { token: string }) {
                 recorder.stop();
               }}
             >
-              <Square className="mr-2 h-5 w-5" /> Finish
+              <Square className="mr-2 h-5 w-5" /> {tr("finish")}
             </Button>
           </div>
           {remainingSeconds <= 300 ? (
             <p className="text-xs text-gray-500">
-              Recording stops by itself in {formatClock(Math.max(0, remainingSeconds))}.
+              {tr("recordingStopsByItselfIn")} {formatClock(Math.max(0, remainingSeconds))}.
             </p>
           ) : null}
         </div>
       ) : finishing && !recorder.failed ? (
         <p className="flex items-center gap-2 text-sm text-gray-600" role="status">
-          <Loader2 className="h-4 w-4 animate-spin" /> Sending the last of the recording...
+          <Loader2 className="h-4 w-4 animate-spin" /> {tr("sendingTheLastOfTheRecording")}
         </p>
       ) : (
         <div className="space-y-3">
@@ -268,7 +268,7 @@ export function ScribeCaptureClient({ token }: { token: string }) {
             ) : (
               <Mic className="mr-2 h-5 w-5" />
             )}
-            {sentParts > 0 ? "Record more" : "Record"}
+            {sentParts > 0 ? tr("recordMore") : tr("record")}
           </Button>
           {sentParts > 0 && !recorder.busy && !recorder.failed ? (
             <Button
@@ -277,7 +277,7 @@ export function ScribeCaptureClient({ token }: { token: string }) {
               className="h-14 w-full"
               onClick={() => setFinishing(true)}
             >
-              Finish and write the note
+              {tr("finishAndWriteTheNote")}
             </Button>
           ) : null}
         </div>
@@ -285,8 +285,8 @@ export function ScribeCaptureClient({ token }: { token: string }) {
 
       {sentParts > 0 || recorder.pendingSegments > 0 ? (
         <p className="text-sm text-gray-600" role="status">
-          {sentParts} {sentParts === 1 ? "part" : "parts"} sent to the chart
-          {recorder.pendingSegments > 0 ? `, ${recorder.pendingSegments} on the way` : ""}.
+          {sentParts} {sentParts === 1 ? tr("part") : tr("parts")} {tr("sentToTheChart")}
+          {recorder.pendingSegments > 0 ? tr("onTheWay", { pendingSegments: String(recorder.pendingSegments) }) : ""}.
         </p>
       ) : null}
       {recorder.error ? (
@@ -297,17 +297,16 @@ export function ScribeCaptureClient({ token }: { token: string }) {
       {recorder.failed ? (
         <div className="space-y-2 text-sm text-red-600" role="alert">
           <p>
-            Part of the recording could not be sent. It is kept on this phone
-            while this page stays open.
+            {tr("partOfTheRecordingCouldNotBe")}
           </p>
           <div className="grid grid-cols-2 gap-3">
             <Button variant="outline" onClick={() => recorder.retry()}>
-              Try again
+              {tr("tryAgain")}
             </Button>
             <Button variant="ghost" onClick={() => {
               if (window.confirm(SCRIBE_SKIP_CONFIRM)) recorder.skip();
             }}>
-              Skip this part
+              {tr("skipThisPart")}
             </Button>
           </div>
         </div>

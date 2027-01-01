@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import { UPLOAD_FILE_MAX_BYTES } from "../upload-limits";
 import {
@@ -7,15 +7,15 @@ import {
 } from "../upload-policy";
 
 describe("upload UI states", () => {
-  const onboardingBranding = readFileSync(
+  const onboardingBranding = readEnglishSource(
     "components/onboarding/steps/branding.tsx",
     "utf8"
   );
-  const settingsPage = readFileSync(
+  const settingsPage = readEnglishSource(
     "app/(dashboard)/settings/page.tsx",
     "utf8"
   );
-  const patientDetail = readFileSync(
+  const patientDetail = readEnglishSource(
     "app/(dashboard)/patients/[id]/page.tsx",
     "utf8"
   );

@@ -70,7 +70,7 @@ describe("API reference docs", () => {
   });
 
   it("documents API rate limits as durable shared buckets", () => {
-    const source = readFileSync("../../docs/api/README.md", "utf8");
+    const source = readFileSync("../../docs/api/README.md", "utf8").replace(/\r\n/g, "\n");
 
     expect(source).toContain("600 requests/minute");
     expect(source).toContain("Retry-After");
@@ -82,7 +82,7 @@ describe("API reference docs", () => {
   });
 
   it("keeps the standalone REST API README aligned with current v1 writes", () => {
-    const source = readFileSync("../../docs/api/README.md", "utf8");
+    const source = readFileSync("../../docs/api/README.md", "utf8").replace(/\r\n/g, "\n");
 
     expect(source).toMatch(
       /\| `appointments:read`\s+\| List\/read appointments\s+\|/,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -51,68 +52,74 @@ const allRoles: UserRole[] = [
   "viewer",
 ];
 
-const navigationItems: CommandItemConfig[] = [
-  { label: "Dashboard", href: "/", Icon: BarChart3, roles: allRoles },
-  { label: "Patients", href: "/patients", Icon: PawPrint, roles: allRoles },
-  { label: "Clients", href: "/clients", Icon: Users, roles: allRoles },
-  { label: "Schedule", href: "/schedule", Icon: Calendar, roles: allRoles },
-  {
-    label: "Whiteboard",
-    href: "/whiteboard",
-    Icon: Clipboard,
-    roles: allRoles,
-  },
-  { label: "Records", href: "/records", Icon: FileText, roles: allRoles },
-  {
-    label: "Lab Inbox",
-    href: "/lab-results",
-    Icon: FlaskConical,
-    roles: ["admin", "veterinarian", "technician", "front_desk", "viewer"],
-  },
-  { label: "Billing", href: "/billing", Icon: DollarSign, roles: allRoles },
-  { label: "Inventory", href: "/inventory", Icon: Package, roles: allRoles },
-  { label: "Inbox", href: "/inbox", Icon: Mail, roles: allRoles },
-  {
-    label: "Vaccination Recalls",
-    href: "/recalls",
-    Icon: Syringe,
-    roles: ["admin", "veterinarian", "front_desk"],
-  },
-  {
-    label: "Care Reminders",
-    href: "/care-reminders",
-    Icon: BellRing,
-    roles: allRoles,
-  },
-  {
-    label: "Imported History",
-    href: "/migration-archive",
-    Icon: Archive,
-    roles: allRoles,
-  },
-  { label: "Settings", href: "/settings", Icon: Settings, roles: ["admin"] },
-];
+function getNavigationItemsLabels(tr: ReturnType<typeof useTranslations<"commonCommandSearch">>) {
+  const navigationItems: CommandItemConfig[] = [
+    { label: tr("labelDashboard"), href: "/", Icon: BarChart3, roles: allRoles },
+    { label: tr("patients"), href: "/patients", Icon: PawPrint, roles: allRoles },
+    { label: tr("clients"), href: "/clients", Icon: Users, roles: allRoles },
+    { label: tr("labelSchedule"), href: "/schedule", Icon: Calendar, roles: allRoles },
+    {
+      label: tr("labelWhiteboard"),
+      href: "/whiteboard",
+      Icon: Clipboard,
+      roles: allRoles,
+    },
+    { label: tr("labelRecords"), href: "/records", Icon: FileText, roles: allRoles },
+    {
+      label: tr("labelLabInbox"),
+      href: "/lab-results",
+      Icon: FlaskConical,
+      roles: ["admin", "veterinarian", "technician", "front_desk", "viewer"],
+    },
+    { label: tr("labelBilling"), href: "/billing", Icon: DollarSign, roles: allRoles },
+    { label: tr("labelInventory"), href: "/inventory", Icon: Package, roles: allRoles },
+    { label: tr("labelInbox"), href: "/inbox", Icon: Mail, roles: allRoles },
+    {
+      label: tr("labelVaccinationRecalls"),
+      href: "/recalls",
+      Icon: Syringe,
+      roles: ["admin", "veterinarian", "front_desk"],
+    },
+    {
+      label: tr("labelCareReminders"),
+      href: "/care-reminders",
+      Icon: BellRing,
+      roles: allRoles,
+    },
+    {
+      label: tr("labelImportedHistory"),
+      href: "/migration-archive",
+      Icon: Archive,
+      roles: allRoles,
+    },
+    { label: tr("labelSettings"), href: "/settings", Icon: Settings, roles: ["admin"] },
+  ];
+  return navigationItems;
+}
 
-const quickActionItems: CommandItemConfig[] = [
-  {
-    label: "New Client",
-    href: "/clients/new",
-    Icon: Users,
-    roles: ["admin", "veterinarian", "technician", "front_desk"],
-  },
-  {
-    label: "New Patient",
-    href: "/patients/new",
-    Icon: PawPrint,
-    roles: ["admin", "veterinarian", "technician", "front_desk"],
-  },
-  {
-    label: "New Invoice",
-    href: "/billing/new",
-    Icon: DollarSign,
-    roles: ["admin", "front_desk"],
-  },
-];
+function getQuickActionItemsLabels(tr: ReturnType<typeof useTranslations<"commonCommandSearch">>) {
+  const quickActionItems: CommandItemConfig[] = [
+    {
+      label: tr("labelNewClient"),
+      href: "/clients/new",
+      Icon: Users,
+      roles: ["admin", "veterinarian", "technician", "front_desk"],
+    },
+    {
+      label: tr("labelNewPatient"),
+      href: "/patients/new",
+      Icon: PawPrint,
+      roles: ["admin", "veterinarian", "technician", "front_desk"],
+    },
+    {
+      label: tr("labelNewInvoice"),
+      href: "/billing/new",
+      Icon: DollarSign,
+      roles: ["admin", "front_desk"],
+    },
+  ];
+  return quickActionItems;
+}
 
 function isUserRole(role?: string | null): role is UserRole {
   return allRoles.includes(role as UserRole);
@@ -125,6 +132,9 @@ export function CommandSearch({
   open: boolean;
   onClose: () => void;
 }) {
+  const tr = useTranslations("commonCommandSearch");
+  const navigationItems = getNavigationItemsLabels(tr);
+  const quickActionItems = getQuickActionItemsLabels(tr);
   const router = useRouter();
   const { data: session, status } = useSession();
   const role = isUserRole(session?.user?.role) ? session.user.role : undefined;
@@ -188,7 +198,7 @@ export function CommandSearch({
     <div
       className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh]"
       role="dialog"
-      aria-label="Search"
+      aria-label={tr("search")}
       aria-modal="true"
     >
       <div className="fixed inset-0 bg-black/50" onClick={onClose} />
@@ -203,7 +213,7 @@ export function CommandSearch({
             <Command.Input
               value={search}
               onValueChange={setSearch}
-              placeholder="Search patients, clients, or navigate..."
+              placeholder={tr("searchPatientsClientsOrNavigate")}
               className="flex h-11 w-full bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground"
             />
             <button
@@ -219,10 +229,10 @@ export function CommandSearch({
               <div className="px-3 py-6 text-center text-sm text-muted-foreground">
                 <AlertCircle className="mx-auto mb-2 h-5 w-5 text-destructive" />
                 <p className="font-medium text-foreground">
-                  Unable to load search results
+                  {tr("unableToLoadSearchResults")}
                 </p>
                 <p className="mt-1">
-                  Retry before deciding this client or patient is missing.
+                  {tr("retryBeforeDecidingThisClientOrPatient")}
                 </p>
                 <button
                   type="button"
@@ -232,7 +242,7 @@ export function CommandSearch({
                   }}
                   className="mt-3 rounded-md border border-input px-3 py-1.5 text-xs font-medium text-foreground hover:bg-accent"
                 >
-                  Retry search
+                  {tr("retrySearch")}
                 </button>
               </div>
             )}
@@ -241,10 +251,10 @@ export function CommandSearch({
               <div className="px-3 py-6 text-center text-sm text-muted-foreground">
                 <AlertCircle className="mx-auto mb-2 h-5 w-5 text-destructive" />
                 <p className="font-medium text-foreground">
-                  Unable to confirm search access
+                  {tr("unableToConfirmSearchAccess")}
                 </p>
                 <p className="mt-1">
-                  Close and reopen search after your session is ready.
+                  {tr("closeAndReopenSearchAfterYourSession")}
                 </p>
               </div>
             )}
@@ -255,14 +265,14 @@ export function CommandSearch({
               !searchUnavailable &&
               !hasResults && (
                 <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  No patients or clients found.
+                  {tr("noPatientsOrClientsFound")}
                 </Command.Empty>
               )}
 
             {/* Live search results */}
             {hasQuery && !searchUnavailable && patientResults.length > 0 && (
               <Command.Group
-                heading="Patients"
+                heading={tr("patients")}
                 className="mb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
               >
                 {patientResults.map((patient) => (
@@ -284,7 +294,7 @@ export function CommandSearch({
                     )}
                     {(patient.clientFirstName || patient.clientLastName) && (
                       <span className="text-muted-foreground">
-                        Owner:{" "}
+                        {tr("owner")}{" "}
                         {[patient.clientFirstName, patient.clientLastName]
                           .filter(Boolean)
                           .join(" ")}
@@ -297,7 +307,7 @@ export function CommandSearch({
 
             {hasQuery && !searchUnavailable && clientResults.length > 0 && (
               <Command.Group
-                heading="Clients"
+                heading={tr("clients")}
                 className="mb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
               >
                 {clientResults.map((client) => (
@@ -324,7 +334,7 @@ export function CommandSearch({
             {/* Navigation (shown when no search query) */}
             {!hasQuery && visibleNavigationItems.length > 0 && (
               <Command.Group
-                heading="Navigation"
+                heading={tr("navigation")}
                 className="mb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
               >
                 {visibleNavigationItems.map(({ label, href, Icon }) => (
@@ -342,7 +352,7 @@ export function CommandSearch({
 
             {!hasQuery && visibleQuickActionItems.length > 0 && (
               <Command.Group
-                heading="Quick Actions"
+                heading={tr("quickActions")}
                 className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
               >
                 {visibleQuickActionItems.map(({ label, href, Icon }) => (

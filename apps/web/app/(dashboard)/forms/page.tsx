@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -13,31 +14,40 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/common/empty-state";
 
-const STATUS_FILTERS = [
-  { value: "new", label: "To review" },
-  { value: "filed", label: "Filed" },
-  { value: "dismissed", label: "Dismissed" },
-] as const;
-type Status = (typeof STATUS_FILTERS)[number]["value"];
+function getStatusFiltersLabels(tr: ReturnType<typeof useTranslations<"forms">>) {
+  const STATUS_FILTERS = [
+    { value: "new", label: tr("labelToReview") },
+    { value: "filed", label: tr("labelFiled") },
+    { value: "dismissed", label: tr("labelDismissed") },
+  ] as const;
+  return STATUS_FILTERS;
+}
+type Status = (ReturnType<typeof getStatusFiltersLabels>)[number]["value"];
 
 const FORM_STATUS_LABEL = { draft: "Draft", published: "Live", paused: "Paused" } as const;
-const SOURCE = {
-  link: { icon: Globe, label: "Online" },
-  booking: { icon: CalendarCheck, label: "Booking request" },
-  paper: { icon: ScanLine, label: "Paper" },
-} as const;
+function getSourceLabels(tr: ReturnType<typeof useTranslations<"forms">>) {
+  const SOURCE = {
+    link: { icon: Globe, label: tr("labelOnline") },
+    booking: { icon: CalendarCheck, label: tr("labelBookingRequest") },
+    paper: { icon: ScanLine, label: tr("labelPaper") },
+  } as const;
+  return SOURCE;
+}
 
 function formatWhen(value: Date | string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 function SubmissionsInbox({ status, onStatus }: { status: Status; onStatus: (status: Status) => void }) {
+  const tr = useTranslations("forms");
+  const STATUS_FILTERS = getStatusFiltersLabels(tr);
+  const SOURCE = getSourceLabels(tr);
   const submissions = trpc.forms.submissions.useQuery({ status });
   const rows = submissions.data ?? [];
 
   return (
-    <section aria-label="Submissions" className="space-y-4">
-      <div className="flex gap-2" role="group" aria-label="Filter submissions">
+    <section aria-label={tr("submissions")} className="space-y-4">
+      <div className="flex gap-2" role="group" aria-label={tr("filterSubmissions")}>
         {STATUS_FILTERS.map((item) => (
           <Button
             key={item.value}
@@ -51,14 +61,14 @@ function SubmissionsInbox({ status, onStatus }: { status: Status; onStatus: (sta
         ))}
       </div>
       {submissions.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-muted-foreground">{tr("loading")}</p>
       ) : rows.length === 0 ? (
         <EmptyState
           icon={Inbox}
-          title={status === "new" ? "Nothing to review" : `No ${status} submissions`}
+          title={status === "new" ? tr("nothingToReview") : tr("noSubmissions", { status: String(status) })}
           description={
             status === "new"
-              ? "When an owner sends one of your forms, or you add a paper copy, it waits here until someone files it to a client."
+              ? tr("whenAnOwnerSendsOneOfYour")
               : undefined
           }
         />
@@ -78,7 +88,7 @@ function SubmissionsInbox({ status, onStatus }: { status: Status; onStatus: (sta
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">
-                      {row.contact ? `${row.contact.firstName} ${row.contact.lastName}`.trim() || "Owner" : "Owner"}
+                      {row.contact ? `${row.contact.firstName} ${row.contact.lastName}`.trim() || tr("owner") : tr("owner")}
                     </span>
                     <span className="block truncate text-sm text-muted-foreground">
                       {row.formName} · {source.label}
@@ -96,12 +106,13 @@ function SubmissionsInbox({ status, onStatus }: { status: Status; onStatus: (sta
 }
 
 function FormAlertsSetting() {
+  const tr = useTranslations("forms");
   const utils = trpc.useUtils();
   const alerts = trpc.forms.alerts.useQuery();
   const update = trpc.forms.setAlerts.useMutation({
     onSuccess: (saved) => {
       utils.forms.alerts.setData(undefined, (current) => (current ? { ...current, ...saved } : current));
-      toast.success(saved.enabled ? "Form emails turned on" : "Form emails turned off");
+      toast.success(saved.enabled ? tr("formEmailsTurnedOn") : tr("formEmailsTurnedOff"));
     },
     onError: (error) => toast.error(error.message),
   });
@@ -117,20 +128,22 @@ function FormAlertsSetting() {
         aria-describedby="form-alerts-description"
       />
       <span>
-        <span className="block text-sm font-medium">Email the clinic when a form arrives</span>
+        <span className="block text-sm font-medium">{tr("emailTheClinicWhenAFormArrives")}</span>
         <span id="form-alerts-description" className="mt-1 block text-sm text-muted-foreground">
           {email ? (
             <>
-              When an owner sends a form online, we email <span className="font-medium text-foreground">{email}</span>{" "}
-              with a link to it. Answers aren&apos;t included.
+              {tr.rich("formNotification", {
+                address: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
+                email,
+              })}
             </>
           ) : (
             <>
-              Add your practice email in{" "}
+              {tr("addYourPracticeEmailIn")}{" "}
               <Link href="/settings?tab=practice" className="font-medium text-primary hover:underline">
-                Settings → Practice Info
+                {tr("settingsPracticeInfo")}
               </Link>{" "}
-              to get these emails.
+              {tr("toGetTheseEmails")}
             </>
           )}
         </span>
@@ -140,14 +153,15 @@ function FormAlertsSetting() {
 }
 
 function FormsList() {
+  const tr = useTranslations("forms");
   const forms = trpc.forms.list.useQuery();
-  if (forms.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (forms.isLoading) return <p className="text-sm text-muted-foreground">{tr("loading")}</p>;
   if (!forms.data?.length)
     return (
       <EmptyState
         icon={FilePlus2}
-        title="No forms yet"
-        description="Start from a ready-made form, such as new client and pet or a refill request, and make it yours."
+        title={tr("noFormsYet")}
+        description={tr("startFromAReadyMadeFormSuch")}
       />
     );
   return (
@@ -165,9 +179,9 @@ function FormsList() {
               </Badge>
             </div>
             <span className="mt-auto text-sm text-muted-foreground">
-              {form.use === "booking" ? "Asked on your booking page" : "Shared by link, QR code or website"}
+              {form.use === "booking" ? tr("askedOnYourBookingPage") : tr("sharedByLinkQRCodeOrWebsite")}
               {form.newSubmissions ? (
-                <span className="font-medium text-foreground"> · {form.newSubmissions} to review</span>
+                <span className="font-medium text-foreground"> · {form.newSubmissions} {tr("toReview")}</span>
               ) : null}
             </span>
           </Link>
@@ -178,6 +192,7 @@ function FormsList() {
 }
 
 function NewFormPanel({ onClose }: { onClose: () => void }) {
+  const tr = useTranslations("forms");
   const router = useRouter();
   const templates = trpc.forms.templates.useQuery();
   const create = trpc.forms.create.useMutation({
@@ -188,9 +203,9 @@ function NewFormPanel({ onClose }: { onClose: () => void }) {
     <section aria-labelledby="new-form-heading" className="space-y-3 rounded-xl border bg-card p-4">
       <div className="flex items-center justify-between">
         <h2 id="new-form-heading" className="font-semibold">
-          Start from a ready-made form
+          {tr("startFromAReadyMadeForm")}
         </h2>
-        <Button type="button" size="icon" variant="ghost" aria-label="Close" onClick={onClose}>
+        <Button type="button" size="icon" variant="ghost" aria-label={tr("close")} onClick={onClose}>
           <X className="h-4 w-4" />
         </Button>
       </div>
@@ -213,6 +228,7 @@ function NewFormPanel({ onClose }: { onClose: () => void }) {
 }
 
 function PaperFormPanel({ onClose }: { onClose: () => void }) {
+  const tr = useTranslations("forms");
   const router = useRouter();
   const options = trpc.forms.paperForms.useQuery();
   const [formId, setFormId] = useState("");
@@ -245,25 +261,25 @@ function PaperFormPanel({ onClose }: { onClose: () => void }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 id="paper-form-heading" className="font-semibold">
-            Add a paper form
+            {tr("addAPaperForm")}
           </h2>
           <p className="text-sm text-muted-foreground">
             {options.data?.canRead === false
-              ? "Take a photo of a filled-in copy, then type its answers in beside it."
-              : "Take a photo of a filled-in copy. AI reads it into the form, and you check every answer before it's saved."}
+              ? tr("takeAPhotoOfAFilledIn")
+              : tr("takeAPhotoOfAFilledIn2")}
           </p>
         </div>
-        <Button type="button" size="icon" variant="ghost" aria-label="Close" onClick={onClose}>
+        <Button type="button" size="icon" variant="ghost" aria-label={tr("close")} onClick={onClose}>
           <X className="h-4 w-4" />
         </Button>
       </div>
       {options.data && !options.data.forms.length ? (
-        <p className="text-sm text-muted-foreground">Create a form first. Its printed copy is what owners fill in.</p>
+        <p className="text-sm text-muted-foreground">{tr("createAFormFirstItsPrintedCopy")}</p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor="paper-form" className="text-xs font-medium text-muted-foreground">
-              Which form is it?
+              {tr("whichFormIsIt")}
             </label>
             <select
               id="paper-form"
@@ -279,16 +295,16 @@ function PaperFormPanel({ onClose }: { onClose: () => void }) {
             </select>
           </div>
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">Photo or scan</span>
+            <span className="text-xs font-medium text-muted-foreground">{tr("photoOrScan")}</span>
             <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed border-input px-3 py-2 text-sm hover:border-primary">
               <Camera className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <span className="truncate">{file ? file.name : "Take a photo or choose a file"}</span>
+              <span className="truncate">{file ? file.name : tr("takeAPhotoOrChooseAFile")}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
                 capture="environment"
                 className="sr-only"
-                aria-label="Photo or scan of the paper form"
+                aria-label={tr("photoOrScanOfThePaperForm")}
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               />
             </label>
@@ -302,13 +318,15 @@ function PaperFormPanel({ onClose }: { onClose: () => void }) {
       ) : null}
       <Button type="submit" disabled={!file || !chosenForm || sending}>
         {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-        {options.data?.canRead === false ? "Continue" : "Read the page"}
+        {options.data?.canRead === false ? tr("continue") : tr("readThePage")}
       </Button>
     </form>
   );
 }
 
 function FormsView() {
+  const tr = useTranslations("forms");
+  const STATUS_FILTERS = getStatusFiltersLabels(tr);
   const params = useSearchParams();
   const router = useRouter();
   const { data: session } = useSession();
@@ -328,20 +346,20 @@ function FormsView() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="font-heading text-2xl font-semibold">Forms</h1>
+          <h1 className="font-heading text-2xl font-semibold">{tr("forms")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Questions owners answer before a visit, online or on paper.
+            {tr("questionsOwnersAnswerBeforeAVisitOnline")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => setPanel(panel === "paper" ? null : "paper")}>
             <ScanLine className="mr-2 h-4 w-4" aria-hidden="true" />
-            Add a paper form
+            {tr("addAPaperForm")}
           </Button>
           {isAdmin ? (
             <Button type="button" onClick={() => setPanel(panel === "new" ? null : "new")}>
               <FilePlus2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              New form
+              {tr("newForm")}
             </Button>
           ) : null}
         </div>
@@ -351,7 +369,7 @@ function FormsView() {
       {panel === "paper" ? <PaperFormPanel onClose={() => setPanel(null)} /> : null}
 
       {isAdmin ? (
-        <div className="flex gap-6 border-b" role="tablist" aria-label="Forms">
+        <div className="flex gap-6 border-b" role="tablist" aria-label={tr("forms")}>
           {(
             [
               ["inbox", "Inbox"],

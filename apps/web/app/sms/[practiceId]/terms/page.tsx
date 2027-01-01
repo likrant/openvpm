@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getPublicMessagingProgram } from "@/lib/messaging/public-program";
@@ -7,6 +8,7 @@ export default async function SmsTermsPage({
 }: {
   params: Promise<{ practiceId: string }>;
 }) {
+  const tr = await getTranslations("appSmsPracticeIdTerms");
   const { practiceId } = await params;
   const program = await getPublicMessagingProgram(practiceId);
   if (!program) notFound();
@@ -16,25 +18,21 @@ export default async function SmsTermsPage({
     return (
       <>
         <p className="font-medium text-primary">{program.displayName}</p>
-        <h1>Staff SMS pilot terms</h1>
+        <h1>{tr("staffSMSPilotTerms")}</h1>
         <p>
-          Approved staff may opt in to automated status notifications about synthetic test
-          accounts and acknowledgment replies. Joining is optional and consent is
-          not a condition of purchase.
+          {tr("approvedStaffMayOptInToAutomated")}
         </p>
-        <h2>Enrollment and charges</h2>
+        <h2>{tr("enrollmentAndCharges")}</h2>
         <p>
-          When enrollment is open, read the <Link href={root + "/opt-in"}>opt-in disclosure</Link>
-          and text START from your designated handset to the dedicated pilot number.
-          Message frequency varies. Message and data rates may apply.
+          {tr.rich("enrollmentSteps", {
+            disclosure: (chunks) => <Link href={root + "/opt-in"}>{chunks}</Link>,
+          })}
         </p>
-        <h2>Stopping messages and getting help</h2>
+        <h2>{tr("stoppingMessagesAndGettingHelp")}</h2>
         <p>
-          Reply STOP to opt out. You may receive one confirmation. If you are still
-          eligible, text START again to rejoin. Reply HELP for help or contact your
-          pilot administrator. Carriers are not liable for delayed or undelivered messages.
+          {tr("replySTOPToOptOutYouMay")}
         </p>
-        <p><Link href={root + "/privacy"}>Read the SMS privacy policy</Link></p>
+        <p><Link href={root + "/privacy"}>{tr("readTheSMSPrivacyPolicy")}</Link></p>
       </>
     );
   }
@@ -42,54 +40,46 @@ export default async function SmsTermsPage({
   return (
     <>
       <p className="font-medium text-primary">{program.displayName}</p>
-      <h1>SMS terms and conditions</h1>
-      <p>Last updated: August 8, 2026</p>
+      <h1>{tr("sMSTermsAndConditions")}</h1>
+      <p>{tr("lastUpdatedAugust82026")}</p>
 
-      <h2>Program</h2>
+      <h2>{tr("program")}</h2>
       <p>
-        By opting in, you authorize {program.displayName} to send veterinary
-        service text messages to the mobile number you provide. Messages may
-        include appointment reminders, vaccination and care updates,
-        prescription or follow-up notices, and two-way client support. OpenVPM
-        supplies the clinic&apos;s messaging technology.
+        {tr("byOptingInYouAuthorize")} {program.displayName} {tr("toSendVeterinaryServiceTextMessagesTo")}
       </p>
 
-      <h2>Consent and frequency</h2>
+      <h2>{tr("consentAndFrequency")}</h2>
       <p>
-        Your consent is optional and is not a condition of purchasing goods or
-        services. Message frequency varies based on your pets&apos; care and
-        your interactions with the clinic. Message and data rates may apply.
+        {tr("yourConsentIsOptionalAndIsNot")}
       </p>
 
-      <h2>Opt out and help</h2>
+      <h2>{tr("optOutAndHelp")}</h2>
       <ul>
-        <li>Reply STOP to cancel text messages.</li>
-        <li>Reply HELP for help.</li>
+        <li>{tr("replySTOPToCancelTextMessages")}</li>
+        <li>{tr("replyHELPForHelp")}</li>
         <li>
-          After opting out, you may receive one confirmation message. You can
-          later reply START or give the clinic new consent to resume messages.
+          {tr("afterOptingOutYouMayReceiveOne")}
         </li>
       </ul>
 
-      <h2>Delivery</h2>
+      <h2>{tr("delivery")}</h2>
       <p>
-        Carriers are not liable for delayed or undelivered messages. Texting is
-        not appropriate for emergencies. Contact an emergency veterinary
-        provider directly when urgent care is needed.
+        {tr("carriersAreNotLiableForDelayedOr")}
       </p>
 
-      <h2>Privacy and contact</h2>
+      <h2>{tr("privacyAndContact")}</h2>
       <p>
-        The clinic&apos;s SMS privacy policy explains how messaging information
-        is handled. For program help,{" "}
+        {tr("theClinicsSMSPrivacyPolicyExplainsHow")}{" "}
         {program.businessPhone ? (
-          <>call {program.businessPhone}.</>
+          <>{tr("call")} {program.businessPhone}.</>
         ) : program.website ? (
           <>
-            visit the clinic&apos;s <a href={program.website}>website</a>.
+            {tr.rich("clinicWebsite", {
+              site: (chunks) => <a href={program.website ?? undefined}>{chunks}</a>,
+            })}
           </>
         ) : (
-          <>contact {program.displayName} directly.</>
+          <>{tr("contact")} {program.displayName} {tr("directly")}</>
         )}
       </p>
     </>

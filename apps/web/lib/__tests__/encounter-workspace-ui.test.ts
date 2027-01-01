@@ -1,31 +1,33 @@
-import { readFileSync } from "node:fs";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en.json";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
-const workspaceSource = readFileSync(
+const workspaceSource = readEnglishSource(
   "app/(dashboard)/encounters/[appointmentId]/page.tsx",
   "utf8",
 );
-const scheduleSource = readFileSync(
+const scheduleSource = readEnglishSource(
   "app/(dashboard)/schedule/page.tsx",
   "utf8",
 );
-const soapSource = readFileSync(
+const soapSource = readEnglishSource(
   "app/(dashboard)/records/new-soap/[patientId]/page.tsx",
   "utf8",
 );
-const encounterVitalsSource = readFileSync(
+const encounterVitalsSource = readEnglishSource(
   "components/records/encounter-vitals-card.tsx",
   "utf8",
 );
-const ambulatorySoapSource = readFileSync(
+const ambulatorySoapSource = readEnglishSource(
   "components/records/ambulatory-soap-card.tsx",
   "utf8",
 );
-const patientChartSource = readFileSync(
+const patientChartSource = readEnglishSource(
   "app/(dashboard)/patients/[id]/page.tsx",
   "utf8",
 );
-const recordsSource = readFileSync("app/(dashboard)/records/page.tsx", "utf8");
+const recordsSource = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 
 describe("clinic encounter workspace", () => {
   it("opens from an appointment and keeps visit and patient context together", () => {
@@ -210,7 +212,11 @@ describe("clinic encounter workspace", () => {
       "trpc.billing.updateInvoiceItems.useMutation",
     );
     expect(workspaceSource).toContain("Loading existing visit charges...");
-    expect(workspaceSource).toContain("Only unpaid");
+    expect(workspaceSource).toContain('tr("invoiceEditNotice"');
+    const t = createTranslator({ locale: "en", messages: en });
+    expect(t("encountersAppointmentId.invoiceEditNotice", { status: "sent" })).toContain(
+      "Only unpaid draft charges can be edited.",
+    );
     expect(workspaceSource).toContain("Update visit invoice");
     expect(workspaceSource).toContain(
       "Visit-prescription stock was already dispensed and is not moved twice.",
@@ -340,7 +346,7 @@ describe("clinic encounter workspace", () => {
     expect(workspaceSource).toContain("Link confirmed charge");
     expect(workspaceSource).toContain("No charge");
     expect(
-      readFileSync(
+      readEnglishSource(
         "components/records/reconciliation-reason-actions.tsx",
         "utf8",
       ),
@@ -402,7 +408,7 @@ describe("clinic encounter workspace", () => {
   });
 
   it("guards unsaved vitals and charges without persisting clinical data in the browser", () => {
-    const guardSource = readFileSync(
+    const guardSource = readEnglishSource(
       "lib/use-unsaved-changes-guard.ts",
       "utf8",
     );

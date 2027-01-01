@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   useDeferredValue,
   useEffect,
@@ -37,6 +38,7 @@ export function TemplateCatalogPicker({
   onSelect: (item: TemplateCatalogItem | null) => void;
   formatPrice: (price: string) => string;
 }) {
+  const tr = useTranslations("templatesCatalogPicker");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
@@ -147,7 +149,7 @@ export function TemplateCatalogPicker({
         }}
       >
         <span className="truncate">
-          {value ? selectedLabel : `Search ${label}s...`}
+          {value ? selectedLabel : tr("searchS", { label: String(label) })}
         </span>
         <ChevronsUpDown className="h-4 w-4 shrink-0" />
       </button>
@@ -159,14 +161,14 @@ export function TemplateCatalogPicker({
             <input
               ref={inputRef}
               role="combobox"
-              aria-label={`Search ${label}s`}
+              aria-label={tr("searchS2", { label: String(label) })}
               aria-autocomplete="list"
               aria-expanded="true"
               aria-controls={listboxId}
               aria-activedescendant={activeOptionId}
               maxLength={TEMPLATE_CATALOG_SEARCH_MAX_LENGTH}
               value={query}
-              placeholder={`Search ${label} name, code, or category`}
+              placeholder={tr("searchNameCodeOrCategory", { label: String(label) })}
               className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground"
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleKeyDown}
@@ -174,7 +176,7 @@ export function TemplateCatalogPicker({
             {query ? (
               <button
                 type="button"
-                aria-label="Clear search"
+                aria-label={tr("clearSearch")}
                 className="rounded p-2 text-muted-foreground hover:bg-accent"
                 onClick={() => {
                   setQuery("");
@@ -196,7 +198,7 @@ export function TemplateCatalogPicker({
                 inputRef.current?.focus();
               }}
             >
-              <X className="h-4 w-4" /> Clear selected {label}
+              <X className="h-4 w-4" /> {tr("clearSelected")} {label}
             </button>
           ) : null}
 
@@ -204,21 +206,21 @@ export function TemplateCatalogPicker({
             ref={listRef}
             id={listboxId}
             role="listbox"
-            aria-label={`Available ${label}s`}
+            aria-label={tr("availableS", { label: String(label) })}
             aria-busy={queryIsStale || catalogQuery.isFetching}
             className="max-h-72 overflow-y-auto p-1"
           >
             {queryIsStale || catalogQuery.isFetching ? (
               <div className="flex items-center justify-center gap-2 px-3 py-6 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Searching...
+                <Loader2 className="h-4 w-4 animate-spin" /> {tr("searching")}
               </div>
             ) : catalogQuery.error ? (
               <div role="alert" className="px-3 py-6 text-sm text-destructive">
-                Catalog search failed. Edit the query to retry.
+                {tr("catalogSearchFailedEditTheQueryTo")}
               </div>
             ) : results.length === 0 ? (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                No active {label}s match &quot;{query.trim()}&quot;.
+                {tr("noActive")} {label}{tr("sMatch")}{query.trim()}&quot;.
               </p>
             ) : (
               results.map((item, index) => (
@@ -250,7 +252,7 @@ export function TemplateCatalogPicker({
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {[item.code, item.category].filter(Boolean).join(" · ") ||
-                        "No code or category"}
+                        tr("noCodeOrCategory")}
                     </span>
                   </span>
                   <span className="shrink-0 tabular-nums text-muted-foreground">

@@ -1,6 +1,6 @@
 import { IntlMessageFormat } from "intl-messageformat";
-import { isMessageTree, type MessageTree } from "./catalog";
-import { DEFAULT_LANGUAGE, isLanguage, LANGUAGES } from "./config";
+import { isMessageTree, type MessageTree } from "./area-catalog";
+import { DEFAULT_LANGUAGE, isLanguage, LANGUAGES } from "./area-config";
 
 /** Texts by language and area, as in `messages/<language>/<area>.json`. */
 export type MessageFiles = Record<string, Record<string, MessageTree>>;

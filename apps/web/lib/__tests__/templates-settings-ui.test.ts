@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 import {
   isTreatmentTemplateItemTotalValid,
@@ -14,7 +14,7 @@ import {
 } from "../templates/policy";
 
 describe("treatment template settings UI", () => {
-  const source = readFileSync("app/(dashboard)/settings/page.tsx", "utf8");
+  const source = readEnglishSource("app/(dashboard)/settings/page.tsx", "utf8");
 
   it("keeps treatment template setup reachable from Settings", () => {
     expect(source).toContain('"templates"');

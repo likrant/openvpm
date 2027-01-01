@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import * as React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderEnglish } from "@/i18n/render-english";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ vitals: [] as unknown[] }));
@@ -31,7 +31,7 @@ const { EncounterVitalsCard } =
 type CardProps = Parameters<typeof EncounterVitalsCard>[0];
 
 function render(props: Partial<CardProps>): string {
-  return renderToStaticMarkup(
+  return renderEnglish(
     React.createElement(EncounterVitalsCard, {
       patientId: "patient",
       appointmentId: "appointment",

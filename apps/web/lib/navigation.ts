@@ -1,3 +1,4 @@
+import type messages from "@/messages/en.json";
 import {
   LayoutDashboard,
   WifiOff,
@@ -43,73 +44,73 @@ export function isUserRole(role?: string | null): role is UserRole {
 
 const baseItems: {
   href: string;
-  label: string;
+  label: keyof typeof messages.sidebar.labels;
   icon: React.ElementType;
   roles: UserRole[];
 }[] = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: allRoles },
-  { href: "/patients", label: "Patients", icon: PawPrint, roles: allRoles },
-  { href: "/clients", label: "Clients", icon: Users, roles: allRoles },
-  { href: "/schedule", label: "Schedule", icon: Calendar, roles: allRoles },
-  { href: "/records", label: "Records", icon: FileText, roles: allRoles },
+  { href: "/", label: "dashboard", icon: LayoutDashboard, roles: allRoles },
+  { href: "/patients", label: "patients", icon: PawPrint, roles: allRoles },
+  { href: "/clients", label: "clients", icon: Users, roles: allRoles },
+  { href: "/schedule", label: "schedule", icon: Calendar, roles: allRoles },
+  { href: "/records", label: "records", icon: FileText, roles: allRoles },
   {
     href: "/lab-results",
-    label: "Lab Inbox",
+    label: "labInbox",
     icon: FlaskConical,
     roles: ["admin", "veterinarian", "technician", "front_desk", "viewer"],
   },
-  { href: "/billing", label: "Billing", icon: Receipt, roles: allRoles },
-  { href: "/inventory", label: "Inventory", icon: Package, roles: allRoles },
-  { href: "/inbox", label: "Inbox", icon: MessageSquare, roles: allRoles },
+  { href: "/billing", label: "billing", icon: Receipt, roles: allRoles },
+  { href: "/inventory", label: "inventory", icon: Package, roles: allRoles },
+  { href: "/inbox", label: "inbox", icon: MessageSquare, roles: allRoles },
   {
     href: "/recalls",
-    label: "Recalls",
+    label: "recalls",
     icon: Syringe,
     roles: ["admin", "veterinarian", "front_desk"],
   },
   {
     href: "/care-reminders",
-    label: "Care Reminders",
+    label: "reminders",
     icon: BellRing,
     roles: allRoles,
   },
   {
     href: "/forms",
-    label: "Forms",
+    label: "forms",
     icon: ClipboardCheck,
     roles: ["admin", "veterinarian", "technician", "front_desk"],
   },
   {
     href: "/migration-archive",
-    label: "Imported History",
+    label: "history",
     icon: Archive,
     roles: allRoles,
   },
   {
     href: "/whiteboard",
-    label: "Whiteboard",
+    label: "whiteboard",
     icon: ClipboardList,
     roles: allRoles,
   },
   {
     href: "/agent",
-    label: "Agent",
+    label: "agent",
     icon: Bot,
     roles: ["admin", "veterinarian"],
   },
   {
     href: "/controlled-substances",
-    label: "Controlled Substances",
+    label: "controlled",
     icon: ShieldAlert,
     roles: ["admin", "veterinarian"],
   },
   {
     href: "/reports",
-    label: "Reports",
+    label: "reports",
     icon: BarChart3,
     roles: ["admin", "veterinarian"],
   },
-  { href: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
+  { href: "/settings", label: "settings", icon: Settings, roles: ["admin"] },
 ];
 
 export const CORE_PATHS = [
@@ -120,39 +121,43 @@ export const CORE_PATHS = [
   "/billing",
   "/inbox",
 ];
-export type NavigationItem = (typeof baseItems)[number] & {
+type NavigationEntry = (typeof baseItems)[number] & {
+  description: keyof typeof messages.sidebar.descriptions | "";
+};
+export type NavigationItem = Omit<NavigationEntry, "label" | "description"> & {
+  label: string;
   description: string;
 };
-const descriptions: Record<string, string> = {
-  "/records": "Clinical notes and patient records",
-  "/lab-results": "Review incoming laboratory results",
-  "/inventory": "Stock, products and supplies",
-  "/recalls": "Vaccination recalls and follow-ups",
-  "/care-reminders": "Upcoming preventive care",
-  "/forms": "Online forms owners fill in before a visit",
-  "/migration-archive": "Records imported from another system",
-  "/whiteboard": "See the clinic’s active visits",
-  "/agent": "Ask for help with clinic work",
-  "/controlled-substances": "Controlled drug records and accountability",
-  "/reports": "Practice activity and financial reports",
+const descriptions: Record<string, NavigationEntry["description"]> = {
+  "/records": "records",
+  "/lab-results": "labInbox",
+  "/inventory": "inventory",
+  "/recalls": "recalls",
+  "/care-reminders": "reminders",
+  "/forms": "forms",
+  "/migration-archive": "history",
+  "/whiteboard": "whiteboard",
+  "/agent": "agent",
+  "/controlled-substances": "controlled",
+  "/reports": "reports",
 };
-const fieldItem: NavigationItem = {
+const fieldItem: NavigationEntry = {
   href: "/offline/field.html",
-  label: "Field Visits",
+  label: "field",
   icon: WifiOff,
   roles: ["admin"],
-  description: "Prepare house calls, write notes and print receipts offline",
+  description: "field",
 };
 /**
  * Optional tool: listed once a clinic has turned Scribe on, and before that
  * for its administrators so they can find the switch.
  */
-const scribeItem: NavigationItem = {
+const scribeItem: NavigationEntry = {
   href: SCRIBE_PATH,
-  label: "Scribe",
+  label: "scribe",
   icon: NotebookPen,
   roles: ["admin", "veterinarian"],
-  description: "Record a visit and get a SOAP note draft",
+  description: "scribe",
 };
 const optionalItems = [fieldItem, scribeItem];
 export const TOOL_PATHS = [
@@ -167,7 +172,7 @@ export function availableNavigation(
   role: string | null | undefined,
   fieldEnabled = false,
   scribeEnabled = false,
-) {
+): NavigationEntry[] {
   if (!isUserRole(role)) return [];
   return [
     ...baseItems,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -17,6 +18,7 @@ function speciesLabel(value: string) {
 }
 
 export default function SubmissionPage() {
+  const tr = useTranslations("formsSubmissionsId");
   const params = useParams();
   const id = params.id as string;
   const router = useRouter();
@@ -72,7 +74,7 @@ export default function SubmissionPage() {
   const file = trpc.forms.file.useMutation({
     onError,
     onSuccess: async ({ clientId }) => {
-      toast.success("Filed to the client");
+      toast.success(tr("filedToTheClient"));
       await done();
       router.push(`/clients/${clientId}`);
     },
@@ -80,7 +82,7 @@ export default function SubmissionPage() {
   const dismiss = trpc.forms.dismiss.useMutation({
     onError,
     onSuccess: async () => {
-      toast.success("Dismissed");
+      toast.success(tr("dismissed"));
       await done();
       router.push("/forms");
     },
@@ -98,8 +100,8 @@ export default function SubmissionPage() {
     [data],
   );
 
-  if (submission.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (!data) return <p className="text-sm text-destructive">This submission couldn&apos;t be opened.</p>;
+  if (submission.isLoading) return <p className="text-sm text-muted-foreground">{tr("loading")}</p>;
+  if (!data) return <p className="text-sm text-destructive">{tr("thisSubmissionCouldntBeOpened")}</p>;
 
   const reviewing = data.status === "new";
 
@@ -108,21 +110,21 @@ export default function SubmissionPage() {
       <div className="space-y-6">
         <div className="space-y-1">
           <Link href="/forms" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> Forms
+            <ArrowLeft className="h-4 w-4" /> {tr("forms")}
           </Link>
           <h1 className="flex flex-wrap items-center gap-2 font-heading text-2xl font-semibold">
             {contactName}
             <Badge variant={reviewing ? "default" : "secondary"}>
-              {data.status === "new" ? "New" : data.status === "filed" ? "Filed" : "Dismissed"}
+              {data.status === "new" ? tr("new") : data.status === "filed" ? tr("filed") : tr("dismissed")}
             </Badge>
           </h1>
           <p className="text-sm text-muted-foreground">
             {data.formName} ·{" "}
-            {data.source === "paper" ? "paper copy added" : data.source === "booking" ? "sent with a booking request" : "sent"}{" "}
+            {data.source === "paper" ? tr("paperCopyAdded") : data.source === "booking" ? tr("sentWithABookingRequest") : tr("sent")}{" "}
             {new Date(data.submittedAt).toLocaleString()}
           </p>
           <p className="text-sm text-muted-foreground">
-            Owner-reported answers. Check anything clinical before relying on it.
+            {tr("ownerReportedAnswersCheckAnythingClinicalBefore")}
           </p>
         </div>
 
@@ -154,7 +156,7 @@ export default function SubmissionPage() {
         {data.attachments.length ? (
           <section aria-labelledby="attachments-heading" className="space-y-2 rounded-xl border bg-card p-4">
             <h2 id="attachments-heading" className="font-semibold">
-              Attachments
+              {tr("attachments")}
             </h2>
             <ul className="space-y-1">
               {data.attachments.map((file) => {
@@ -169,9 +171,9 @@ export default function SubmissionPage() {
                     >
                       <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">
-                        {file.source === "paper" ? "Paper copy" : file.name}
+                        {file.source === "paper" ? tr("paperCopy") : file.name}
                       </span>
-                      {file.fileId ? <span className="shrink-0 text-xs text-muted-foreground">On the chart</span> : null}
+                      {file.fileId ? <span className="shrink-0 text-xs text-muted-foreground">{tr("onTheChart")}</span> : null}
                     </a>
                   </li>
                 );
@@ -179,21 +181,21 @@ export default function SubmissionPage() {
             </ul>
             {data.status === "new" ? (
               <p className="text-xs text-muted-foreground">
-                Filing adds these to the pet&apos;s documents.
+                {tr("filingAddsTheseToThePetsDocuments")}
               </p>
             ) : null}
           </section>
         ) : null}
         {data.status === "filed" ? (
           <div className="space-y-2 rounded-xl border bg-card p-4 text-sm">
-            <p className="font-semibold">Filed</p>
+            <p className="font-semibold">{tr("filed")}</p>
             {data.filedClient ? (
               <p>
-                To{" "}
+                {tr("to")}{" "}
                 <Link href={`/clients/${data.filedClient.id}`} className="font-medium text-primary hover:underline">
                   {data.filedClient.name}
                 </Link>
-                {data.source === "booking" ? " with their appointment request" : ""}.
+                {data.source === "booking" ? tr("withTheirAppointmentRequest") : ""}.
               </p>
             ) : null}
           </div>
@@ -201,10 +203,10 @@ export default function SubmissionPage() {
 
         {data.status === "dismissed" ? (
           <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">
-            <p className="font-semibold">Dismissed</p>
+            <p className="font-semibold">{tr("dismissed")}</p>
             {data.dismissReason ? <p className="text-muted-foreground">{data.dismissReason}</p> : null}
             <Button type="button" variant="outline" size="sm" disabled={reopen.isPending} onClick={() => reopen.mutate({ id })}>
-              Reopen
+              {tr("reopen")}
             </Button>
           </div>
         ) : null}
@@ -228,12 +230,12 @@ export default function SubmissionPage() {
             }}
           >
             <h2 id="file-heading" className="font-semibold">
-              File to a client
+              {tr("fileToAClient")}
             </h2>
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">Client</legend>
+              <legend className="text-sm font-medium">{tr("client")}</legend>
               {data.matches.length ? (
-                <p className="text-xs text-muted-foreground">Already a client? These match the email or phone.</p>
+                <p className="text-xs text-muted-foreground">{tr("alreadyAClientTheseMatchTheEmail")}</p>
               ) : null}
               {data.matches.map((match) => (
                 <label key={match.id} className="flex items-start gap-2 text-sm">
@@ -266,17 +268,17 @@ export default function SubmissionPage() {
                   checked={client?.kind === "new"}
                   onChange={() => setClient({ kind: "new" })}
                 />
-                New client: {contactName}
+                {tr("newClient")} {contactName}
               </label>
               <div className="space-y-1 pt-1">
                 <label htmlFor="client-search" className="text-xs text-muted-foreground">
-                  Or find another client
+                  {tr("orFindAnotherClient")}
                 </label>
                 <input
                   id="client-search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Name, email or phone"
+                  placeholder={tr("nameEmailOrPhone")}
                   className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
                 {searchResults.data?.length ? (
@@ -305,7 +307,7 @@ export default function SubmissionPage() {
 
             {data.pets.length ? (
               <fieldset className="space-y-3">
-                <legend className="text-sm font-medium">Pets</legend>
+                <legend className="text-sm font-medium">{tr("pets")}</legend>
                 {data.pets.map((pet) => {
                   const key = `${pet.section}.${pet.item}`;
                   return (
@@ -319,15 +321,15 @@ export default function SubmissionPage() {
                         onChange={(event) => setPetChoices((current) => ({ ...current, [key]: event.target.value }))}
                         className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                       >
-                        <option value="new">Add as a new patient</option>
+                        <option value="new">{tr("addAsANewPatient")}</option>
                         {client?.kind === "existing"
                           ? existingPatients.data?.map((patient) => (
                               <option key={patient.id} value={patient.id}>
-                                Same as {patient.name}
+                                {tr("sameAs")} {patient.name}
                               </option>
                             ))
                           : null}
-                        <option value="skip">Don&apos;t add</option>
+                        <option value="skip">{tr("dontAdd")}</option>
                       </select>
                     </div>
                   );
@@ -336,7 +338,7 @@ export default function SubmissionPage() {
             ) : null}
 
             <Button type="submit" className="w-full" disabled={!client || file.isPending}>
-              {file.isPending ? "Filing…" : "File"}
+              {file.isPending ? tr("filing") : tr("file")}
             </Button>
           </form>
         ) : null}
@@ -346,13 +348,13 @@ export default function SubmissionPage() {
             {dismissing ? (
               <>
                 <label htmlFor="dismiss-reason" className="text-sm font-medium">
-                  Why dismiss it? (optional)
+                  {tr("whyDismissItOptional")}
                 </label>
                 <input
                   id="dismiss-reason"
                   value={dismissReason}
                   onChange={(event) => setDismissReason(event.target.value)}
-                  placeholder="Duplicate, spam, test…"
+                  placeholder={tr("duplicateSpamTest")}
                   className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
                 <div className="flex gap-2">
@@ -363,16 +365,16 @@ export default function SubmissionPage() {
                     disabled={dismiss.isPending}
                     onClick={() => dismiss.mutate({ id, reason: dismissReason })}
                   >
-                    Dismiss
+                    {tr("dismiss")}
                   </Button>
                   <Button type="button" variant="ghost" size="sm" onClick={() => setDismissing(false)}>
-                    Cancel
+                    {tr("cancel")}
                   </Button>
                 </div>
               </>
             ) : (
               <Button type="button" variant="ghost" size="sm" onClick={() => setDismissing(true)}>
-                Dismiss without filing
+                {tr("dismissWithoutFiling")}
               </Button>
             )}
           </div>

@@ -6,6 +6,7 @@ import { fileURLToPath } from "url";
 import { eq, getTableColumns, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { db as defaultDb, type Database } from "./client";
+import { getSeedPortalMessages } from "./seed-portal-messages";
 import {
   practices,
   locations,
@@ -123,6 +124,7 @@ export async function seedSampleClinic(
   options: SampleClinicOptions = {},
 ) {
   const { existing } = options;
+  const portalMessages = getSeedPortalMessages(process.env.OPENVPM_SEED_LANGUAGE);
   console.log("Seeding database...\n");
 
   // =========================================================================
@@ -1417,11 +1419,6 @@ export async function seedSampleClinic(
   });
 
   // Portal messages — inbound from clients
-  const portalMessages = [
-    { subject: "Question about Luna's medication", content: "Is it okay to give Luna her Rimadyl with food? She seems to have an upset stomach after taking it on an empty stomach." },
-    { subject: "Rescheduling Tuesday appointment", content: "Hi — my work schedule changed. Can we move Tuesday's appointment to later in the week?" },
-    { subject: "Vaccination records needed for boarding", content: "We're boarding Max next weekend. Can you send his vaccination records to the kennel?" },
-  ];
   portalMessages.forEach((m, i) => {
     commValues.push({
       practiceId,

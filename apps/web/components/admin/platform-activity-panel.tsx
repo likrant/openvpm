@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Activity, Globe2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 
@@ -40,6 +41,7 @@ function Stat({
  * signups and active practices by the country each clinic chose.
  */
 export function PlatformActivityPanel() {
+  const tr = useTranslations("adminPlatformActivityPanel");
   const { data, error } = trpc.platformActivity.activity.useQuery(undefined, {
     retry: false,
   });
@@ -48,68 +50,66 @@ export function PlatformActivityPanel() {
     <section className="mt-6 rounded-lg border border-border bg-card p-5">
       <div className="flex items-center gap-2 text-muted-foreground">
         <Activity className="h-4 w-4" />
-        <h3 className="text-sm">Active users and practices</h3>
+        <h3 className="text-sm">{tr("activeUsersAndPractices")}</h3>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        From each account&apos;s last signed-in request, recorded at most once
-        an hour. Excluded test practices are left out. A clinic that never
-        chose its country shows as Unknown.
+        {tr("fromEachAccountsLastSignedInRequest")}
       </p>
       {error ? (
         <p className="mt-3 text-sm text-red-700">
-          Could not load activity: {error.message}
+          {tr("couldNotLoadActivity")} {error.message}
         </p>
       ) : !data ? (
-        <p className="mt-3 text-sm text-muted-foreground">Loading…</p>
+        <p className="mt-3 text-sm text-muted-foreground">{tr("loading")}</p>
       ) : (
         <>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat
-              label="Weekly active users"
+              label={tr("weeklyActiveUsers")}
               value={data.users.active7d}
               detail={`of ${data.users.total} staff accounts`}
             />
             <Stat
-              label="Monthly active users"
+              label={tr("monthlyActiveUsers")}
               value={data.users.active30d}
               detail="active in the last 30 days"
             />
             <Stat
-              label="Weekly active practices"
+              label={tr("weeklyActivePractices")}
               value={data.practices.active7d}
               detail={`of ${data.practices.total} practices`}
             />
             <Stat
-              label="Monthly active practices"
+              label={tr("monthlyActivePractices")}
               value={data.practices.active30d}
               detail="active in the last 30 days"
             />
           </div>
           <div className="mt-4 flex items-center gap-2 text-muted-foreground">
             <Globe2 className="h-4 w-4" />
-            <h4 className="text-sm">By country</h4>
+            <h4 className="text-sm">{tr("byCountry")}</h4>
           </div>
           {data.byCountry.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              No practices yet.
+              {tr("noPracticesYet")}
             </p>
           ) : (
             <div className="mt-2 overflow-x-auto rounded-md border border-border">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-left text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">Country</th>
+                    <th className="px-3 py-2 font-medium">{tr("country")}</th>
                     <th className="px-3 py-2 text-right font-medium">
-                      Signups (30 days)
+                      {tr("signups30Days")}
                     </th>
                     <th className="px-3 py-2 text-right font-medium">
-                      Signups (all time)
+                      {tr("signupsAllTime")}
                     </th>
                     <th className="px-3 py-2 text-right font-medium">
-                      Active (7 days)
+                      {tr("active7Days")}
                     </th>
                     <th className="px-3 py-2 text-right font-medium">
-                      Active (30 days)
+                      {tr("active30Days")}
                     </th>
                   </tr>
                 </thead>
