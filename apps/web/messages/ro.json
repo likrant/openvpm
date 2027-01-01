@@ -1305,6 +1305,11 @@
     "inHoursMinutes": "Peste {hours} h și {minutes} min"
   },
   "encountersAppointmentId": {
+    "serviceKind": "{value, select, vaccination {Vaccinare} lab {Analiză} procedure {Procedură} prescription {Rețetă} other {{value}}}",
+    "serviceStatus": "{value, select, unresolved {De verificat} charged {Facturat} no_charge {Fără plată} voided {Anulat} other {{value}}}",
+    "dispensedProduct": "Rețetă din consultație · medicament deja eliberat",
+    "productStock": "Produs · în stoc: {qty}",
+    "stockUntracked": "Produs · stoc neurmărit",
     "offlineDraft": "Fără conexiune. Modificările sunt doar pe acest dispozitiv.",
     "discardCharges": "Costurile nu au fost salvate pe server. Ieșiți și pierdeți modificările?",
     "finish": {
@@ -1435,7 +1440,7 @@
     "noChargeContinueHandoff": "Fără plată? Continuați cu recomandările",
     "checkingVisit": "Verificarea vizitei",
     "trulyExemptVisitUseTheDocumentedSOAP": "Într-adevăr exceptat vizita? Utilizați excepția SOAP documentată în Closeout vizitați în schimb.",
-    "openVPMWillNotBillASuggestionAutomatically": "Sugestiile nu se facturează automat. Salvați costurile sau justificați gratuitatea.",
+    "openVPMWillNotBillASuggestionAutomatically": "OpenVPM nu facturează automat serviciile sugerate. Salvați costurile sau justificați gratuitatea.",
     "visitCompletionProgress": "Progresul de finalizare a vizitei",
     "clinicalHandoffFinalized": "Înmânare clinică finalizată",
     "visitCompletedSafely": "Vizita s-a încheiat în siguranță",

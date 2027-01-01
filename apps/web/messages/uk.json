@@ -1305,6 +1305,11 @@
     "inHoursMinutes": "Через {hours} год {minutes} хв"
   },
   "encountersAppointmentId": {
+    "serviceKind": "{value, select, vaccination {Щеплення} lab {Аналіз} procedure {Процедура} prescription {Рецепт} other {{value}}}",
+    "serviceStatus": "{value, select, unresolved {Потрібна перевірка} charged {Додано до рахунку} no_charge {Без оплати} voided {Скасовано} other {{value}}}",
+    "dispensedProduct": "Рецепт за прийомом · препарат уже видано",
+    "productStock": "Товар · у наявності {qty}",
+    "stockUntracked": "Товар · облік залишків не ведеться",
     "offlineDraft": "Немає зв’язку. Зміни збережено лише на цьому пристрої.",
     "discardCharges": "Нарахування не збережено на сервері. Вийти й втратити зміни?",
     "finish": {
@@ -1435,7 +1440,7 @@
     "noChargeContinueHandoff": "Без оплати? Перейти до рекомендацій",
     "checkingVisit": "Перевіряємо прийом",
     "trulyExemptVisitUseTheDocumentedSOAP": "Дійсно виключений прийом? Використовуйте документований виключення SOAP у закритті прийому.",
-    "openVPMWillNotBillASuggestionAutomatically": "Запропоновані послуги не додаються до рахунку автоматично. Збережіть нарахування або вкажіть причину відсутності оплати.",
+    "openVPMWillNotBillASuggestionAutomatically": "OpenVPM не додає запропоновані послуги до рахунку автоматично. Збережіть нарахування або вкажіть причину відсутності оплати.",
     "visitCompletionProgress": "Прогрес у закритті прийому",
     "clinicalHandoffFinalized": "Рекомендації підписано",
     "visitCompletedSafely": "Прийом завершено безпечно",

@@ -1305,6 +1305,11 @@
     "inHoursMinutes": "En {hours} h y {minutes} min"
   },
   "encountersAppointmentId": {
+    "serviceKind": "{value, select, vaccination {Vacunación} lab {Análisis} procedure {Procedimiento} prescription {Receta} other {{value}}}",
+    "serviceStatus": "{value, select, unresolved {Por revisar} charged {Facturado} no_charge {Sin cargo} voided {Anulado} other {{value}}}",
+    "dispensedProduct": "Receta de la consulta · medicamento ya entregado",
+    "productStock": "Producto · existencias: {qty}",
+    "stockUntracked": "Producto · sin control de existencias",
     "offlineDraft": "Sin conexión. Los cambios solo están en este dispositivo.",
     "discardCharges": "Los cargos no se guardaron en el servidor. ¿Salir y perder los cambios?",
     "finish": {
@@ -1435,7 +1440,7 @@
     "noChargeContinueHandoff": "¿Sin cargo? Ir a indicaciones",
     "checkingVisit": "Visita de verificación",
     "trulyExemptVisitUseTheDocumentedSOAP": "¿Visualmente exento? Utilice la excepción documentada SOAP en el closeout Visit.",
-    "openVPMWillNotBillASuggestionAutomatically": "Las sugerencias no se facturan automáticamente. Guarda los cargos o justifica la consulta sin costo.",
+    "openVPMWillNotBillASuggestionAutomatically": "OpenVPM no factura automáticamente los servicios sugeridos. Guarda los cargos o justifica la consulta sin costo.",
     "visitCompletionProgress": "Progresos en la finalización de las visitas",
     "clinicalHandoffFinalized": "Finalización de la entrega clínica",
     "visitCompletedSafely": "Visita completada con seguridad",
