@@ -59,7 +59,7 @@ describe("visit completion next action", () => {
 
     expect(action).toMatchObject({
       target: "closeout",
-      title: "Complete checkout",
+      message: "pay",
     });
   });
 

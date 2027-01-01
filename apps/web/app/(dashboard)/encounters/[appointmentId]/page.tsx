@@ -175,15 +175,15 @@ function clinicalDraftFingerprint(fields: ClinicalDraftFields): string {
   ]);
 }
 
-const APPOINTMENT_STATUS_LABELS: Record<string, string> = {
-  scheduled: "Scheduled",
-  confirmed: "Confirmed",
-  checked_in: "Checked in",
-  in_exam: "In exam",
-  checked_out: "Checked out",
-  no_show: "No show",
-  cancelled: "Cancelled",
-};
+const APPOINTMENT_STATUS_LABELS = {
+  scheduled: "finish.st_scheduled",
+  confirmed: "finish.st_confirmed",
+  checked_in: "finish.st_checked_in",
+  in_exam: "finish.st_in_exam",
+  checked_out: "finish.st_checked_out",
+  no_show: "finish.st_no_show",
+  cancelled: "finish.st_cancelled",
+} as const;
 
 function canManageVisit(role?: string | null): boolean {
   return (
@@ -386,12 +386,12 @@ function PatientAssignmentPanel({
   );
 }
 
-function formatAppointmentTime(
+function formatAppointmentTime(visitLocale: string,
   value: Date | string,
   timeZone?: string | null,
 ): string {
   try {
-    return new Date(value).toLocaleString("en-US", {
+    return new Date(value).toLocaleString(visitLocale, {
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -400,7 +400,7 @@ function formatAppointmentTime(
       timeZone: timeZone ?? undefined,
     });
   } catch {
-    return new Date(value).toLocaleString("en-US", {
+    return new Date(value).toLocaleString(visitLocale, {
       weekday: "short",
       month: "short",
       day: "numeric",
@@ -428,10 +428,10 @@ function defaultPayLaterDueDate(timeZone?: string | null): string {
   return addDateInputDays(today, 30);
 }
 
-function formatClinicDate(value: string): string {
+function formatClinicDate(visitLocale: string, value: string): string {
   const [year, month, day] = value.split("-").map(Number);
   return new Date(Date.UTC(year!, month! - 1, day!)).toLocaleDateString(
-    "en-US",
+    visitLocale,
     {
       year: "numeric",
       month: "long",
@@ -453,6 +453,7 @@ function EncounterLoading() {
 
 export default function EncounterWorkspacePage() {
   const tr = useTranslations("encountersAppointmentId");
+  const visitLocale = useLocale();
   const params = useParams<{ appointmentId: string }>();
   const { data: session, status: sessionStatus } = useSession();
   const appointmentId = params.appointmentId;
@@ -597,8 +598,7 @@ export default function EncounterWorkspacePage() {
                 {appointment.patientName ?? tr("unassignedVisit")}
               </h1>
               <Badge variant="outline">
-                {APPOINTMENT_STATUS_LABELS[appointment.status] ??
-                  appointment.status}
+                {tr(APPOINTMENT_STATUS_LABELS[appointment.status])}
               </Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -610,14 +610,14 @@ export default function EncounterWorkspacePage() {
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <CalendarClock className="h-4 w-4" />
-                {formatAppointmentTime(
+                {formatAppointmentTime(visitLocale,
                   appointment.startTime,
                   taxConfigQuery.data?.timezone,
                 )}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <UserRound className="h-4 w-4" />
-                {providerDisplayName(appointment.doctorName)}
+                {providerDisplayName(appointment.doctorName, tr("finish.unassigned"))}
               </span>
               {appointment.locationName || appointment.roomName ? (
                 <span className="inline-flex items-center gap-1.5">
@@ -976,6 +976,7 @@ export default function EncounterWorkspacePage() {
             appointmentId={appointmentId}
             invoicesQuery={invoicesQuery}
             visitInvoices={visitInvoices}
+            closed={appointment.status === "checked_out"}
             canManage={
               canManageBilling(role) &&
               closeoutQuery.data?.closeout?.status !== "completed"
@@ -1004,8 +1005,7 @@ export default function EncounterWorkspacePage() {
             lock={getChargeCaptureLock({
               roleCanManageBilling: canManageBilling(role),
               appointmentStatus: appointment.status,
-              appointmentStatusLabel:
-                APPOINTMENT_STATUS_LABELS[appointment.status],
+              appointmentStatusLabel: tr(APPOINTMENT_STATUS_LABELS[appointment.status]),
               closeoutStatus: closeoutQuery.data?.closeout?.status,
             })}
             activeInvoice={
@@ -1105,19 +1105,19 @@ function VisitCompletionGuide({
                 : null;
   const actionLabel =
     action.target === "patient"
-      ? "Attach patient"
+      ? tr("attachPatient")
       : action.target === "soap"
-        ? "Write SOAP note"
+        ? tr("finish.soapButton")
         : action.target === "charge_capture"
-          ? "Capture charges"
+          ? tr("captureVisitCharges")
           : action.target === "reconciliation"
-            ? "Reconcile work"
+            ? tr("reconcileWork")
             : action.target === "closeout"
               ? handoffComplete
-                ? "Complete checkout"
-                : "Finish owner handoff"
+                ? tr("finish.closeButton")
+                : tr("finish.finishButton")
               : action.target === "complete"
-                ? "Back to schedule"
+                ? tr("backToSchedule")
                 : null;
 
   return (
@@ -1128,9 +1128,9 @@ function VisitCompletionGuide({
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">
               {tr("finishThisVisit")}
             </p>
-            <CardTitle className="mt-1">{action.title}</CardTitle>
+            <CardTitle className="mt-1">{tr(`finish.${action.message}`)}</CardTitle>
             <CardDescription className="mt-1 max-w-2xl">
-              {action.description}
+              {tr(`finish.${action.message}Info`)}
             </CardDescription>
           </div>
           {actionHref && actionLabel ? (
@@ -1298,6 +1298,7 @@ function VisitCloseout({
   soapPlan?: string;
 }) {
   const tr = useTranslations("encountersAppointmentId");
+  const visitLocale = useLocale();
   const utils = trpc.useUtils();
   const isOnline = useOnlineStatus();
   const [compactExpanded, setCompactExpanded] = useState(!compact);
@@ -1311,7 +1312,6 @@ function VisitCloseout({
   const assistantTr = useTranslations("floatingAssistant");
   const [assistantDocumentPending, setAssistantDocumentPending] = useState(false);
   useEffect(() => { const update = () => setAssistantDocumentPending(getAssistantDocumentPending()); update(); return subscribeAssistantDocumentPending(update); }, []);
-  const pdfLocale = useLocale();
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   useEffect(() => () => { if (pdfUrl) URL.revokeObjectURL(pdfUrl); }, [pdfUrl]);
   useEffect(() => { setPdfUrl(null); }, [appointmentId, closeout?.revision]);
@@ -1697,7 +1697,7 @@ function VisitCloseout({
 
   useUnsavedChangesGuard(
     closeoutNeedsLeaveGuard(),
-    "This closeout has changes that are not saved on the server. Leave and lose those changes?",
+    tr("finish.discardLocal"),
   );
 
   async function finalizeClinicalHandoff() {
@@ -1806,14 +1806,14 @@ function VisitCloseout({
       }
       const { ownerInstructionsPdf, loadRegularPdfFont } = await import("@/lib/pdf");
       const followUpDate = closeout?.followUpScheduledAt
-        ? new Date(closeout.followUpScheduledAt).toLocaleDateString(pdfLocale, {
+        ? new Date(closeout.followUpScheduledAt).toLocaleDateString(visitLocale, {
             year: "numeric",
             month: "long",
             day: "numeric",
             timeZone: data.practice.timezone ?? undefined,
           })
         : closeout?.followUpDisposition === "needed" && closeout.followUpDueDate
-          ? (pdfLocale === "uk" ? "До " : "Needed by ") + closeout.followUpDueDate
+          ? tr("finish.dueBy", { date: formatClinicDate(visitLocale, closeout.followUpDueDate) })
           : undefined;
       const instructions = closeout?.dischargeInstructions
         ? splitOwnerInstructions(closeout.dischargeInstructions)
@@ -1824,7 +1824,7 @@ function VisitCloseout({
         patientName: appointment.patientName ?? "Patient",
         species: appointment.patientSpecies ?? "",
         clientName: clientName || "Owner",
-        visitDate: formatAppointmentTime(
+        visitDate: formatAppointmentTime(visitLocale,
           appointment.startTime,
           data.practice.timezone,
         ),
@@ -1839,7 +1839,7 @@ function VisitCloseout({
         instructions,
         followUpDate,
         emergencyNotes: closeout?.warningSigns ?? undefined,
-      }, pdfLocale, await loadRegularPdfFont());
+      }, visitLocale, await loadRegularPdfFont());
       setPdfUrl(URL.createObjectURL(pdf.output("blob")));
     } catch {
       toast.error(tr("dischargeInstructionsCouldNotBeGenerated"));
@@ -1855,7 +1855,7 @@ function VisitCloseout({
     try {
       const { generateDischargeInstructions } = await import("@/lib/pdf");
       const followUpDate = amendment.followUpScheduledAt
-        ? new Date(amendment.followUpScheduledAt).toLocaleDateString("en-US", {
+        ? new Date(amendment.followUpScheduledAt).toLocaleDateString(visitLocale, {
             year: "numeric",
             month: "long",
             day: "numeric",
@@ -1863,7 +1863,7 @@ function VisitCloseout({
           })
         : amendment.followUpDisposition === "needed" &&
             amendment.followUpDueDate
-          ? `Needed by ${formatClinicDate(amendment.followUpDueDate)}`
+          ? tr("finish.dueBy", { date: formatClinicDate(visitLocale, amendment.followUpDueDate) })
           : undefined;
       const instructions = amendment.dischargeInstructions
         ? splitOwnerInstructions(amendment.dischargeInstructions)
@@ -1878,7 +1878,7 @@ function VisitCloseout({
         patientName: appointment.patientName ?? "Patient",
         species: appointment.patientSpecies ?? "",
         clientName: clientName || "Owner",
-        visitDate: formatAppointmentTime(
+        visitDate: formatAppointmentTime(visitLocale,
           appointment.startTime,
           data.practice.timezone,
         ),
@@ -1932,37 +1932,37 @@ function VisitCloseout({
     : !signedClinical
       ? [
           appointment.status !== "in_exam" && !amendingClinical
-            ? "Start the exam"
+            ? tr("finish.start")
             : null,
           data.soapDraft
-            ? "Finalize or discard the SOAP draft"
+            ? tr("finish.soapDraft")
             : data.linkedSoapCount === 0 && !documentationExceptionReason.trim()
-              ? "Link SOAP documentation or record an exception"
+              ? tr("finish.linkSoap")
               : null,
           !dischargeInstructions.trim() && !noInstructionsReason.trim()
-            ? "Prepare owner home-care instructions"
+            ? tr("finish.home")
             : null,
           !prescriptionDisposition
-            ? "Confirm prescription disposition"
+            ? tr("finish.rx")
             : data.activeMedications.length > 0 &&
                 prescriptionDisposition !== "prescribed"
-              ? "Include linked prescriptions in the handoff"
+              ? tr("finish.rxInclude")
               : data.activeMedications.length === 0 &&
                   prescriptionDisposition !== "not_needed"
-                ? "Confirm that no prescription is needed"
+                ? tr("noPrescriptionNeeded")
                 : null,
           !followUpDisposition
-            ? "Confirm follow-up disposition"
+            ? tr("finish.follow")
             : followUpDisposition === "scheduled" && !followUpAppointmentId
-              ? "Choose the scheduled follow-up"
+              ? tr("finish.followPick")
               : followUpDisposition === "needed" &&
                   (!followUpDueDate || !followUpAssignedTo)
-                ? "Set a due date and accountable follow-up owner"
+                ? [tr("finish.followDate"), tr("finish.followWho")].join(" ")
                 : null,
         ].filter((action): action is string => Boolean(action))
       : [
-          !chargeDisposition ? "Resolve billing disposition" : null,
-          !handoffMethod ? "Record the owner handoff method" : null,
+          !chargeDisposition ? tr("billingDisposition") : null,
+          !handoffMethod ? tr("ownerHandoff") : null,
         ].filter((action): action is string => Boolean(action));
 
   if (compact && !compactExpanded) {
@@ -2177,7 +2177,7 @@ function VisitCloseout({
                 <h3 className="font-medium">{tr("text1ClinicalHandoffFinalized")}</h3>
                 <p className="text-sm text-muted-foreground">
                   {tr("visitMedicationCount", { count: closeout?.medicationSnapshot.length ?? 0 })} ·{" "}
-                  {closeout?.followUpDisposition?.replace("_", " ")}
+                  {closeout?.followUpDisposition && tr(({none:"noFollowUpNeeded", needed:"neededNotScheduledYet", scheduled:"alreadyScheduled"} as const)[closeout.followUpDisposition])}
                 </p>
               </div>
               <Button variant="outline" size="sm" onClick={downloadDischarge}>
@@ -2198,7 +2198,7 @@ function VisitCloseout({
                 <dd className="mt-1">
                   {closeout?.clinicalFinalizerName ?? tr("unknownClinician")}
                   {closeout?.clinicalFinalizedAt
-                    ? ` · ${formatAppointmentTime(
+                    ? ` · ${formatAppointmentTime(visitLocale,
                         closeout.clinicalFinalizedAt,
                         data.practice.timezone,
                       )}`
@@ -2212,13 +2212,13 @@ function VisitCloseout({
                 <dd className="mt-1">
                   {closeout?.followUpDisposition === "scheduled" &&
                   closeout.followUpScheduledAt
-                    ? `Scheduled ${formatAppointmentTime(
+                    ? `${tr("finish.st_scheduled")} · ${formatAppointmentTime(visitLocale,
                         closeout.followUpScheduledAt,
                         data.practice.timezone,
                       )}`
                     : closeout?.followUpDisposition === "needed" &&
                         closeout.followUpDueDate
-                      ? tr("neededByAssignedTo", { value: String(formatClinicDate(closeout.followUpDueDate)), value2: String(closeout.followUpAssigneeName ?? "clinic team") })
+                      ? tr("neededByAssignedTo", { value: String(formatClinicDate(visitLocale, closeout.followUpDueDate)), value2: String(closeout.followUpAssigneeName ?? tr("clinicTeam")) })
                       : tr("noFollowUpNeeded")}
                 </dd>
               </div>
@@ -2310,9 +2310,9 @@ function VisitCloseout({
                       <p>
                         {tr("amendmentHistory", {
                           finalizer: amendment.clinicalFinalizerName,
-                          finalized: formatAppointmentTime(amendment.clinicalFinalizedAt, data.practice.timezone),
+                          finalized: formatAppointmentTime(visitLocale, amendment.clinicalFinalizedAt, data.practice.timezone),
                           editor: amendment.reopenedByName,
-                          reopened: formatAppointmentTime(amendment.reopenedAt, data.practice.timezone),
+                          reopened: formatAppointmentTime(visitLocale, amendment.reopenedAt, data.practice.timezone),
                         })}
                       </p>
                       <p className="whitespace-pre-wrap">
@@ -2341,13 +2341,13 @@ function VisitCloseout({
                         </span>
                         {amendment.followUpDisposition === "scheduled" &&
                         amendment.followUpScheduledAt
-                          ? formatAppointmentTime(
+                          ? formatAppointmentTime(visitLocale,
                               amendment.followUpScheduledAt,
                               data.practice.timezone,
                             )
                           : amendment.followUpDisposition === "needed" &&
                               amendment.followUpDueDate
-                            ? tr("neededByAssignedTo", { value: String(formatClinicDate(amendment.followUpDueDate)), value2: String(amendment.followUpAssigneeName ?? "clinic team") })
+                            ? tr("neededByAssignedTo", { value: String(formatClinicDate(visitLocale, amendment.followUpDueDate)), value2: String(amendment.followUpAssigneeName ?? tr("clinicTeam")) })
                             : tr("noneNeeded")}
                         {amendment.followUpNotes
                           ? ` · ${amendment.followUpNotes}`
@@ -2500,7 +2500,8 @@ function VisitCloseout({
               {tr("visitCompletedWithADurableCloseout")}
             </p>
             <p className="mt-1 text-muted-foreground">
-              {tr("billing2")} {closeout?.chargeDisposition?.replace("_", " ")} {tr("ownerHandoff2")} {closeout?.handoffMethod}
+              {closeout?.chargeDisposition && <span className="block">{tr("billing2")} · {tr(({paid: "finish.paid", accounts_receivable: "finish.later", no_charge: "finish.free"} as const)[closeout.chargeDisposition])}</span>}
+              {closeout?.handoffMethod && <span className="block">{tr("ownerHandoff2")} · {tr(({print: "finish.print", verbal: "finish.verbal", declined: "finish.declined"} as const)[closeout.handoffMethod])}</span>}
             </p>
           </div>
         ) : null}
@@ -2587,34 +2588,35 @@ type ClinicalCloseoutFormProps = {
 
 function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
   const tr = useTranslations("encountersAppointmentId");
+  const visitLocale = useLocale();
   const finalizationIssues = [
     props.soapDraft
-      ? "Finalize or discard the SOAP draft before signing clinical closeout."
+      ? tr("finish.soapDraft")
       : null,
     !props.dischargeInstructions.trim() && !props.noInstructionsReason.trim()
-      ? "Enter home-care instructions or a clinical reason why none are needed."
+      ? tr("finish.home")
       : null,
     !props.prescriptionDisposition
-      ? "Confirm the prescription disposition."
+      ? tr("finish.rx")
       : props.linkedMedicationCount > 0 &&
           props.prescriptionDisposition !== "prescribed"
-        ? "Linked visit prescriptions must be included in the handoff."
+        ? tr("finish.rxInclude")
         : props.linkedMedicationCount === 0 &&
             props.prescriptionDisposition !== "not_needed"
-          ? "No active visit prescription is linked."
+          ? tr("finish.rxMissing")
           : null,
     !props.followUpDisposition
-      ? "Choose a follow-up disposition."
+      ? tr("finish.follow")
       : props.followUpDisposition === "scheduled" &&
           !props.followUpAppointmentId
-        ? "Choose the scheduled follow-up appointment."
+        ? tr("finish.followPick")
         : props.followUpDisposition === "needed" && !props.followUpDueDate
-          ? "Set the date by which follow-up is needed."
+          ? tr("finish.followDate")
           : props.followUpDisposition === "needed" && !props.followUpAssignedTo
-            ? "Assign a staff member to own the follow-up."
+            ? tr("finish.followWho")
             : null,
     props.linkedSoapCount === 0 && !props.documentationExceptionReason.trim()
-      ? "Link a SOAP note or document why one is not required."
+      ? tr("finish.linkSoap")
       : null,
   ].filter((issue): issue is string => Boolean(issue));
   const canFinalizeNow =
@@ -2625,25 +2627,18 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
     finalizationIssues.length === 0 &&
     !props.isSaving;
   const saveStatus = !props.isOnline
-    ? "Offline — changes are only on this device until you reconnect."
+    ? tr("finish.offlineDraft")
     : props.saveState === "saving"
-      ? "Saving closeout draft to the server..."
+      ? tr("finish.savingDraft")
       : props.saveState === "saved"
-        ? `Saved to the server${
-            props.lastSavedAt
-              ? ` at ${props.lastSavedAt.toLocaleTimeString([], {
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}`
-              : ""
-          }.`
+        ? [tr("finish.savedDraft"), props.lastSavedAt?.toLocaleTimeString(visitLocale, { hour: "numeric", minute: "2-digit" })].filter(Boolean).join(" · ")
         : props.saveState === "error"
-          ? "Draft save failed. Your changes remain on this device; retry before leaving."
+          ? tr("finish.saveFailed")
           : props.saveState === "conflict"
-            ? "Another session changed this closeout. Your local version remains visible."
+            ? tr("finish.conflictDraft")
             : props.saveState === "unsaved"
-              ? "Changes have not reached the server yet."
-              : "Server draft recovery is ready.";
+              ? tr("finish.pendingDraft")
+              : tr("finish.restoreDraft");
   const diagnosisField = (
     <div>
       <label className="text-sm font-medium" htmlFor="closeout-diagnosis">
@@ -2878,7 +2873,7 @@ function ClinicalCloseoutForm(props: ClinicalCloseoutFormProps) {
             <option value="">{tr("choose")}</option>
             {props.followUpAppointments.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
-                {formatAppointmentTime(candidate.startTime, props.timeZone)}
+                {formatAppointmentTime(visitLocale, candidate.startTime, props.timeZone)}
               </option>
             ))}
           </select>
@@ -3107,6 +3102,7 @@ function FollowUpResolutionPanel({
   onResolve: () => void;
 }) {
   const tr = useTranslations("encountersAppointmentId");
+  const visitLocale = useLocale();
   const ready = Boolean(
     selectedResolution &&
     (selectedResolution === "scheduled"
@@ -3120,7 +3116,7 @@ function FollowUpResolutionPanel({
         <h3 className="font-medium">{tr("followUpObligation")}</h3>
         <p className="text-sm text-muted-foreground">
           {tr("followUpAssignment", {
-            date: dueDate ? formatClinicDate(dueDate) : tr("dateUnavailable"),
+            date: dueDate ? formatClinicDate(visitLocale, dueDate) : tr("dateUnavailable"),
             assignee: assigneeName ?? tr("clinicTeam"),
           })}
         </p>
@@ -3128,13 +3124,13 @@ function FollowUpResolutionPanel({
       {resolvedAt && resolution ? (
         <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
           <p className="font-medium">
-            {tr("resolvedAs")} {resolution.replace("_", " ")}
+            {tr("resolvedAs")} {tr(({scheduled:"followUpScheduled",completed:"followUpCompletedAnotherWay",not_needed:"clinicallyNoLongerNeeded"} as const)[resolution])}
           </p>
           <p className="mt-1 text-muted-foreground">
             {resolverName ?? tr("clinicStaff")} ·{" "}
-            {formatAppointmentTime(resolvedAt, timeZone)}
+            {formatAppointmentTime(visitLocale, resolvedAt, timeZone)}
             {resolutionScheduledAt
-              ? ` · Scheduled ${formatAppointmentTime(
+              ? ` · ${tr("finish.st_scheduled")} · ${formatAppointmentTime(visitLocale,
                   resolutionScheduledAt,
                   timeZone,
                 )}`
@@ -3191,7 +3187,7 @@ function FollowUpResolutionPanel({
                   <option value="">{tr("choose")}</option>
                   {followUpAppointments.map((appointment) => (
                     <option key={appointment.id} value={appointment.id}>
-                      {formatAppointmentTime(appointment.startTime, timeZone)}
+                      {formatAppointmentTime(visitLocale, appointment.startTime, timeZone)}
                     </option>
                   ))}
                 </select>
@@ -3461,6 +3457,7 @@ function OperationalCloseoutForm({
 }
 
 function EncounterInvoices({
+  closed,
   appointmentId,
   invoicesQuery,
   visitInvoices,
@@ -3468,6 +3465,7 @@ function EncounterInvoices({
 }: {
   appointmentId: string;
   invoicesQuery: InvoiceQueryState;
+  closed: boolean;
   visitInvoices: Array<{
     id: string;
     status: string;
@@ -3504,7 +3502,7 @@ function EncounterInvoices({
             icon={Receipt}
             title={tr("noActiveInvoiceForThisVisit")}
             description={
-              canManage
+              closed ? tr("finish.visitFree") : canManage
                 ? tr("addAllKnownServicesAndProductsIn")
                 : tr("anAdminOrFrontDeskTeammateCan")
             }
@@ -4114,7 +4112,7 @@ function ChargeCapture({
     chargeItemsFingerprint(items) !== lastSavedItemsFingerprintRef.current;
   useUnsavedChangesGuard(
     hasUnsavedCharges,
-    "Visit charges have not been saved on the server. Leave and lose these changes?",
+    tr("finish.discardLocal"),
   );
 
   function addCatalogItem(
@@ -4207,7 +4205,7 @@ function ChargeCapture({
       <CardContent>
         {lock ? (
           <div className="rounded-md border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-            {lock.message}
+            {tr(lock.reason === "role" ? "finish.readOnly" : lock.reason === "closed_out" ? "finish.closed" : "finish.during")}
           </div>
         ) : invoiceStateLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
