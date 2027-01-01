@@ -1239,6 +1239,7 @@
   },
   "encountersAppointmentId": {
     "finish": {
+      "dueBy": "Până la {date}",
       "done": "Consultație încheiată",
       "doneInfo": "Recomandările pentru proprietar și modalitatea de plată au fost înregistrate. Consultația este închisă.",
       "patient": "Selectați pacientul",

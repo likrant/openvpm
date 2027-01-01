@@ -1239,6 +1239,7 @@
   },
   "encountersAppointmentId": {
     "finish": {
+      "dueBy": "By {date}",
       "done": "Visit complete",
       "doneInfo": "Discharge instructions, billing and checkout have been recorded.",
       "patient": "Select a patient",

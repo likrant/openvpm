@@ -1731,7 +1731,7 @@ function VisitCloseout({
             timeZone: data.practice.timezone ?? undefined,
           })
         : closeout?.followUpDisposition === "needed" && closeout.followUpDueDate
-          ? `Needed by ${formatClinicDate(visitLocale, closeout.followUpDueDate)}`
+          ? tr("finish.dueBy", { date: formatClinicDate(visitLocale, closeout.followUpDueDate) })
           : undefined;
       const instructions = closeout?.dischargeInstructions
         ? splitOwnerInstructions(closeout.dischargeInstructions)
@@ -1788,7 +1788,7 @@ function VisitCloseout({
           })
         : amendment.followUpDisposition === "needed" &&
             amendment.followUpDueDate
-          ? `Needed by ${formatClinicDate(visitLocale, amendment.followUpDueDate)}`
+          ? tr("finish.dueBy", { date: formatClinicDate(visitLocale, amendment.followUpDueDate) })
           : undefined;
       const instructions = amendment.dischargeInstructions
         ? splitOwnerInstructions(amendment.dischargeInstructions)

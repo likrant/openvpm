@@ -1239,6 +1239,7 @@
   },
   "encountersAppointmentId": {
     "finish": {
+      "dueBy": "Antes del {date}",
       "done": "Consulta finalizada",
       "doneInfo": "Se registraron las indicaciones para el propietario y la forma de pago. La consulta está cerrada.",
       "patient": "Selecciona al paciente",
