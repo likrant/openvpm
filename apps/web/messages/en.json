@@ -1305,6 +1305,11 @@
     "inHoursMinutes": "In {hours}h {minutes}m"
   },
   "encountersAppointmentId": {
+    "serviceKind": "{value, select, vaccination {Vaccination} lab {Lab test} procedure {Procedure} prescription {Prescription} other {{value}}}",
+    "serviceStatus": "{value, select, unresolved {Needs review} charged {Billed} no_charge {No charge} voided {Voided} other {{value}}}",
+    "dispensedProduct": "Visit prescription · inventory already dispensed",
+    "productStock": "Product · {qty} in stock",
+    "stockUntracked": "Product · stock not tracked",
     "offlineDraft": "Offline — changes are only on this device until you reconnect.",
     "discardCharges": "Visit charges have not been saved on the server. Leave and lose these changes?",
     "finish": {
