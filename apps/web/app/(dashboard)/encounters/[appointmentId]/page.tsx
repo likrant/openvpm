@@ -59,6 +59,7 @@ import { tryCalculateInvoiceTaxTotals } from "@/lib/billing/invoice-tax";
 import { formatDateInputForTimeZone } from "@/lib/date-input";
 import { useUnsavedChangesGuard } from "@/lib/use-unsaved-changes-guard";
 import { useOnlineStatus } from "@/lib/use-online-status";
+import { PATIENT_SPECIES } from "@/lib/patients/species";
 import { isUserRole } from "@/lib/navigation";
 import { providerDisplayName } from "@/lib/provider-display-name";
 import {
@@ -224,6 +225,14 @@ function nextVisitAction(status: string, tr: ReturnType<typeof useTranslations<"
   return null;
 }
 
+function useSpeciesLabel() {
+  const species = useTranslations("species");
+  return (value?: string | null) => {
+    const key = PATIENT_SPECIES.find((item) => item === value?.toLowerCase());
+    return key ? species(key) : value;
+  };
+}
+
 function PatientAssignmentPanel({
   appointmentId,
   clientName,
@@ -232,6 +241,7 @@ function PatientAssignmentPanel({
   clientName: string;
 }) {
   const tr = useTranslations("encountersAppointmentId");
+  const speciesLabel = useSpeciesLabel();
   const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
   const [selectedPatient, setSelectedPatient] = useState<{
@@ -282,7 +292,7 @@ function PatientAssignmentPanel({
             <div>
               <p className="font-medium">{selectedPatient.name}</p>
               <p className="text-xs text-muted-foreground">
-                {[selectedPatient.species, selectedPatient.breed]
+                {[speciesLabel(selectedPatient.species), selectedPatient.breed]
                   .filter(Boolean)
                   .join(" · ") || tr("patientDetailsUnavailable")}
                 {selectedPatient.clientFirstName
@@ -363,7 +373,7 @@ function PatientAssignmentPanel({
                   <span>
                     <span className="font-medium">{patient.name}</span>
                     <span className="ml-2 text-xs text-muted-foreground">
-                      {[patient.species, patient.breed]
+                      {[speciesLabel(patient.species), patient.breed]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
@@ -451,6 +461,7 @@ function EncounterLoading() {
 export default function EncounterWorkspacePage() {
   const tr = useTranslations("encountersAppointmentId");
   const visitLocale = useLocale();
+  const speciesLabel = useSpeciesLabel();
   const params = useParams<{ appointmentId: string }>();
   const { data: session, status: sessionStatus } = useSession();
   const appointmentId = params.appointmentId;
@@ -725,7 +736,7 @@ export default function EncounterWorkspacePage() {
                       <div>
                         <p className="font-medium">{patient?.name}</p>
                         <p className="text-sm capitalize text-muted-foreground">
-                          {[patient?.species, patient?.breed]
+                          {[speciesLabel(patient?.species), patient?.breed]
                             .filter(Boolean)
                             .join(" · ") || tr("patientDetailsUnavailable")}
                         </p>
@@ -1116,7 +1127,7 @@ function VisitCompletionGuide({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              {tr("finishThisVisit")}
+              {completed ? tr("visitCloseout") : tr("finishThisVisit")}
             </p>
             <CardTitle className="mt-1">{tr(`finish.${action.message}`)}</CardTitle>
             <CardDescription className="mt-1 max-w-2xl">
@@ -1957,11 +1968,13 @@ function VisitCloseout({
             <CardTitle>
               {compact ? tr("finishFieldVisit") : tr("visitCloseout")}
             </CardTitle>
-            <CardDescription>
-              {compact
-                ? tr("resolveTheRemainingOwnerClinicalAndBilling")
-                : tr("finalizeClinicalInstructionsThenVerifyBillingAnd")}
-            </CardDescription>
+            {!isCompleted && (
+              <CardDescription>
+                {compact
+                  ? tr("resolveTheRemainingOwnerClinicalAndBilling")
+                  : tr("finalizeClinicalInstructionsThenVerifyBillingAnd")}
+              </CardDescription>
+            )}
           </div>
           <Badge variant={isCompleted ? "success" : "outline"}>
             {amendingClinical
@@ -3529,9 +3542,11 @@ function VisitWorkReconciliation({
     <Card id="visit-work-reconciliation" className="scroll-mt-4">
       <CardHeader>
         <CardTitle>{tr("performedWorkReconciliation")}</CardTitle>
-        <CardDescription>
-          {tr("everyVaccinationLabProcedureAndVisitPrescription")}
-        </CardDescription>
+        {canManage && (
+          <CardDescription>
+            {tr("everyVaccinationLabProcedureAndVisitPrescription")}
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent>
         {reconciliation.isLoading ? (
@@ -4111,11 +4126,13 @@ function ChargeCapture({
     <Card className="h-fit lg:sticky lg:top-4">
       <CardHeader>
         <CardTitle>{tr("chargeCapture")}</CardTitle>
-        <CardDescription>
-          {activeInvoiceIsDraft
-            ? tr("correctOrAddServicesAndProductsBefore")
-            : tr("addTheServicesAndProductsPerformedOr")}
-        </CardDescription>
+        {!lock && (
+          <CardDescription>
+            {activeInvoiceIsDraft
+              ? tr("correctOrAddServicesAndProductsBefore")
+              : tr("addTheServicesAndProductsPerformedOr")}
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent>
         {lock ? (
