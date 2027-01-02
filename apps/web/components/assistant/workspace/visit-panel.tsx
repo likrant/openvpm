@@ -1,7 +1,8 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
-import { useTranslations } from "next-intl";
+import { formatClinicalDate } from "@/lib/records/clinical-dates";
+import { useLocale, useTranslations } from "next-intl";
 import { skipToken } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 import { soapSectionText } from "@/lib/records/soap-content";
@@ -134,6 +135,7 @@ function HistoryMatches({
   const search = trpc.assistantPlanner.history.useMutation({ retry: false });
   const t = useTranslations("patientsPatientHistorySearch");
   const ui = useTranslations("floatingAssistant");
+  const locale = useLocale();
   const result = search.data;
   return (
     <section className="space-y-2 rounded-xl border p-3">
@@ -164,7 +166,7 @@ function HistoryMatches({
           {result.results.map((item) => (
             <article key={item.recordType + item.id} className="border-t py-2">
               <strong>
-                {item.occurredAt} · {item.title}
+                {formatClinicalDate(item.occurredAt, undefined, "—", locale)} · {item.title}
               </strong>
               <p className="whitespace-pre-wrap break-words">{item.summary}</p>
               <small>{item.authorName}</small>
