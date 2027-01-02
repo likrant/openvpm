@@ -20,6 +20,7 @@ export const kinds = [
   "soap.update",
   "prescription.create",
 ] as const;
+export const MAX_PLAN_CHANGES = 12;
 const quoteLimit = 500;
 const field = z
   .object({
@@ -82,7 +83,7 @@ function planContract<T extends z.ZodType>(source: T) {
             })
             .strict(),
         )
-        .max(12),
+        .max(MAX_PLAN_CHANGES),
     })
     .strict();
 }
