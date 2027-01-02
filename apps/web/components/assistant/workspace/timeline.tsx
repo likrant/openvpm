@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 import { ASSISTANT_FILE_TYPES } from "@/lib/assistant/proposal";
 import {
   anchor,
+  correctionOrder,
   changeSet,
   inlineTasks,
   fields,
@@ -72,6 +73,7 @@ function Diff({
   event: Conversation["timeline"][number];
 }) {
   const changes = changeSet.safeParse(event.payload).data?.changes ?? [];
+  const batch = correctionOrder(changes, data.cards);
   return (
     <>
       {changes.map((change, i) => {
@@ -120,6 +122,15 @@ function Diff({
           </div>
         );
       })}
+      {batch.length > 1 && batch.length === changes.length && (
+        <button
+          className={primary + " mt-3"}
+          disabled={m.busy}
+          onClick={() => m.amend(event.id, batch)}
+        >
+          {m.w("apply")} · {batch.length}
+        </button>
+      )}
     </>
   );
 }
@@ -157,6 +168,10 @@ export function Timeline({
       )}
       {events.map((e) => {
         const assistant = e.eventType === "plan.proposed";
+        const edits = assistant
+          ? changeSet.safeParse(e.payload).data?.changes.filter((c) => c.target)
+              .length
+          : 0;
         const actions = assistant
           ? data.cards.filter(
               (card) =>
@@ -220,8 +235,12 @@ export function Timeline({
                   done={actions.filter((a) => a.status === "completed").length}
                   count={actions.length}
                 />
-              ) : actions.length ? (
-                <p>{m.t("taskOverview", { count: actions.length })}</p>
+              ) : actions.length || edits ? (
+                <p>
+                  {m.t("taskOverview", {
+                    count: actions.length + (edits ?? 0),
+                  })}
+                </p>
               ) : longMessage ? (
                 <details>
                   <summary className="cursor-pointer">

@@ -115,7 +115,7 @@ export function useWorkspace(threadId: string) {
     setTarget(card);
     anchor("assistant-message");
   }
-  function amend(proposalId: string, index: number) {
+  function amend(proposalId: string, index: number | number[]) {
     const revision = query.data?.revision;
     if (revision)
       void run(() =>
