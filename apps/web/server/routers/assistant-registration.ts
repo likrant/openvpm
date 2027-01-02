@@ -49,12 +49,12 @@ export async function lookupClients(db: Database, practiceId: string, name: stri
   return rows;
 }
 
-export async function lookupPatients(db: Database, practiceId: string, name: string) {
-  if (!name.trim()) return [];
-  const pattern = patientSearchContainsPattern(name.trim());
+export async function lookupPatients(db: Database, practiceId: string, name: string, ownerId?: string) {
+  if (!name.trim() && !ownerId) return [];
+  const pattern = name.trim() ? patientSearchContainsPattern(name.trim()) : undefined;
   const rows = await db.select({ id: patients.id, name: patients.name, species: patients.species, breed: patients.breed, sex: patients.sex, dob: patients.dob, status: patients.status, clientId: patients.clientId, firstName: clients.firstName, lastName: clients.lastName })
     .from(patients).innerJoin(clients, and(eq(patients.clientId, clients.id), activeClient(practiceId)))
-    .where(and(activePatient(practiceId), sql`${patients.name} ilike ${pattern} escape '\\'`)).limit(26);
+    .where(and(activePatient(practiceId), ownerId ? eq(patients.clientId, ownerId) : undefined, pattern ? sql`${patients.name} ilike ${pattern} escape '\\'` : undefined)).limit(26);
   if (rows.length > 25) throw new TRPCError({ code: "BAD_REQUEST", message: "Too many matching patients. Search more specifically." });
   return rows;
 }
@@ -102,19 +102,24 @@ export const assistantRegistrationRouter = createRouter({
     return row ?? null;
   }),
   search: procedure.input(z.union([
-    z.object({ query: z.string().trim().min(2).max(128) }).strict(),
-    z.object({ queries: z.array(z.string().trim().min(2).max(128)).min(1).max(8) }).strict(),
+    z.object({ query: z.string().trim().min(2).max(128), ownerId: z.string().uuid().optional() }).strict(),
+    z.object({ ownerId: z.string().uuid().optional(), queries: z.array(z.string().trim().min(2).max(128)).min(1).max(8) }).strict(),
   ])).mutation(async ({ ctx, input }) => {
     const queries = "queries" in input ? input.queries : [input.query];
     const found = await Promise.all([...new Set(queries)].map(query => Promise.all([
-      lookupClients(ctx.db, ctx.practiceId, query, query),
-      lookupPatients(ctx.db, ctx.practiceId, query),
+      input.ownerId ? [] : lookupClients(ctx.db, ctx.practiceId, query, query),
+      lookupPatients(ctx.db, ctx.practiceId, query, input.ownerId),
     ])));
     const unique = <T extends { id: string }>(rows: T[]) =>
       [...new Map(rows.map(row => [row.id, row])).values()];
+    const matches = unique(found.flatMap(([, rows]) => rows));
+    const showOwnerPets = input.ownerId && !matches.length;
     return {
       clientMatches: unique(found.flatMap(([rows]) => rows)),
-      patientMatches: unique(found.flatMap(([, rows]) => rows)),
+      patientMatches: showOwnerPets
+        ? await lookupPatients(ctx.db, ctx.practiceId, "", input.ownerId)
+        : matches,
+      otherPets: !!showOwnerPets,
     };
   }),
   preview: procedure.input(registrationPlanSchema).mutation(async ({ ctx, input }) => {

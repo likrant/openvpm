@@ -269,6 +269,7 @@ export function chartReceipt(
     appointmentId: plan.appointmentId ?? null,
     title: plan.title,
     sourceDate: plan.sourceDate,
+    summary: plan.summary,
     signature: signature(plan),
     references: plan.findings
       .filter((f) => f.value)

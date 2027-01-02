@@ -97,7 +97,9 @@ export async function draftScribeNote(
       generateText({
         model: configuredModel(),
         output: Output.object({ schema: sourcedNote }),
-        system: SCRIBE_SYSTEM_PROMPT,
+        system: input.language
+          ? SCRIBE_SYSTEM_PROMPT + "\n" + noteLanguage(input.language)
+          : SCRIBE_SYSTEM_PROMPT,
         prompt: buildScribePrompt(input),
         maxOutputTokens: SCRIBE_MAX_OUTPUT_TOKENS,
         abortSignal,
@@ -117,6 +119,9 @@ export async function draftScribeNote(
             citations: evidence.filter(item => item.section === section).map(item => item.quote),
           })),
         abortSignal,
+        [],
+        undefined,
+        input.language,
       ),
   ).catch((error) => {
     if (error instanceof EvidenceConflict) throw new SoapDraftUnavailableError();

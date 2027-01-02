@@ -1,17 +1,18 @@
-import { Paperclip, Mic, Square, Send, FileText } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Fragment } from "react";
+import { TaskCard } from "./task-card";
+import { Sparkles, Paperclip, Mic, Square, Send, FileText } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import {
-  ASSISTANT_FILE_TYPES,
-  ASSISTANT_TEXT_MAX,
-} from "@/lib/assistant/proposal";
+import { ASSISTANT_FILE_TYPES } from "@/lib/assistant/proposal";
 import {
   anchor,
   changeSet,
+  inlineTasks,
   fields,
   type Attachment,
   type Conversation,
 } from "./model";
-import { useComposer, type Workspace } from "./use-workspace";
+import { useLatestMessage, useComposer, type Workspace } from "./use-workspace";
 import { primary, secondary, input, jump } from "./styles";
 
 function FilePreview({ file, m }: { file: Attachment; m: Workspace }) {
@@ -24,7 +25,7 @@ function FilePreview({ file, m }: { file: Attachment; m: Workspace }) {
     <div
       id={"file-" + file.id}
       tabIndex={-1}
-      className="my-2 rounded-lg border border-border bg-background p-2"
+      className="my-2 rounded-lg border border-border bg-background p-2 text-foreground"
     >
       <button
         className={jump}
@@ -121,73 +122,179 @@ function Diff({
   );
 }
 
-export function Timeline({ m, data }: { m: Workspace; data: Conversation }) {
+export function Timeline({
+  m,
+  data,
+  mobile,
+  locked,
+}: {
+  m: Workspace;
+  data: Conversation;
+  mobile: boolean;
+  locked: boolean;
+}) {
   const events = data.timeline.filter(
     (e) =>
       e.eventType === "message.received" || e.eventType === "plan.proposed",
   );
+  const list = useLatestMessage(mobile, events.at(-1)?.id);
+  const inline = mobile ? inlineTasks(events, data.cards) : undefined;
   return (
-    <div className="min-h-32 space-y-4 p-4 text-sm">
+    <div
+      ref={list}
+      className="min-h-32 space-y-3 py-3 lg:space-y-4 lg:p-4 text-sm"
+    >
       {!events.length && (
-        <p className="text-muted-foreground">{m.t("intro")}</p>
+        <div className="text-muted-foreground max-lg:mx-auto max-lg:mt-[15dvh] max-lg:max-w-64 max-lg:text-center">
+          <Sparkles className="mx-auto mb-4 size-14 rounded-2xl bg-primary/10 p-3 text-primary lg:hidden" />
+          <strong className="mb-2 block text-lg text-foreground lg:hidden">
+            {m.t("title")}
+          </strong>
+          {m.t("intro")}
+        </div>
       )}
       {events.map((e) => {
         const assistant = e.eventType === "plan.proposed";
+        const actions = assistant
+          ? data.cards.filter(
+              (card) =>
+                card.originEventId === e.parentEventId &&
+                !card.kind.endsWith(".find"),
+            )
+          : [];
+        const visitPlan =
+          actions.length > 0 &&
+          events.some(
+            (source) =>
+              source.id === e.parentEventId && source.inputType === "visit",
+          );
+        const patientId =
+          visitPlan && actions.find((a) => a.patientId)?.patientId;
+        const longMessage = !assistant && (e.content?.length ?? 0) > 400;
         return (
-          <article
-            id={"event-" + e.id}
-            tabIndex={-1}
-            key={e.id}
-            className={
-              "max-w-[95%] rounded-2xl p-3 [overflow-wrap:anywhere] " +
-              (assistant
-                ? "mr-auto rounded-tl-sm border border-border"
-                : "ml-auto rounded-tr-sm bg-primary/10")
-            }
-          >
-            <div className="mb-1 text-xs text-muted-foreground">
-              {assistant ? m.t("title") : m.w("you")} ·{" "}
-              {new Date(e.createdAt).toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-              {assistant && e.parentEventId && (
-                <button
-                  className={jump + " ml-2"}
-                  onClick={() => anchor("event-" + e.parentEventId)}
-                >
-                  {m.w("source")}
-                </button>
+          <Fragment key={e.id}>
+            <article
+              id={"event-" + e.id}
+              tabIndex={-1}
+              className={
+                "max-w-[95%] rounded-2xl p-3 [overflow-wrap:anywhere] " +
+                (assistant
+                  ? "mr-auto rounded-tl-sm border border-border bg-card"
+                  : "ml-auto rounded-tr-sm lg:bg-primary/10 max-lg:bg-primary max-lg:text-primary-foreground")
+              }
+            >
+              <div
+                className={
+                  "mb-1 text-xs " +
+                  (assistant ? "text-muted-foreground" : "opacity-80")
+                }
+              >
+                {assistant ? m.t("title") : m.w("you")} ·{" "}
+                {new Date(e.createdAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                {!mobile && assistant && e.parentEventId && (
+                  <button
+                    className={jump + " ml-2"}
+                    onClick={() => anchor("event-" + e.parentEventId)}
+                  >
+                    {m.w("source")}
+                  </button>
+                )}
+              </div>
+              {patientId ? (
+                <VisitHeading
+                  m={m}
+                  patientId={patientId}
+                  done={actions.filter((a) => a.status === "completed").length}
+                  count={actions.length}
+                />
+              ) : actions.length ? (
+                <p>{m.t("taskOverview", { count: actions.length })}</p>
+              ) : longMessage ? (
+                <details>
+                  <summary className="cursor-pointer">
+                    {e.content?.slice(0, 100)}…
+                  </summary>
+                  <p className="whitespace-pre-wrap">{e.content}</p>
+                </details>
+              ) : (
+                <p className="whitespace-pre-wrap">{e.content}</p>
               )}
-            </div>
-            <p className="whitespace-pre-wrap">{e.content}</p>
-            {m.files
-              .filter((f) => f.eventId === e.id)
-              .map((file) => (
-                <FilePreview key={file.id} file={file} m={m} />
-              ))}
-            {data.cards
-              .filter((c) =>
-                data.sources.some(
-                  (s) => s.eventId === e.id && s.taskId === c.id,
-                ),
-              )
-              .map((c) => (
-                <button
-                  key={c.id}
-                  className={jump + " mr-2 mt-1 text-left"}
-                  onClick={() => anchor("task-" + c.id)}
-                >
-                  ↗ {c.title}
-                </button>
-              ))}
-            {assistant && <Diff event={e} data={data} m={m} />}
-          </article>
+              {m.files
+                .filter((f) => f.eventId === e.id)
+                .map((file) => (
+                  <FilePreview key={file.id} file={file} m={m} />
+                ))}
+              {!mobile &&
+                data.cards
+                  .filter((c) =>
+                    data.sources.some(
+                      (s) => s.eventId === e.id && s.taskId === c.id,
+                    ),
+                  )
+                  .map((c) => (
+                    <button
+                      key={c.id}
+                      className={jump + " mr-2 mt-1 text-left"}
+                      onClick={() => anchor("task-" + c.id)}
+                    >
+                      ↗ {c.title}
+                    </button>
+                  ))}
+              {assistant && <Diff event={e} data={data} m={m} />}
+            </article>
+            {inline?.get(e.id)?.map((index) => {
+              const card = data.cards[index]!;
+              return (
+                <TaskCard
+                  key={card.id + card.revision}
+                  card={card}
+                  index={index}
+                  data={data}
+                  m={m}
+                  locked={locked}
+                  mobile
+                  compact={visitPlan}
+                />
+              );
+            })}
+          </Fragment>
         );
       })}
     </div>
   );
 }
+function VisitHeading({
+  patientId,
+  done,
+  count,
+  m,
+}: {
+  patientId: string;
+  done: number;
+  count: number;
+  m: Workspace;
+}) {
+  const { data } = trpc.patients.getById.useQuery({ id: patientId });
+  return (
+    <div className="space-y-1">
+      {data && (
+        <strong>
+          {data.name} · {data.clientFirstName} {data.clientLastName}
+        </strong>
+      )}
+      <p>{m.t("visitProgress", { done, count })}</p>
+      <progress
+        className="block h-1 w-full accent-primary"
+        value={done}
+        max={count}
+      />
+    </div>
+  );
+}
+
 export function Composer({
   m,
   c,
@@ -196,11 +303,84 @@ export function Composer({
   c: ReturnType<typeof useComposer>;
 }) {
   const { t } = m;
+  const schedule = useTranslations("schedule");
   return (
     <fieldset
       disabled={m.busy}
-      className="min-w-0 space-y-2 border-t border-border p-3 text-sm"
+      className="relative min-w-0 shrink-0 space-y-2 border-border text-sm lg:border-t lg:p-3 max-lg:rounded-2xl max-lg:border max-lg:bg-card max-lg:p-2 max-lg:shadow-sm max-lg:max-h-[44dvh] max-lg:overflow-y-auto"
     >
+      {c.pendingVisit && (
+        <div role="status" className="rounded-lg bg-primary/10 p-2">
+          {c.visitReady ? (
+            <div className="space-y-1">
+              <strong>{c.visitName}</strong>
+              {c.loadingVisits ? (
+                <p>{schedule("loadingSchedule")}</p>
+              ) : (
+                <>
+                  {!!c.options.length && (
+                    <select
+                      aria-label={schedule("appointment")}
+                      className={input}
+                      value={c.current?.id ?? ""}
+                      onChange={(e) => c.pick(e.target.value)}
+                    >
+                      <option value="">{t("regNotChosen")}</option>
+                      {c.options.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.startTime.toLocaleString()} · {v.doctorName} ·{" "}
+                          {schedule(`status.${v.status}`)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {c.current && (
+                    <button
+                      className={primary}
+                      onClick={c.processVisit}
+                      disabled={
+                        c.recorder.busy ||
+                        !c.visitName ||
+                        !!c.text.trim() ||
+                        !!c.files.length
+                      }
+                    >
+                      {t(
+                        c.current.status === "in_exam"
+                          ? "visitPlan"
+                          : c.current.status === "checked_in"
+                            ? "examBegin"
+                            : "examArrival",
+                      )}
+                    </button>
+                  )}
+                  {!c.current && <p>{t("chooseExam")}</p>}
+                  <div className="flex justify-between">
+                    <a
+                      className={jump}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href={"/schedule?assistantPatientId=" + c.patientId}
+                    >
+                      {schedule("newAppointment")}
+                    </a>
+                    <button className={jump} onClick={c.refreshVisits}>
+                      {m.w("check")}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            t(c.visitPrompt)
+          )}
+        </div>
+      )}
+      {c.canStage && (
+        <button className={jump} onClick={c.stageVisit}>
+          {t("visitStage")}
+        </button>
+      )}
       {m.target && (
         <div className="flex items-center justify-between gap-2">
           <span>
@@ -225,17 +405,20 @@ export function Composer({
       ))}
       <textarea
         id="assistant-message"
-        className={input + " resize-y"}
+        className={
+          input +
+          " resize-y max-lg:h-16 max-lg:resize-none max-lg:border-none max-lg:bg-transparent"
+        }
         rows={3}
         value={c.text}
-        maxLength={ASSISTANT_TEXT_MAX}
+        maxLength={c.limit}
         onChange={(e) => c.setText(e.target.value)}
         aria-label={t("placeholder")}
         placeholder={t("placeholder")}
       />
-      {c.text.length > ASSISTANT_TEXT_MAX && (
+      {c.text.length > c.limit && (
         <p role="alert">
-          {c.text.length} / {ASSISTANT_TEXT_MAX}
+          {c.text.length} / {c.limit}
         </p>
       )}
       {c.warning && <p role="alert">{c.warning}</p>}
@@ -252,9 +435,14 @@ export function Composer({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <label className={secondary + " cursor-pointer focus-within:ring-2"}>
+        <label
+          className={
+            secondary +
+            " max-lg:rounded-full max-lg:border-none cursor-pointer focus-within:ring-2"
+          }
+        >
           <Paperclip className="size-4" />
-          {t("attach")}
+          <span className="max-lg:sr-only">{t("attach")}</span>
           <input
             type="file"
             className="sr-only"
@@ -267,7 +455,7 @@ export function Composer({
           />
         </label>
         <select
-          className="max-w-40 rounded border bg-background p-2 text-sm"
+          className="min-w-0 max-w-40 rounded border bg-background p-2 text-sm max-lg:flex-1 max-lg:border-none max-lg:text-xs"
           aria-label={t("speechLanguage")}
           value={c.spokenLanguage}
           disabled={c.recorder.busy || !!c.recorder.failed}
@@ -281,7 +469,10 @@ export function Composer({
           ))}
         </select>
         <button
-          className={secondary}
+          className={
+            secondary +
+            " max-lg:rounded-full max-lg:border-none max-lg:bg-primary/10 max-lg:text-primary"
+          }
           aria-label={t(c.recording ? "stop" : "start")}
           disabled={!c.recording && (!c.canRecord || c.recorder.busy)}
           onClick={c.mic}
@@ -293,12 +484,12 @@ export function Composer({
           )}
         </button>
         <button
-          className={primary + " ml-auto"}
+          className={primary + " ml-auto max-lg:rounded-full"}
           onClick={c.send}
           disabled={c.disabled}
         >
           <Send className="size-4" />
-          {t("send")}
+          <span className="max-lg:sr-only">{t("send")}</span>
         </button>
       </div>
     </fieldset>

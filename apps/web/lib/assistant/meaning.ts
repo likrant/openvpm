@@ -1,4 +1,5 @@
 import { EvidenceConflict } from "./review-generation";
+import { transcriptLines } from "./plan";
 import { sourceSentences } from "./clinical-context";
 import { assistantModel } from "./model-policy";
 import { z } from "zod";
@@ -9,6 +10,8 @@ import {
   thinkingProviderOptions,
 } from "@/lib/agent/runner";
 import { modelUsageFromSdk } from "@/lib/ai/model-usage";
+import type { ScribeLanguage } from "@/lib/scribe/language";
+import { outputLanguageRules } from "./prompts/planning";
 import { meaningRules, ordinalRules, type ReviewKind } from "./prompts/meaning";
 
 export const assessment = z
@@ -79,19 +82,32 @@ export async function auditMeaning(
   signal = AbortSignal.timeout(30000),
   files: readonly Original[] = [],
   context?: Readonly<Record<string, unknown>>,
+  language?: ScribeLanguage,
 ) {
-  const lines = sourceSentences(source);
+  const lines =
+    kind === "tasks"
+      ? transcriptLines(source).map((line) => line.text)
+      : sourceSentences(source);
+  const sources = [...lines, ...files.map((_, index) => ({ file: index + 1 }))];
   const numbered = (items: readonly unknown[]) =>
     items.map((value, i) => ({ position: i + 1, value }));
   const { output, usage } = await classify(
     report,
-    meaningRules(kind),
-    { kind, context, source: numbered(lines), candidates: numbered(candidates) },
+    language
+      ? `${meaningRules(kind)}
+Reject candidates whose generated text or reply violates this rule: ${outputLanguageRules(language)}`
+      : meaningRules(kind),
+    {
+      kind,
+      context,
+      source: numbered(sources),
+      candidates: numbered(candidates),
+    },
     signal,
     files,
   );
   return {
-    supported: supportedItems(output, candidates.length, lines.length),
+    supported: supportedItems(output, candidates.length, sources.length),
     usage,
   };
 }

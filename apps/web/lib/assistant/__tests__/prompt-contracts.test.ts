@@ -1,3 +1,4 @@
+import { SCRIBE_LANGUAGE_NAMES, SCRIBE_LANGUAGES } from "@/lib/scribe/language";
 import { planningPrompt, taskRules } from "../prompts/planning";
 import { meaningRules } from "../prompts/meaning";
 import { expect, it } from "vitest";
@@ -20,6 +21,12 @@ it("embeds complete validated responses and no hand-written JSON examples", () =
   }
   expect(assistantResponseSchema.safeParse({ ...actionExample, clinical: undefined }).success).toBe(false);
   expect(evidenceExample).toContain(JSON.stringify(sourcedNote.parse(sourcedExample)));
+});
+
+it.each(SCRIBE_LANGUAGES)("uses the selected interface language for both planning attempts (%s)", (language) => {
+  for (const retry of [false, true]) {
+    expect(planningPrompt(language, retry)).toContain(SCRIBE_LANGUAGE_NAMES[language]);
+  }
 });
 
 it("shares task semantics and distinguishes regeneration from initial planning", () => {

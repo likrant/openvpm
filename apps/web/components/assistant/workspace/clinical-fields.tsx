@@ -1,3 +1,4 @@
+import { changedSpan } from "./model";
 import { useTranslations } from "next-intl";
 import { isClinical, sections } from "@/lib/assistant/clinical";
 import type { Workspace } from "./use-workspace";
@@ -21,13 +22,14 @@ export function ClinicalFields({ m, r }: Props) {
         {m.w("visit")}
         <select
           className={input}
+          disabled={d.fixedVisit}
           value={d.appointmentId ?? ""}
           onChange={(e) => d.select(e.target.value)}
         >
           <option value="">{m.t("regNotChosen")}</option>
           {d.options?.map((v) => (
             <option key={v.id} value={v.id}>
-              {v.startTime.toLocaleString()} · {v.doctorName} · {v.id.slice(-8)}
+              {v.startTime.toLocaleString()} · {v.doctorName}
             </option>
           ))}
         </select>
@@ -87,8 +89,25 @@ export function ClinicalFields({ m, r }: Props) {
                 disabled={d.pending || !d.checked || !d.transcript.trim()}
                 onClick={d.propose}
               >
-                Scribe · {t("draft")}
+                Scribe · {d.correcting ? m.w("editNote") : t("draft")}
               </button>
+              {d.checked && d.correction && (
+                <div>
+                  {d.correction.question}
+                  {d.correction.changes.map(({ section, text }) => (
+                    <ChangedText
+                      key={section}
+                      before={d.note[section]}
+                      after={text}
+                    />
+                  ))}
+                  {!!d.correction.changes.length && (
+                    <button className={secondary} onClick={d.applyCorrection}>
+                      {m.t("applyEdit")}
+                    </button>
+                  )}
+                </div>
+              )}
               {d.checked && d.proposal && (
                 <div>
                   {sections.map((k) => (
@@ -106,6 +125,7 @@ export function ClinicalFields({ m, r }: Props) {
                   {t(k)}
                   <textarea
                     className={input}
+                    disabled={d.pending || !!d.correction?.changes.length}
                     value={d.note[k]}
                     onChange={(e) => d.change(k, e.target.value)}
                   />
@@ -117,6 +137,20 @@ export function ClinicalFields({ m, r }: Props) {
     </div>
   );
 }
+function ChangedText({ before, after }: { before: string; after: string }) {
+  const { prefix, removed, added, suffix } = changedSpan(before, after);
+  return (
+    <p className="whitespace-pre-wrap">
+      {prefix}
+      {removed && (
+        <del className="bg-destructive/10 text-destructive">{removed}</del>
+      )}
+      {removed && added && " "}
+      {added && <ins className="bg-primary/10 font-medium">{added}</ins>}
+      {suffix}
+    </p>
+  );
+}
 export function ClinicalPreview({ m, r }: Props) {
   const t = useTranslations("records"),
     p = r.preview;
@@ -126,8 +160,7 @@ export function ClinicalPreview({ m, r }: Props) {
   return (
     <div className="space-y-2 whitespace-pre-wrap break-words">
       <p>
-        {m.w("visit")} · {p.domain.visit?.start.toLocaleString()} ·{" "}
-        {c.appointmentId.slice(-8)}
+        {m.w("visit")} · {p.domain.visit?.start.toLocaleString()}
       </p>
       {c.kind === "prescription.create" ? (
         <>
@@ -164,10 +197,11 @@ export function ClinicalPreview({ m, r }: Props) {
           {sections.map((k) => (
             <div key={k}>
               <strong>{t(k)}</strong>
-              {info.previous?.[k] && info.previous[k] !== c[k] && (
-                <del className="block">{info.previous[k]}</del>
+              {info.previous?.[k] && info.previous[k] !== c[k] ? (
+                <ChangedText before={info.previous[k]} after={c[k]} />
+              ) : (
+                <p>{c[k] || "—"}</p>
               )}
-              <p>{c[k] || "—"}</p>
             </div>
           ))}
         </>

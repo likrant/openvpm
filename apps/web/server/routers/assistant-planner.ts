@@ -11,7 +11,8 @@ import {
 import { createRouter } from "../trpc";
 import { lockedThread } from "../assistant-workspace";
 import { applyPlanChange, decideTask } from "../assistant-plan-graph";
-import { ASSISTANT_TEXT_MAX } from "@/lib/assistant/proposal";
+import { SCRIBE_TRANSCRIPT_MAX_LENGTH } from "@/lib/scribe/policy";
+import { ASSISTANT_FILES_MAX, ASSISTANT_TEXT_MAX } from "@/lib/assistant/proposal";
 import {
   procedure,
   uuid,
@@ -193,10 +194,12 @@ export const assistantPlannerRouter = createRouter({
       z
         .object({
           threadId: uuid,
-          text: z.string().trim().max(ASSISTANT_TEXT_MAX),
-          mode: z.enum(["text", "file", "voice"]),
+          text: z.string().trim().max(SCRIBE_TRANSCRIPT_MAX_LENGTH),
+          expectedFiles: z.number().int().min(0).max(ASSISTANT_FILES_MAX).optional(),
+          mode: z.enum(["text", "file", "voice", "visit"]),
         })
-        .strict(),
+        .strict()
+        .refine(({ mode, text }) => mode === "visit" ? !!text : text.length <= ASSISTANT_TEXT_MAX),
     )
     .mutation(({ ctx, input }) =>
       lockedThread(ctx, input.threadId, async (db, t) => {
@@ -211,6 +214,7 @@ export const assistantPlannerRouter = createRouter({
             eventType: "message.received",
             sequence,
             inputType: input.mode,
+            payload: input.mode === "visit" ? { expectedFiles: input.expectedFiles ?? 0 } : undefined,
             content: input.text,
             expiresAt: t.expiresAt,
           })

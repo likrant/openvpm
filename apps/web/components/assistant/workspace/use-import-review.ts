@@ -8,7 +8,7 @@ import {
   isImportKind,
   type ImportCommand,
 } from "@/lib/assistant/import-command";
-import { fields, type Card } from "./model";
+import { fields, suggestions, type Card } from "./model";
 import type { Workspace } from "./use-workspace";
 
 type Finding = ImportCommand["plan"]["findings"][number];
@@ -31,24 +31,27 @@ export function useImportReview(
         s.artifactId,
     )?.artifactId ?? undefined;
   const file = m.files.find((f) => f.id === artifactId);
-  const [title, setTitle] = useState(card.title),
-    [sourceDate, setDate] = useState(""),
+  const draft = suggestions(card.input)?.document;
+  const [title, setTitle] = useState(draft?.title ?? card.title),
+    [summary, setSummary] = useState(draft?.summary ?? ""),
+    [sourceDate, setDate] = useState(draft?.sourceDate ?? ""),
     [uncertainty, setUncertainty] = useState("");
-  const [findings, setRows] = useState<Finding[]>(() =>
-    active
-      ? fields(card.input)
-          .filter((f) => f.file !== null)
-          .map((f) => ({
-            ...empty,
-            label: f.name,
-            value: lab ? "" : f.quote,
-            page: f.page,
-          }))
-      : [],
+  const [findings, setRows] = useState<Finding[]>(
+    () =>
+      draft?.findings ??
+      (active
+        ? fields(card.input)
+            .filter((f) => f.file !== null)
+            .map((f) => ({
+              ...empty,
+              label: f.name,
+              value: lab ? "" : f.quote,
+              page: f.page,
+            }))
+        : []),
   );
-  const [mode, setMode] = useState("undecided"),
-    [fileId, setFile] = useState(""),
-    [visit, setVisit] = useState("");
+  const [clinicVisit, setClinicVisit] = useState<string>();
+  const [visit, setVisit] = useState("");
   const visits = trpc.appointments.listByPatient.useQuery(
     enabled ? { patientId, limit: 100 } : skipToken,
   );
@@ -57,12 +60,8 @@ export function useImportReview(
       v.status === "in_exam" &&
       (!card.appointmentId || card.appointmentId === v.id),
   );
-  const originals = trpc.assistantDocuments.originals.useQuery(
-    enabled && mode === "reference" ? { patientId } : skipToken,
-  );
   const appointmentId = card.appointmentId || visit || undefined;
-  const selected = originals.data?.find((f) => f.id === fileId);
-
+  const clinic = !!appointmentId && appointmentId === clinicVisit;
   const parsed =
     enabled &&
     (!appointmentId || options?.some((v) => v.id === appointmentId)) &&
@@ -73,46 +72,50 @@ export function useImportReview(
             patientId,
             appointmentId,
             language,
+            ...(lab ? { labOrigin: clinic ? "clinic" : "external" } : {}),
             destination: lab ? "lab_results" : "medical_record",
             title,
             sourceDate,
+            summary: summary.trim() || undefined,
             findings,
             uncertainty,
           },
-          use:
-            mode === "reference"
-              ? { disposition: mode, fileId: selected?.id }
-              : { disposition: mode, artifactId },
+          use: artifactId
+            ? { disposition: "attach", artifactId }
+            : { disposition: "extract_only" },
         })
       : undefined;
   return {
     active,
     lab,
     file,
-    mode,
-    setMode,
-    fileId,
-    setFile,
-    selected,
-    originals: originals.data,
+    clinic,
+    chooseClinic: (value: boolean) =>
+      setClinicVisit(value ? appointmentId : undefined),
+    fixedVisit: !!card.appointmentId,
     options,
     visit: appointmentId ?? "",
-    setVisit,
+    setVisit: (id: string) => {
+      setClinicVisit(undefined);
+      setVisit(id);
+    },
     title,
     setTitle,
+    summary,
+    setSummary,
     sourceDate,
     setDate,
     uncertainty,
     setUncertainty,
     findings,
+    initialCount: draft?.findings.length ?? 0,
     change: (i: number, patch: Partial<Finding>) =>
       setRows(findings.map((row, j) => (i === j ? { ...row, ...patch } : row))),
     add: () => setRows([...findings, empty]),
     remove: (i: number) => setRows(findings.filter((_, j) => i !== j)),
     reset: () => {
+      setClinicVisit(undefined);
       setVisit("");
-      setFile("");
-      setMode("undecided");
     },
     command: parsed?.success ? parsed.data : undefined,
   };

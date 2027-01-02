@@ -13,7 +13,7 @@ export const noteEvidence = `- ${sourceRules}
 export const drugSpelling = `- Copy drug names, doses, and measurements exactly as spoken. If one is unclear, write "[confirm]" beside it.`;
 
 export const noteLanguage = (language: ScribeLanguage = "en") =>
-  `Write all note values in ${SCRIBE_LANGUAGE_NAMES[language]}, regardless of the transcript language. Preserve patient names, drug names, numbers and units as spoken.\n`;
+  `Write all note values in ${SCRIBE_LANGUAGE_NAMES[language]}, regardless of the transcript language. Translate every clinical sentence, including quoted observations and negative findings, into ${SCRIBE_LANGUAGE_NAMES[language]}. Never copy sentences in another language. Preserve patient names, drug names, numbers and units as spoken. Keep the section keys in English.\n`;
 export const evidenceExample =
   `\nReturn note and evidence. The note contains ${Object.keys(soapDraftSchema.shape).join(", ")}.` +
   `\nExample format only (never copy these clinical details):\n${JSON.stringify(sourcedNote.parse(sourcedExample))}\n`;

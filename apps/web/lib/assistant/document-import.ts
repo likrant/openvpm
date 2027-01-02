@@ -11,8 +11,10 @@ export const documentImportBaseSchema = z.object({
     size: z.number().int().positive().max(ASSISTANT_FILE_MAX),
   }).strict().optional(),
   language: z.enum(["en", "uk", "ro", "it", "es-419"]),
+  labOrigin: z.enum(["external", "clinic"]).optional(),
   destination: z.enum(["lab_results", "medical_record"]),
   title: z.string().trim().min(1).max(200),
+  summary: z.string().trim().max(600).optional(),
   sourceDate: z.string().trim().max(120),
   findings: z.array(z.object({
     label: z.string().trim().min(1).max(255),
@@ -24,11 +26,15 @@ export const documentImportBaseSchema = z.object({
   uncertainty: z.string().trim().max(3000),
 }).strict();
 export type DocumentImportPlan = z.infer<typeof documentImportBaseSchema>;
+// Only clinic work belongs in the visit billing queue. Keep the original tied to the visit.
+export function labAppointmentId(plan: DocumentImportPlan) {
+  return plan.destination === "lab_results" && plan.labOrigin === "clinic" ? plan.appointmentId : undefined;
+}
 export function hasDocumentValues(plan: DocumentImportPlan) {
   return plan.findings.some(f => f.value.trim().length > 0);
 }
 
-export const documentImportPlanSchema = documentImportBaseSchema.refine(plan => hasDocumentValues(plan) || plan.uncertainty, "Enter reviewed content.").refine(plan => plan.destination !== "lab_results" || plan.findings.every(f => !f.value || `${plan.title}: ${f.label}`.length <= 255), "A lab test name is too long.").refine(plan => documentChartText(plan).length <= 20000, "Document text is too long.");
+export const documentImportPlanSchema = documentImportBaseSchema.refine(plan => !plan.labOrigin || (plan.destination === "lab_results" && (plan.labOrigin === "external" || !!plan.appointmentId)), "Clinic results require a visit.").refine(plan => hasDocumentValues(plan) || plan.summary || plan.uncertainty, "Enter reviewed content.").refine(plan => plan.destination !== "lab_results" || plan.findings.every(f => !f.value || `${plan.title}: ${f.label}`.length <= 255), "A lab test name is too long.").refine(plan => documentChartText(plan).length <= 20000, "Document text is too long.");
 
 /** Preserve source text including reference ranges which are not numeric bounds. */
 export function documentChartText(plan: DocumentImportPlan): string {
@@ -42,6 +48,7 @@ export function documentChartText(plan: DocumentImportPlan): string {
   return [
     `${labels[0]}: ${plan.title}`,
     ...(plan.sourceDate ? [`${labels[1]}: ${plan.sourceDate}`] : []),
+    ...(plan.summary ? [plan.summary] : []),
     ...plan.findings.map(f => [f.label, f.value, f.unit, f.reference ? `${labels[2]}: ${f.reference}` : "", f.page ? `${labels[3]}: ${f.page}` : ""].filter(Boolean).join(" | ")),
     ...(plan.uncertainty ? [`${labels[4]}: ${plan.uncertainty}`] : []),
   ].join("\n");

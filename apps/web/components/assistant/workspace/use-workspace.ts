@@ -1,8 +1,17 @@
+import { skipToken } from "@tanstack/react-query";
 import { languageChoices } from "@/lib/assistant/spoken-language";
-import { useMemo, useCallback, useRef, useState } from "react";
+import {
+  useSyncExternalStore,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { trpc } from "@/lib/trpc";
+import { SCRIBE_TRANSCRIPT_MAX_LENGTH } from "@/lib/scribe/policy";
 import { bytesToBase64 } from "@/lib/scribe/audio";
 import { scribeLanguageForTag } from "@/lib/scribe/language";
 import {
@@ -187,10 +196,85 @@ export function useComposer(m: Workspace) {
     setWarning("");
     setFiles(next);
   }
+  const timeline = m.query.data?.timeline ?? [];
+  const planned = new Set(
+    timeline
+      .filter((e) => e.eventType === "plan.proposed")
+      .map((e) => e.parentEventId),
+  );
+  const pendingVisit = timeline.find(
+    (e) => e.inputType === "visit" && !planned.has(e.id),
+  );
+  const { clientId, patientId } = m.query.data?.defaults ?? {};
+  const canStage = !pendingVisit && !m.target;
+  const limit = canStage ? SCRIBE_TRANSCRIPT_MAX_LENGTH : ASSISTANT_TEXT_MAX;
+  const blocked = m.busy || recorder.busy || !!recorder.failed;
+  const patient = trpc.patients.getById.useQuery(
+    pendingVisit && patientId ? { id: patientId } : skipToken,
+  );
+  const visits = trpc.appointments.listByPatient.useQuery(
+    pendingVisit && patientId ? { patientId, limit: 100 } : skipToken,
+    { refetchOnWindowFocus: "always" },
+  );
+  const options =
+    visits.data?.filter((v) =>
+      ["scheduled", "confirmed", "checked_in", "in_exam"].includes(v.status),
+    ) ?? [];
+  const [picked, pick] = useState("");
+  const exams = options.filter((v) => v.status === "in_exam");
+  const current =
+    options.find((v) => v.id === picked) ??
+    (exams.length === 1 ? exams[0] : undefined);
+  const transition = trpc.appointments.updateStatus.useMutation();
+  const identity =
+    patient.data?.id === patientId && patient.data?.clientId === clientId
+      ? patient.data
+      : undefined;
+  const visitName =
+    identity &&
+    [
+      identity.name,
+      [identity.clientFirstName, identity.clientLastName].join(" "),
+    ].join(" · ");
+  function processVisit() {
+    if (
+      !pendingVisit ||
+      !patientId ||
+      !clientId ||
+      !identity ||
+      blocked ||
+      !current
+    )
+      return;
+    if (current.status !== "in_exam") {
+      const status = current.status === "checked_in" ? "in_exam" : "checked_in";
+      if (
+        !window.confirm(
+          [
+            visitName,
+            current.startTime.toLocaleString(),
+            m.t(status === "in_exam" ? "examBegin" : "examArrival"),
+          ].join("\n"),
+        )
+      )
+        return;
+      void m.run(async () => {
+        await transition.mutateAsync({ id: current.id, status });
+        await visits.refetch();
+      });
+      return;
+    }
+    void m.run(() =>
+      propose.mutateAsync({
+        threadId: m.threadId,
+        eventId: pendingVisit.id,
+        visitIdentity: { patientId, clientId, appointmentId: current.id },
+        language: scribeLanguageForTag(locale),
+      }),
+    );
+  }
   const disabled =
-    m.busy ||
-    recorder.busy ||
-    !!recorder.failed ||
+    blocked ||
     text.length > ASSISTANT_TEXT_MAX ||
     (!text.trim() && (!files.length || !!m.target));
   // Retain the same event for a retry of the same input after a failed upload.
@@ -199,15 +283,22 @@ export function useComposer(m: Workspace) {
     files: File[];
     eventId: string;
     target: Selection;
+    visit: boolean;
   } | null>(null);
-  function send() {
-    if (disabled) return;
+  function submit(visit: boolean) {
+    if (
+      visit
+        ? !canStage || blocked || !text.trim() || text.length > limit
+        : disabled
+    )
+      return;
     const { threadId, target } = m;
     void m.run(async () => {
       const selection = correctionTarget(m.query.data?.cards ?? [], target);
       const prev = retry.current;
       const eventId =
         prev &&
+        prev.visit === visit &&
         prev.text === text &&
         prev.files === files &&
         prev.target === target
@@ -216,10 +307,17 @@ export function useComposer(m: Workspace) {
               await receive.mutateAsync({
                 threadId,
                 text,
-                mode: voice ? "voice" : files.length ? "file" : "text",
+                expectedFiles: visit ? files.length : undefined,
+                mode: visit
+                  ? "visit"
+                  : voice
+                    ? "voice"
+                    : files.length
+                      ? "file"
+                      : "text",
               })
             ).id;
-      retry.current = { text, files, eventId, target };
+      retry.current = { text, files, eventId, target, visit };
       for (const [i, file] of files.entries()) {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const checksumSha256 = Array.from(
@@ -241,7 +339,14 @@ export function useComposer(m: Workspace) {
             bytes: bytesToBase64(bytes),
           });
       }
-      await propose.mutateAsync({ threadId, eventId, ...selection });
+      if (!visit)
+        await propose.mutateAsync({
+          threadId,
+          eventId,
+          language: scribeLanguageForTag(locale),
+          ...selection,
+          identifyingVisit: !!pendingVisit && !m.target,
+        });
       retry.current = null;
       setText("");
       setFiles([]);
@@ -264,7 +369,45 @@ export function useComposer(m: Workspace) {
     mic,
     add,
     remove: (i: number) => setFiles(files.filter((_, j) => i !== j)),
-    send,
+    send: () => submit(false),
     disabled,
+    limit,
+    stageVisit: () => submit(true),
+    visitName,
+    patientId,
+    options,
+    current,
+    pick,
+    loadingVisits: visits.isLoading || patient.isLoading,
+    refreshVisits: () => visits.refetch(),
+    processVisit,
+    visitReady: !!clientId && !!patientId,
+    visitPrompt: clientId ? ("visitPet" as const) : ("visitOwner" as const),
+    pendingVisit,
+    canStage: canStage && !!text.trim() && !blocked && text.length <= limit,
   };
+}
+
+const compact = "(width < 64rem)";
+function subscribeLayout(change: () => void) {
+  const media = window.matchMedia(compact);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+export function useMobileChat() {
+  return useSyncExternalStore<boolean | null>(
+    subscribeLayout,
+    () => window.matchMedia(compact).matches,
+    () => null,
+  );
+}
+
+export function useLatestMessage(mobile: boolean, lastId?: string) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = list.current?.parentElement;
+    if (mobile && viewport && lastId)
+      viewport.scrollTop = viewport.scrollHeight;
+  }, [mobile, lastId]);
+  return list;
 }

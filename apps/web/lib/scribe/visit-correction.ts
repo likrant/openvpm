@@ -95,6 +95,9 @@ export async function proposeVisitCorrection(
             }),
             value.changes,
             abortSignal,
+            [],
+            undefined,
+            input.language,
           )
         : null,
   );
@@ -139,7 +142,7 @@ export async function proposeOwnerSummary(
       }),
     (output) => ownerSummarySchema.parse(output),
     () => false,
-    async (value) => auditMeaning("summary", plan, [value], abortSignal),
+    async (value) => auditMeaning("summary", plan, [value], abortSignal, [], undefined, language),
   );
   options.onUsage?.(usage);
   return value;
