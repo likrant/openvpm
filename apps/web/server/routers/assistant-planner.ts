@@ -12,7 +12,10 @@ import { createRouter } from "../trpc";
 import { lockedThread } from "../assistant-workspace";
 import { applyPlanChange, decideTask } from "../assistant-plan-graph";
 import { SCRIBE_TRANSCRIPT_MAX_LENGTH } from "@/lib/scribe/policy";
-import { ASSISTANT_FILES_MAX, ASSISTANT_TEXT_MAX } from "@/lib/assistant/proposal";
+import {
+  ASSISTANT_FILES_MAX,
+  ASSISTANT_TEXT_MAX,
+} from "@/lib/assistant/proposal";
 import {
   procedure,
   uuid,
@@ -22,6 +25,7 @@ import {
   language,
 } from "./assistant-thread";
 import { treatmentPlanAuthoringEnabled } from "@/lib/treatment-plan-authoring/policy";
+import { MAX_PLAN_CHANGES } from "@/lib/assistant/plan";
 import { history } from "./assistant-history";
 import { propose } from "./assistant-proposal";
 
@@ -127,7 +131,7 @@ export const assistantPlannerRouter = createRouter({
             patientId: t.patientId,
             appointmentId: t.appointmentId,
           },
-          treatmentPlansEnabled:treatmentPlanAuthoringEnabled(),
+          treatmentPlansEnabled: treatmentPlanAuthoringEnabled(),
           timeline,
           operations,
           cards,
@@ -146,33 +150,50 @@ export const assistantPlannerRouter = createRouter({
         .object({
           threadId: uuid,
           proposalId: uuid,
-          index: z.number().int().nonnegative(),
+          index: z.union([
+            z.number().int().nonnegative(),
+            z
+              .array(z.number().int().nonnegative())
+              .min(2)
+              .max(MAX_PLAN_CHANGES),
+          ]),
           revision: z.number().int().positive(),
         })
         .strict(),
     )
     .mutation(({ ctx, input }) =>
       lockedThread(ctx, input.threadId, async (db, t) => {
-        const decision = await applyPlanChange(
-          db,
-          t,
-          input.proposalId,
-          input.index,
-          input.revision,
-        );
-        await db.insert(events).values({
-          practiceId: t.practiceId,
-          threadId: t.id,
-          actorType: "user",
-          actorId: ctx.user.id,
-          eventType: "task." + decision.action,
-          sequence: await nextSequence(db, t.id),
-          parentEventId: input.proposalId,
-          taskId: decision.taskId,
-          taskRevision: decision.taskRevision,
-          expiresAt: t.expiresAt,
-        });
-        return decision;
+        // A conflict on any draft rolls back the entire selection, including its audit events.
+        let current = t;
+        const indices = Array.isArray(input.index)
+          ? input.index
+          : [input.index];
+        if (input.revision !== t.revision) throw conflict();
+        const decisions = [];
+        for (const index of indices) {
+          const decision = await applyPlanChange(
+            db,
+            current,
+            input.proposalId,
+            index,
+            current.revision,
+          );
+          await db.insert(events).values({
+            practiceId: t.practiceId,
+            threadId: t.id,
+            actorType: "user",
+            actorId: ctx.user.id,
+            eventType: "task." + decision.action,
+            sequence: await nextSequence(db, t.id),
+            parentEventId: input.proposalId,
+            taskId: decision.taskId,
+            taskRevision: decision.taskRevision,
+            expiresAt: t.expiresAt,
+          });
+          current = { ...current, revision: decision.revision };
+          decisions.push(decision);
+        }
+        return decisions.at(-1)!;
       }),
     ),
   start: procedure
@@ -198,11 +219,18 @@ export const assistantPlannerRouter = createRouter({
         .object({
           threadId: uuid,
           text: z.string().trim().max(SCRIBE_TRANSCRIPT_MAX_LENGTH),
-          expectedFiles: z.number().int().min(0).max(ASSISTANT_FILES_MAX).optional(),
+          expectedFiles: z
+            .number()
+            .int()
+            .min(0)
+            .max(ASSISTANT_FILES_MAX)
+            .optional(),
           mode: z.enum(["text", "file", "voice", "visit"]),
         })
         .strict()
-        .refine(({ mode, text }) => mode === "visit" ? !!text : text.length <= ASSISTANT_TEXT_MAX),
+        .refine(({ mode, text }) =>
+          mode === "visit" ? !!text : text.length <= ASSISTANT_TEXT_MAX,
+        ),
     )
     .mutation(({ ctx, input }) =>
       lockedThread(ctx, input.threadId, async (db, t) => {
@@ -217,7 +245,10 @@ export const assistantPlannerRouter = createRouter({
             eventType: "message.received",
             sequence,
             inputType: input.mode,
-            payload: input.mode === "visit" ? { expectedFiles: input.expectedFiles ?? 0 } : undefined,
+            payload:
+              input.mode === "visit"
+                ? { expectedFiles: input.expectedFiles ?? 0 }
+                : undefined,
             content: input.text,
             expiresAt: t.expiresAt,
           })

@@ -201,3 +201,23 @@ export function inlineTasks(
   });
   return groups;
 }
+
+// A parent correction invalidates all descendants. Apply the most dependent
+// drafts first so their new evidence survives the subsequent invalidation.
+export function correctionOrder(
+  changes: z.infer<typeof changeSet>["changes"],
+  cards: Target[],
+) {
+  return changes
+    .flatMap((change, index) =>
+      change.action === "correct" &&
+      cards.some(
+        (c) =>
+          c.id === change.target?.id && c.revision === change.target.revision,
+      )
+        ? [{ index, affected: change.invalidated.length }]
+        : [],
+    )
+    .sort((a, b) => a.affected - b.affected)
+    .map((c) => c.index);
+}

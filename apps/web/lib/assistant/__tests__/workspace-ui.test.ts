@@ -7,6 +7,7 @@ import {
   cardState,
   canConfirm,
   correctionTarget,
+  correctionOrder,
   changeSet,
   type Conversation,
   type Card,
@@ -159,4 +160,13 @@ it("places tasks once under their reply and keeps the original correction order"
   expect(groups.get("answer")).toEqual([0, 2]);
   expect(groups.get("next")).toEqual([1]);
   expect(groups.has("question")).toBe(false);
+});
+
+it("orders grouped changes before invalidating their dependencies and ignores stale edits", () => {
+  const change = (target: Card, invalidated: string[]) => ({
+    ...example.changes[0]!, action: "correct" as const, target, invalidated,
+  });
+  const edits = [change(owner, [pet.id]), change(pet, [])];
+  expect(correctionOrder(edits, data.cards)).toEqual([1, 0]);
+  expect(correctionOrder(edits, [owner, { ...pet, revision: 2 }])).toEqual([0]);
 });
