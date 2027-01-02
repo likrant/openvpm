@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import {
+  replayCorrection,
   editableCards,
   reviewPlan,
   planFeedback,
@@ -136,4 +137,13 @@ it("limits group corrections to distinct selected editable drafts", () => {
   expect(()=>review(base)).toThrow();
   cards[1]!.status="completed";
   expect(()=>review({...target,target:2})).toThrow();
+});
+
+it("replays stored correction evidence only at its original transcript span", () => {
+  const review = (change: unknown) =>
+    reviewPlan({ reply: "", changes: [change] }, event, [first], [], first.id).changes[0]!;
+  const stored = review(target);
+  const replay = (text: string) => replayCorrection({ ...stored, target: 1 }, text);
+  expect(review(replay(event.text))).toEqual(stored);
+  expect(() => replay("Different text")).toThrow();
 });
