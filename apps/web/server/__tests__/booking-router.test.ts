@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  lockPractice: vi.fn(async () => true),
   rateLimit: vi.fn(async () => ({
     success: true,
     remaining: 4,
@@ -17,6 +18,10 @@ const mocks = vi.hoisted(() => ({
       windows: Array<{ start: Date; end: Date }>;
     }> => ({ configured: false, windows: [] }),
   ),
+}));
+
+vi.mock("@/lib/recovery-hold", () => ({
+  lockPracticeForExternalSideEffects: mocks.lockPractice,
 }));
 
 vi.mock("@/lib/rate-limit", () => ({
@@ -442,6 +447,17 @@ describe("public booking", () => {
     };
   }
 
+  it("stops before writes when a hold starts after the page lookup", async () => {
+    const { db, insert } = createDb({ selectResults: [[pageRow()]] });
+    mocks.lockPractice.mockResolvedValueOnce(false);
+    await expect(publicCaller(db).book(bookInput())).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(mocks.lockPractice).toHaveBeenCalledWith(db, PRACTICE_ID);
+    expect(insert).not.toHaveBeenCalled();
+    expect(mocks.dispatchWebhookEvent).not.toHaveBeenCalled();
+  });
+
   it("silently accepts honeypot submissions without touching the database", async () => {
     const { db, select, insert } = createDb();
     const result = await publicCaller(db).book(
@@ -531,6 +547,7 @@ describe("public booking", () => {
       subject: "New appointment request for Maple",
       status: "pending",
     });
+    expect(commValues!.content).toContain("(new client)");
     expect(mocks.dispatchWebhookEvent).toHaveBeenCalledWith(
       PRACTICE_ID,
       "appointment.created",
@@ -584,6 +601,10 @@ describe("public booking", () => {
       "Client-reported pre-visit history (unverified)",
     );
     expect(communication.content).toContain(String(appointment.notes));
+    // Anyone who knows a client's email can ask in their name.
+    expect(communication.content).toMatch(
+      /^Client: .+ \(matched by email, not signed in\)\n/,
+    );
     // Public intake is request context. It does not mutate the permanent
     // address or other demographics of an existing client.
     expect(updateSet).not.toHaveBeenCalled();
@@ -693,6 +714,28 @@ describe("public booking", () => {
     await expect(
       publicCaller(legacy.db).book(bookInput({ intake: { symptoms: "Old page" } })),
     ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("keeps a sender from adding lines to what staff read", async () => {
+    const { db, select, insert } = createDb();
+    const input = bookInput() as {
+      contact: Record<string, unknown>;
+      pet: Record<string, unknown>;
+    };
+    const forged = "Pat\nClient: Someone Else (signed in)";
+    for (const overrides of [
+      { contact: { ...input.contact, firstName: forged } },
+      { contact: { ...input.contact, lastName: forged } },
+      { contact: { ...input.contact, phone: "555\r\n0100" } },
+      { pet: { ...input.pet, name: "Milo\u2028x" } },
+      { pet: { ...input.pet, name: "Milo\u0085x" } },
+    ]) {
+      await expect(
+        publicCaller(db).book(bookInput(overrides)),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    expect(select).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it("rejects overlong intake before database work", async () => {

@@ -504,7 +504,7 @@ describe("clinical correction consumers", () => {
       "apps/web/app/(dashboard)/patients/[id]/page.tsx",
     );
     const encounterPage = readRepoFile(
-      "apps/web/app/(dashboard)/encounters/[appointmentId]/page.tsx",
+      "apps/web/components/encounters/encounter-workspace.tsx",
     );
     const backup = readRepoFile("apps/web/lib/backup/export.ts");
 

@@ -3,6 +3,7 @@ import { SUPPORTED_LANGUAGES } from "@/i18n/config";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  ownerInstructionsPdf,
   generateMedicalSummaryPdf,
   generateRabiesVaccinationCertificatePdf,
   generateVaccinationHistoryCertificatePdf,
@@ -10,9 +11,13 @@ import {
 
 describe("localized medical summaries", () => {
   it.each(SUPPORTED_LANGUAGES)("renders %s with an embedded Unicode font", (locale) => {
-    const fontBase64 = readFileSync("public/fonts/NotoSans-Regular.ttf").toString("base64");
+    const font = {
+      regular: readFileSync("public/fonts/NotoSans-Regular.ttf").toString("base64"),
+      bold: readFileSync("public/fonts/NotoSans-Bold.ttf").toString("base64"),
+      italic: readFileSync("public/fonts/NotoSans-Italic.ttf").toString("base64"),
+    };
     const doc = generateMedicalSummaryPdf({
-      locale, fontBase64, practiceName: "Клініка", patientName: "Луна",
+      locale, font, practiceName: "Клініка", patientName: "Луна",
       species: "Тварина", clientName: "Власник", allergies: [], problems: [],
       vaccinations: [], recentNotes: [], prescriptions: [],
     });
@@ -20,6 +25,8 @@ describe("localized medical summaries", () => {
     expect(summaryText(locale, "page", { page: 1, total: 3 })).toContain("3");
     expect(doc.output()).toContain("/FontFile2");
     expect(doc.output()).toContain("/Identity-H");
+    expect(readFileSync("lib/pdf.ts", "utf8")).toContain("NotoSans-Bold.ttf");
+    expect(readFileSync("lib/pdf.ts", "utf8")).toContain("NotoSans-Italic.ttf");
   });
 });
 
@@ -276,4 +283,16 @@ describe("staff vaccination certificate PDFs", () => {
     );
     expect(source).toContain("Certificate ID: ${data.certificateId}");
   });
+});
+
+it.each(["uk", "en"])("paginates reviewed discharge instructions in %s", locale => {
+  const font = readFileSync("public/fonts/NotoSans-Regular.ttf").toString("base64");
+  const pdf = ownerInstructionsPdf({
+    practiceName: "Example", patientName: "Луна", species: "cat", clientName: "Example",
+    visitDate: "2026-03-02", medications: [{ name: "Test", dosage: "5.2", frequency: "daily" }],
+    instructions: Array(100).fill("Перевірити через 4 дні. Review in 4 days."),
+    followUpNotes: "Internal staff only",
+  }, locale, font);
+  expect(pdf.getNumberOfPages()).toBeGreaterThan(2);
+  expect(pdf.output("arraybuffer").byteLength).toBeGreaterThan(10000);
 });

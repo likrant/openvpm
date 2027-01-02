@@ -1,6 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import {
+  activationProgress,
+  CLINIC_FUNNEL_DEFINITIONS,
+  formatFunnelRate as formatPct,
+  signupPaths,
+} from "@/lib/admin/funnel-summary";
 import { useState } from "react";
 import {
   ShieldAlert,
@@ -19,6 +25,7 @@ import { PageLoading } from "@/components/common/loading";
 import { SmsRecoveryConsole } from "@/components/admin/sms-recovery-console";
 import { ClinicPilotConsole } from "@/components/admin/clinic-pilot-console";
 import { PlatformActivityPanel } from "@/components/admin/platform-activity-panel";
+import { CommunityCheckinsPanel } from "@/components/admin/community-checkins-panel";
 import { SelfHostedInstancesPanel } from "@/components/admin/self-hosted-instances-panel";
 import { UsageBillingPanel } from "@/components/admin/usage-billing-panel";
 import { BUILD_SCENE_LABELS } from "@/lib/build/catalog";
@@ -62,10 +69,6 @@ function formatDate(d: Date | string | null, timeZone?: string | null) {
   } catch {
     return date.toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
   }
-}
-
-function formatPct(rate: number) {
-  return `${Math.round(rate * 100)}%`;
 }
 
 function formatAgeMinutes(minutes: number | null) {
@@ -345,6 +348,7 @@ export default function AdminPage() {
 
       <PlatformActivityPanel />
       <SelfHostedInstancesPanel />
+      <CommunityCheckinsPanel />
       <UsageBillingPanel />
 
       <ClinicPilotConsole practices={data.practices} />
@@ -766,7 +770,8 @@ export default function AdminPage() {
             <span className="text-sm">{tr("buildYourClinic")}</span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            {tr("visitorsWhoReachedEachSceneInThe")}
+            All visitors active in the last 30 days, including returning visitors.
+            Times show the median before continuing.
           </p>
           <div className="mt-4 space-y-1.5">
             {buildFunnel.scenes.map((step) => {
@@ -800,8 +805,8 @@ export default function AdminPage() {
             })}
           </div>
           <p className="mt-3 text-sm tabular-nums">
-            {buildFunnel.submitted} {tr("submittedTheCardStep")}{" "}
-            {buildFunnel.addedCard} {tr("addedACard")}
+            {buildFunnel.submitted} submitted the account form ·{" "}
+            {buildFunnel.addedCard} added a card
           </p>
         </div>
       ) : null}
@@ -914,7 +919,9 @@ export default function AdminPage() {
           <span className="text-sm">{tr("demoLeads")}</span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          {tr("peopleWhoPassedTheHostedDemoEmail")}
+          Historical demo contacts, most recent first. New demo visits are anonymous.
+          Follow-up stops when they create an account or when you pause them
+          here to reply personally.
         </p>
         {demoLeads ? (
           <div className="mt-4 overflow-x-auto rounded-md border border-border">
@@ -1484,34 +1491,14 @@ export default function AdminPage() {
         </div>
         {journey ? (
           <>
-            <div className="mt-3 grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
               {[
                 ["Visit", journey.totals.visitors, null],
                 ["Demo", journey.totals.demos, journey.totals.demoRate],
                 [
-                  "Plan started",
-                  journey.totals.signupProfileViewed,
-                  journey.totals.profileViewRate,
-                ],
-                [
-                  "Plan built",
-                  journey.totals.signupProfileCompleted,
-                  journey.totals.profileCompletionRate,
-                ],
-                [
-                  "Account form",
-                  journey.totals.signupAccountViewed,
-                  journey.totals.accountViewRate,
-                ],
-                [
-                  "Signup submitted",
-                  journey.totals.signupSubmitted,
-                  journey.totals.signupSubmitRate,
-                ],
-                [
                   "Registered",
                   journey.totals.registrations,
-                  journey.totals.signupSuccessRate,
+                  journey.totals.registrationRate,
                 ],
                 [
                   "Activated",
@@ -1543,6 +1530,18 @@ export default function AdminPage() {
               ))}
             </div>
 
+            <div className="mt-4 space-y-2 text-sm text-muted-foreground">
+              {signupPaths(journey.totals).map(([label, detail]) => (
+                <p key={label}>
+                  <strong className="text-foreground">{label}</strong> · {detail}
+                </p>
+              ))}
+              <p className="text-xs">
+                Each visitor counts once per step. A visitor can try both paths.
+                Search and AI assistant counts require a tagged first visit.
+                Registrations use saved clinic records even when tracking is blocked.
+              </p>
+            </div>
             <div className="mt-5 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 xl:grid-cols-6">
               <p>{tr("leftBeforeTrying7d")} {journey.totals.leftBeforeTrying}</p>
               <p>{tr("demoWithoutSignup7d")} {journey.totals.demoAbandoned}</p>
@@ -1610,7 +1609,11 @@ export default function AdminPage() {
               </table>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              {tr("anonymousFirstTouchIsCarriedAcrossOpenvpm")}
+              Anonymous first touch is carried across openvpm.com, demo, and
+              signup. Rates are visit-to-step for demo and registration, then
+              activation and payment method per registration, and positive payment
+              per collected method. Stalls require seven full days. An active trial with
+              a collected payment method is not treated as payment-abandoned.
               {journey.totals.historicalUnattributedRegistrations > 0
                 ? tr("historicalRegistrationSHaveNoCapturedJourney", { value: String(journey.totals.historicalUnattributedRegistrations) })
                 : ""}
@@ -1635,7 +1638,7 @@ export default function AdminPage() {
         </div>
         {funnel ? (
           <>
-            <div className="mt-3 grid gap-4 sm:grid-cols-3 xl:grid-cols-8">
+            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-8">
               <div>
                 <p className="text-sm text-muted-foreground">{tr("signups")}</p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
@@ -1715,8 +1718,7 @@ export default function AdminPage() {
               </div>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              {funnel.totals.signups - funnel.totals.reachedWorkspace} {tr("signupSNeverReachedTheirWorkspaceThey")}{" "}
-              {funnel.totals.reachedWorkspace - funnel.totals.activated} {tr("reachedItButHaveNotBookedA")}
+              {activationProgress(funnel)}
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
               <span className="font-medium text-foreground">
@@ -1733,7 +1735,7 @@ export default function AdminPage() {
               {funnel.signupArms.control.paymentMethodCollected} {tr("notInTheExperiment")} {funnel.signupArms.unassigned.signups}.
             </p>
             <p className="mt-3 text-xs text-muted-foreground">
-              {tr("reachedWorkspaceTheClinicUsedItsWorkspace")}
+              {CLINIC_FUNNEL_DEFINITIONS}
             </p>
 
             <div className="mt-4 rounded-lg border border-primary/15 bg-primary/5 p-4">

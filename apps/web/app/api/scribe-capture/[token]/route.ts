@@ -1,3 +1,4 @@
+import { SCRIBE_LANGUAGES } from "@/lib/scribe/language";
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, gt, isNull } from "drizzle-orm";
@@ -56,6 +57,7 @@ const bodySchema = z.union([
     .object({
       audio: z.string().min(1).max(SCRIBE_SEGMENT_MAX_BASE64_LENGTH),
       clientKey: z.string().uuid(),
+      language: z.enum(SCRIBE_LANGUAGES).optional(),
     })
     .strict(),
   z.object({ action: z.enum(["check", "finish"]) }).strict(),
@@ -162,7 +164,12 @@ export async function POST(
   }
 
   const raw = await readRequestBytesWithLimit(request, REQUEST_MAX_BYTES);
-  if (!raw.ok) return errorResponse("That recording is too large.", 413);
+  if (!raw.ok) {
+    // The phone sends a part again after a 503, and gives up after a 4xx.
+    return raw.reason === "too_large"
+      ? errorResponse("That recording is too large.", 413)
+      : errorResponse("Part of the recording didn't arrive whole.", 503);
+  }
   let body: z.infer<typeof bodySchema>;
   try {
     body = bodySchema.parse(JSON.parse(new TextDecoder().decode(raw.bytes)));
@@ -231,6 +238,7 @@ export async function POST(
         {
           appointmentId,
           clientKey: body.clientKey,
+          language: body.language,
           // One link is one recording, whatever the phone says.
           recordingKey: link.id,
           wav,

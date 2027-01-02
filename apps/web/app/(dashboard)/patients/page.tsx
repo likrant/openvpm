@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 
 import { useState } from "react";
+import { useVoiceCommand } from "@/lib/assistant/voice-handoff";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Search, Plus, PawPrint, GitMerge } from "lucide-react";
@@ -54,15 +55,21 @@ export default function PatientsPage() {
   const { data: session } = useSession();
   const [search, setSearch] = useState("");
   const [species, setSpecies] = useState<SpeciesFilter>("");
+  const [sexGroup, setSexGroup] = useState<"" | "male" | "female">("");
+  useVoiceCommand(["patient_search"], command => {
+    setSearch(command.query ?? ""); setSpecies(command.species ?? "");
+    setSexGroup(command.sex?.startsWith("male") ? "male" : command.sex?.startsWith("female") ? "female" : "");
+  });
   const trimmedSearch = search.trim();
   const hasSearch = trimmedSearch.length > 0;
-  const hasFilters = hasSearch || Boolean(species);
+  const hasFilters = hasSearch || Boolean(species) || Boolean(sexGroup);
   const canManagePatients = canManagePatientsRole(session?.user?.role);
   const canReviewDuplicates = session?.user?.role === "admin";
 
   const { data, isLoading, error } = trpc.patients.list.useQuery({
     search: hasSearch ? trimmedSearch : undefined,
     species: species || undefined,
+    sexGroup: sexGroup || undefined,
     limit: 25,
     offset: 0,
   });
@@ -121,6 +128,9 @@ export default function PatientsPage() {
               {opt.value ? speciesLabel(opt.value) : opt.label}
             </option>
           ))}
+        </select>
+        <select aria-label={tr("voiceSexFilter")} value={sexGroup} onChange={event => setSexGroup(event.target.value as typeof sexGroup)} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm sm:h-10 sm:w-auto">
+          <option value="">{tr("voiceAllSexes")}</option><option value="male">{tr("voiceMale")}</option><option value="female">{tr("voiceFemale")}</option>
         </select>
         {data && (
           <p className="text-sm text-muted-foreground sm:shrink-0">

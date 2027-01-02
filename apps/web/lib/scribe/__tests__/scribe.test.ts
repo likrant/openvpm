@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("ai", () => ({ generateText: mocks.generateText }));
+vi.mock("ai", () => ({ Output:{object:(o:unknown)=>o},generateText: mocks.generateText }));
 vi.mock("@/lib/agent/runner", () => ({
   configuredModel: mocks.configuredModel,
   configuredModelId: mocks.configuredModelId,
@@ -83,6 +83,12 @@ describe("scribe availability", () => {
 });
 
 describe("scribe drafting", () => {
+  it("uses an example that satisfies the response schema", async () => {
+    const { SOAP_DRAFT_EXAMPLE, soapDraftSchema, parseSoapDraft } = await import("@/lib/ai/soap-draft");
+    expect(soapDraftSchema.parse(SOAP_DRAFT_EXAMPLE)).toEqual(SOAP_DRAFT_EXAMPLE);
+    expect(parseSoapDraft(JSON.stringify(SOAP_DRAFT_EXAMPLE))).toEqual(SOAP_DRAFT_EXAMPLE);
+    expect(buildScribePrompt({ transcript: "Synthetic transcript" })).toContain(JSON.stringify(SOAP_DRAFT_EXAMPLE));
+  });
   it("builds a prompt from the transcript and the optional patient details", () => {
     const prompt = buildScribePrompt({
       transcript: "  Owner says Biscuit has been limping for two days.  ",
@@ -92,7 +98,7 @@ describe("scribe drafting", () => {
     expect(prompt).toContain("Name: Biscuit\n");
     expect(prompt).toContain("Species: Dog\n");
     expect(prompt).toContain(
-      '"""\nOwner says Biscuit has been limping for two days.\n"""',
+      '"""\n[1] Owner says Biscuit has been limping for two days.\n"""',
     );
 
     const bare = buildScribePrompt({ transcript: "Limping." });
@@ -141,9 +147,9 @@ describe("scribe drafting", () => {
 
   it("returns the parsed sections from the model response", async () => {
     mocks.generateText.mockResolvedValue({
-      text: '```json\n{"subjective":"Limping 2 days","objective":"","assessment":"","plan":"Rest"}\n```',
+      output: {"note":{"subjective":"Limping 2 days","objective":"","assessment":"","plan":"Rest"},"evidence":[{"section":"subjective","quote":1},{"section":"plan","quote":2}]},
     });
-    await expect(draftScribeNote({ transcript: "Limping." })).resolves.toEqual({
+    await expect(draftScribeNote({ transcript: "Limping 2 days. Rest." })).resolves.toEqual({
       subjective: "Limping 2 days",
       objective: "",
       assessment: "",
@@ -157,11 +163,60 @@ describe("scribe drafting", () => {
     );
   });
 
+  it("uses the interface language for generation and independent review", async () => {
+    const { auditMeaning } = await import("../../assistant/meaning");
+    const note = { subjective: "Кульгає", objective: "", assessment: "", plan: "" };
+    mocks.generateText.mockResolvedValue({
+      output: { note, evidence: [{ section: "subjective", quote: 1 }] },
+    });
+    await expect(draftScribeNote({ transcript: "Хромает.", language: "uk" })).resolves.toEqual(note);
+    expect(mocks.generateText).toHaveBeenCalledWith(
+      expect.objectContaining({ system: expect.stringContaining("Ukrainian") }),
+    );
+    expect(vi.mocked(auditMeaning).mock.calls.at(-1)?.at(-1)).toBe("uk");
+  });
+
+  it("regenerates once on bad citations and accounts for both attempts", async () => {
+    const note = { subjective: "Cough", objective: "", assessment: "", plan: "" };
+    const response = (quote: number) => ({
+      usage: { inputTokens: 10, outputTokens: 3 },
+      output: { note, evidence: [{ section: "subjective", quote }] },
+    });
+    const onUsage = vi.fn();
+    mocks.generateText.mockClear().mockResolvedValueOnce(response(9)).mockResolvedValueOnce(response(1));
+    await expect(draftScribeNote({ transcript: "Cough." }, { onUsage })).resolves.toEqual(note);
+    expect(mocks.generateText).toHaveBeenCalledTimes(2);
+    expect(onUsage).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 20, outputTokens: 6 }));
+    mocks.generateText.mockClear().mockResolvedValue(response(9));
+    await expect(draftScribeNote({ transcript: "Cough." })).rejects.toMatchObject({ name: "SoapDraftUnavailableError" });
+    expect(mocks.generateText).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not use a valid quote to bypass the semantic veto",async()=>{
+    const {auditMeaning}=await import("../../assistant/meaning");
+    const audit=vi.mocked(auditMeaning);
+    const note={subjective:"Fever",objective:"",assessment:"",plan:""};
+    mocks.generateText.mockResolvedValue({output:{note,evidence:[{section:"subjective",quote:1}]}});
+    const rejected={supported:[false],usage:{} as never};
+    audit.mockResolvedValueOnce(rejected).mockResolvedValueOnce(rejected);
+    await expect(draftScribeNote({transcript:"Kein Fieber."})).rejects.toThrow();
+  });
+
   it("fails clearly when the response has no usable note", async () => {
     mocks.generateText.mockResolvedValue({ text: "I cannot help with that." });
     await expect(
       draftScribeNote({ transcript: "Limping." }),
     ).rejects.toMatchObject({ name: "SoapDraftUnavailableError" });
+  });
+
+  it("rejects responses with missing or unexpected fields", async () => {
+    for (const text of [
+      '{"subjective":"Cough"}',
+      '{"subjective":"Cough","objective":"","assessment":"","plan":"","extra":"ignored"}',
+    ]) {
+      mocks.generateText.mockResolvedValue({ output:JSON.parse(text) });
+      await expect(draftScribeNote({ transcript: "Cough." })).rejects.toMatchObject({ name: "SoapDraftUnavailableError" });
+    }
   });
 
   it("formats a copyable note and leaves out empty sections", () => {
@@ -208,3 +263,5 @@ describe("scribe drafting", () => {
     expect(SCRIBE_TRANSCRIPT_MAX_LENGTH).toBe(60_000);
   });
 });
+
+vi.mock("@/lib/assistant/meaning",()=>({auditMeaning:vi.fn(async (_kind:string,_source:string,items:unknown[])=>({supported:items.map(()=>true),usage:{}}))}));

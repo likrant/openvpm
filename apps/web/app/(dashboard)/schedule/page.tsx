@@ -1,9 +1,12 @@
 "use client";
 
+import { reportAction } from "@/lib/assistant/action-progress";
 import { useLocale, useTranslations } from "next-intl";
 import { Suspense, useState, useRef, useEffect, useId, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
+import { OrdinalPicker } from "@/components/assistant/ordinal-picker";
+import { useVoiceCommand } from "@/lib/assistant/voice-handoff";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -21,6 +24,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { toast } from "sonner";
+import { isUuid } from "@/lib/compat/shared/validation";
 import { trpc } from "@/lib/trpc";
 import { FUNNEL_EVENTS } from "@/lib/funnel-analytics";
 import { trackFunnelEvent } from "@/lib/track-funnel-event";
@@ -66,6 +70,13 @@ import {
   layoutOverlaps,
   type OverlapPosition,
 } from "@/lib/scheduling/overlap-layout";
+import {
+  buildAppointmentMoveInput,
+  canRescheduleAppointment,
+  dropStartMinutes,
+  formatMinutesAsTimeInput,
+  snapStartMinutes,
+} from "@/lib/scheduling/calendar-drag";
 
 // --- Constants ---
 
@@ -421,21 +432,26 @@ function GridLines() {
   return <>{lines}</>;
 }
 
+const APPOINTMENT_DRAG_MIME = "application/x-openvpm-appointment";
+
 function AppointmentBlock({
   appointment,
   timeZone,
   onClick,
   position,
+  onDragChange,
 }: {
   appointment: Appointment;
   timeZone?: string | null;
   onClick: () => void;
   position?: OverlapPosition;
+  onDragChange?: (grabOffsetY: number | null) => void;
 }) {
   const locale = useLocale();
   const tr = useTranslations("schedule");
   const start = new Date(appointment.startTime);
   const end = new Date(appointment.endTime);
+  const draggable = Boolean(onDragChange && canRescheduleAppointment(appointment.status));
   const { top, height } = getAppointmentLayout(start, end, timeZone);
   const bgColor = getAppointmentColor(appointment);
   // Concurrent appointments split the column width; a lone appointment
@@ -447,7 +463,28 @@ function AppointmentBlock({
     <button
       type="button"
       onClick={onClick}
-      className="absolute rounded-md px-2 py-1 text-left text-xs overflow-hidden cursor-pointer transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1"
+      draggable={draggable}
+      onDragStart={
+        draggable
+          ? (event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              const offset = event.clientY - rect.top;
+              if (!Number.isFinite(offset) || offset < 0 || offset > rect.height) {
+                event.preventDefault();
+                return;
+              }
+              // Keep appointment identifiers out of the browser drag payload.
+              onDragChange?.(offset);
+              event.dataTransfer.setData(APPOINTMENT_DRAG_MIME, "move");
+              event.dataTransfer.effectAllowed = "move";
+            }
+          : undefined
+      }
+      onDragEnd={() => onDragChange?.(null)}
+      className={cn(
+        "absolute rounded-md px-2 py-1 text-left text-xs overflow-hidden transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1",
+        draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
+      )}
       style={{
         top,
         height,
@@ -479,6 +516,7 @@ function DayCalendar({
   nowTop,
   onSlotClick,
   onAppointmentClick,
+  onAppointmentMove,
 }: {
   appointments: Appointment[];
   timeZone?: string | null;
@@ -486,16 +524,62 @@ function DayCalendar({
   nowTop: number;
   onSlotClick?: (y: number) => void;
   onAppointmentClick: (appointment: Appointment) => void;
+  /** Called with the new start time (HH:MM, practice timezone) after a drag. */
+  onAppointmentMove?: (appointment: Appointment, startTime: string) => void;
 }) {
   const tr = useTranslations("schedule");
   // A real clinic day: one lane per doctor (plus a Team lane for
   // unassigned/tech work). With one provider or none it stays the single
   // clean column it always was.
+  const activeDrag = useRef<{ appointment: Appointment; grabOffsetY: number } | null>(null);
   const lanes = buildDayLanes(appointments, tr);
   const showLanes = lanes.length > 1;
 
   const laneColumn = (laneAppointments: Appointment[], key: string) => {
     const layout = buildOverlapLayout(laneAppointments);
+    // Only accept a drag started here, in the same lane. A refetch that
+    // replaces the appointment while dragging also cancels the move.
+    const laneDrag = (event: React.DragEvent<HTMLDivElement>) => {
+      const drag = activeDrag.current;
+      if (
+        !drag ||
+        !event.dataTransfer.types.includes(APPOINTMENT_DRAG_MIME) ||
+        !laneAppointments.includes(drag.appointment) ||
+        !canRescheduleAppointment(drag.appointment.status)
+      ) return null;
+      return drag;
+    };
+    const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+      const drag = laneDrag(event);
+      activeDrag.current = null;
+      if (!onAppointmentMove || !drag) return;
+      event.preventDefault();
+      const { appointment, grabOffsetY } = drag;
+      const start = new Date(appointment.startTime);
+      const end = new Date(appointment.endTime);
+      const rect = event.currentTarget.getBoundingClientRect();
+      const newStart = dropStartMinutes({
+        dropY: event.clientY - rect.top,
+        grabOffsetY,
+        hourHeight: HOUR_HEIGHT,
+        startHour: START_HOUR,
+        endHour: END_HOUR,
+        durationMinutes: appointmentDurationMinutes(start, end),
+      });
+      // Compare on the same snapped grid: an off-grid block dropped in place
+      // must not look like a move.
+      const currentStart = getZonedHourMinute(start, timeZone);
+      const currentSlot = snapStartMinutes(
+        currentStart.hour * 60 + currentStart.minute,
+        {
+          startHour: START_HOUR,
+          endHour: END_HOUR,
+          durationMinutes: appointmentDurationMinutes(start, end),
+        }
+      );
+      if (newStart === currentSlot) return;
+      onAppointmentMove(appointment, formatMinutesAsTimeInput(newStart));
+    };
     return (
       <div
         key={key}
@@ -510,6 +594,16 @@ function DayCalendar({
           const rect = e.currentTarget.getBoundingClientRect();
           onSlotClick(e.clientY - rect.top);
         }}
+        onDragOver={
+          onAppointmentMove
+            ? (event) => {
+                if (!laneDrag(event)) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+              }
+            : undefined
+        }
+        onDrop={onAppointmentMove ? handleDrop : undefined}
       >
         <GridLines />
 
@@ -530,6 +624,15 @@ function DayCalendar({
             timeZone={timeZone}
             onClick={() => onAppointmentClick(appt)}
             position={layout.get(appt.id)}
+            onDragChange={
+              onAppointmentMove
+                ? (grabOffsetY) => {
+                    activeDrag.current = grabOffsetY === null
+                      ? null
+                      : { appointment: appt, grabOffsetY };
+                  }
+                : undefined
+            }
           />
         ))}
       </div>
@@ -1223,7 +1326,7 @@ function AppointmentDetailPopover({
     disabledReason?: string;
   }[] = [];
   const current = appointment.status as AppointmentStatus;
-  const canMoveAppointment = current === "scheduled" || current === "confirmed";
+  const canMoveAppointment = canRescheduleAppointment(current);
   const doctorRequiredForAdvance =
     current === "scheduled" &&
     appointment.typeRequiresDoctor === 1 &&
@@ -1848,31 +1951,58 @@ function BookingForm({
   defaultDate,
   defaultTime,
   defaultLocationId,
+  firstVisit,
+  setupPatientId,
   defaultPatientSearch,
+  assistantPatientId,
   timeZone,
 }: {
   onClose: () => void;
   defaultDate: Date;
   defaultTime?: string;
   defaultLocationId?: string;
+  firstVisit: boolean;
+  setupPatientId?: string;
   defaultPatientSearch?: string;
+  assistantPatientId?: string;
   timeZone?: string | null;
 }) {
   const locale = useLocale();
   const timeSlots = useTimeSlots(locale);
   const tr = useTranslations("schedule");
+  const assistantTr = useTranslations("floatingAssistant");
+  const suggestedPatient = trpc.patients.getById.useQuery(
+    { id: assistantPatientId ?? "00000000-0000-4000-8000-000000000000" },
+    { enabled: Boolean(assistantPatientId), retry: false },
+  );
   const modalRef = useRef<HTMLDivElement>(null);
   const utils = trpc.useUtils();
 
   // Form state
   const [patientSearch, setPatientSearch] = useState(defaultPatientSearch ?? "");
-  const [selectedPatient, setSelectedPatient] = useState<{
+  // A name is only search text. Only the exact saved patient or an explicit
+  // choice in this form can supply the appointment's identity.
+  const [patientChoice, setSelectedPatient] = useState<{
     id: string;
     name: string;
     species: string | null;
     clientFirstName: string | null;
     clientLastName: string | null;
-  } | null>(null);
+  } | null>();
+  const handoff = trpc.patients.getById.useQuery(
+    { id: setupPatientId ?? "" },
+    { enabled: !!setupPatientId && patientChoice === undefined, retry: false },
+  );
+  // undefined = untouched, null = explicitly cleared. A late response must
+  // never overwrite a manual selection or reselect a cleared patient.
+  const useHandoff = !!setupPatientId && patientChoice === undefined;
+  const selectedPatient = useHandoff
+    ? !handoff.error && handoff.data?.id === setupPatientId &&
+      handoff.data.status === "active" && handoff.data.clientId
+      ? handoff.data
+      : null
+    : patientChoice;
+  const loadingPatient = useHandoff && handoff.isLoading;
   const [showPatientDropdown, setShowPatientDropdown] = useState(false);
   const [typeId, setTypeId] = useState("");
   const [doctorId, setDoctorId] = useState("");
@@ -1959,16 +2089,24 @@ function BookingForm({
     Boolean(locationsQuery.error) ||
     locationsMissing;
 
+  const actionToken = useSearchParams().get("assistantAction");
+  const alternatives = trpc.appointments.availableSlots.useQuery({
+    date, durationMinutes: duration, doctorId: doctorId || undefined,
+    roomId: roomId || undefined, locationId: locationId || undefined, stepMinutes: 15,
+  }, { enabled: !!assistantPatientId && !!date && !!locationId && !isRecurring, retry: false });
+  function finishFirstVisit() {
+    if (!firstVisit) return;
+    trackFunnelEvent(FUNNEL_EVENTS.firstVisitStepCompleted, { step: "appointment" });
+    // Don't reopen the same patient for a subsequent unrelated booking.
+    const url = new URL(window.location.href);
+    for (const key of ["setup", "patient", "patientId"]) url.searchParams.delete(key);
+    window.history.replaceState(null, "", url);
+  }
+
   const createAppointment = trpc.appointments.create.useMutation({
     onSuccess: (appointment) => {
-      if (
-        new URLSearchParams(window.location.search).get("setup") ===
-        "first-visit"
-      ) {
-        trackFunnelEvent(FUNNEL_EVENTS.firstVisitStepCompleted, {
-          step: "appointment",
-        });
-      }
+      reportAction(actionToken, appointment.patientId, "schedule", "saved");
+      finishFirstVisit();
       toast.success(tr("appointmentCreated"), {
         action: {
           label: tr("openVisit"),
@@ -1979,13 +2117,16 @@ function BookingForm({
       void utils.appointments.list.invalidate();
       onClose();
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      reportAction(actionToken, variables.patientId, "schedule", "failed");
+      if (assistantPatientId && err.data?.code === "CONFLICT") void alternatives.refetch();
       toast.error(err.message);
     },
   });
 
   const createRecurringAppointment = trpc.appointments.createRecurring.useMutation({
     onSuccess: (result) => {
+      if (result.created > 0) finishFirstVisit();
       toast.success(tr("recurringCreated", {
         created: result.created,
         skipped: result.skipped,
@@ -2004,6 +2145,9 @@ function BookingForm({
     hasValidDuration &&
     hasValidNotes &&
     hasRecurringPatient &&
+    (!assistantPatientId || Boolean(selectedPatient?.id)) &&
+    (!firstVisit || Boolean(selectedPatient?.id)) &&
+    !hasPatientSearch &&
     (!isRecurring ||
       (hasValidRecurrenceInterval && hasValidRecurrenceOccurrences)) &&
     !createAppointment.isPending &&
@@ -2149,7 +2293,15 @@ function BookingForm({
           {/* Patient search */}
           <div>
             <label htmlFor="new-appointment-patient" className="text-xs font-medium text-muted-foreground">{tr("patient")}</label>
-            {selectedPatient ? (
+            {!selectedPatient && assistantPatientId && <div className="mt-1 rounded border p-2 text-sm">
+              <p>{assistantTr("visitChoosePatient")}</p>
+              {suggestedPatient.isLoading && <p>{assistantTr("regLoading")}</p>}
+              {(suggestedPatient.error || (suggestedPatient.data && suggestedPatient.data.id !== assistantPatientId)) && <p role="alert">{assistantTr("contextPatientUnavailable")}</p>}
+              {suggestedPatient.data && suggestedPatient.data.id === assistantPatientId && <button type="button" className="mt-1 underline" onClick={() => { const p = suggestedPatient.data!; setSelectedPatient({ id: p.id, name: p.name, species: p.species, clientFirstName: p.clientFirstName, clientLastName: p.clientLastName }); setPatientSearch(""); }}>{assistantTr("regUsePatient")}: {suggestedPatient.data.name} · {[suggestedPatient.data.clientFirstName, suggestedPatient.data.clientLastName].filter(Boolean).join(" ")} · {suggestedPatient.data.species} {suggestedPatient.data.dob ?? ""} · {suggestedPatient.data.status === "active" ? assistantTr("regActive") : suggestedPatient.data.status === "inactive" ? assistantTr("regInactive") : assistantTr("regDeceased")}</button>}
+            </div>}
+            {loadingPatient ? (
+              <p role="status" className="text-sm">Loading patient…</p>
+            ) : selectedPatient ? (
               <div className="mt-1 flex items-center gap-2 rounded-md border border-input bg-muted/50 px-3 py-2 text-sm">
                 <output id="new-appointment-patient" className="flex-1">
                   {selectedPatient.name}
@@ -2178,6 +2330,7 @@ function BookingForm({
                   maxLength={APPOINTMENT_PATIENT_SEARCH_MAX_LENGTH}
                   aria-invalid={!canSearchPatients}
                   onChange={(e) => {
+                    setSelectedPatient(null);
                     setPatientSearch(e.target.value);
                     setShowPatientDropdown(true);
                   }}
@@ -2230,6 +2383,14 @@ function BookingForm({
                   </div>
                 )}
               </div>
+            )}
+            {!loadingPatient && !selectedPatient && (firstVisit || hasPatientSearch) && (
+              <p role="status" className="mt-1 text-xs text-muted-foreground">
+                {useHandoff ? "Couldn’t load the saved patient. " : ""}
+                {firstVisit
+                  ? "Select a patient and confirm the owner before booking."
+                  : "Choose a patient from the results or clear the search to book without one."}
+              </p>
             )}
             {clientName && (
               <p className="mt-1 text-xs text-muted-foreground">{tr("client")} {clientName}</p>
@@ -2361,6 +2522,27 @@ function BookingForm({
                 </option>
               ))}
             </select>
+            {assistantPatientId && !isRecurring && timeZone && <div className="mt-2 text-xs">
+              <p>{assistantTr("freeSlots")} · {timeZone}</p>
+              {alternatives.isFetching ? assistantTr("regLoading") : alternatives.error ?
+                <button type="button" onClick={() => void alternatives.refetch()}>{assistantTr("retry")}</button> :
+                <div className="flex max-h-24 flex-wrap gap-2 overflow-auto">
+                  {alternatives.data?.length === 0 && assistantTr("noSlots")}
+                  {(() => {
+                    const visible = (alternatives.data ?? []).map(slot => ({
+                      start: slot.start,
+                      value: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(slot.start)),
+                    })).filter(slot => timeSlots.some(t => t.value === slot.value));
+                    return <>
+                      <OrdinalPicker type="slot" key={JSON.stringify([date, duration, roomId, doctorId, locationId, selectedPatient?.id, visible])}
+                        labels={visible.map(slot => date + " · " + slot.value + " · " + timeZone)}
+                        choose={index => { const selected = visible[index]; if (selected) setStartTime(selected.value); }} />
+                      {visible.map(({ start, value }, i) => <button key={String(start)} type="button" className="underline"
+                        onClick={() => setStartTime(value)}>{i + 1}. {value}</button>)}
+                    </>;
+                  })()}
+                </div>}
+            </div>}
           </div>
 
           {/* Duration */}
@@ -2523,6 +2705,11 @@ function SchedulePageContent() {
   );
   const [view, setView] = useState<CalendarView>("day");
   const [doctorFilter, setDoctorFilter] = useState<string>("all");
+  useVoiceCommand(["schedule"], command => {
+    setCurrentDate(startOfCalendarDay(new Date()));
+    if (command.scheduleScope === "all" && userRole === "admin") setDoctorFilter("all");
+    else if (command.scheduleScope === "mine" && session?.user?.id) setDoctorFilter(session.user.id);
+  });
   const [locationFilter, setLocationFilter] = useState<string>("all");
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [showBookingForm, setShowBookingForm] = useState(false);
@@ -2532,7 +2719,12 @@ function SchedulePageContent() {
   const [bookingDefaultTime, setBookingDefaultTime] = useState<string | undefined>(undefined);
   const setupBookingOpened = useRef(false);
   const firstClinicDay = searchParams.get("setup") === "first-visit";
-  const requestedPatientSearch = searchParams.get("patient")?.trim() ?? "";
+  const requestedAssistantPatient = searchParams.get("assistantPatientId") ?? "";
+  const assistantPatientId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestedAssistantPatient) ? requestedAssistantPatient : undefined;
+  const assistantBookingOpened = useRef(false);
+  const patientId = firstClinicDay ? searchParams.get("patientId") : null;
+  const setupPatientId = patientId && isUuid(patientId) ? patientId : undefined;
+  const requestedPatientSearch = patientId ? "" : searchParams.get("patient")?.trim() ?? "";
   const setupPatientSearch = isAppointmentPatientSearchInputValid(
     requestedPatientSearch
   )
@@ -2706,6 +2898,20 @@ function SchedulePageContent() {
     rescheduleAppointment.mutate(input);
   };
 
+  // Drag-to-reschedule keeps the block's day, doctor, room and location and
+  // only changes its start time. Conflicts come back through the mutation's
+  // error toast, and the block stays where it was because nothing is
+  // optimistically moved.
+  const handleAppointmentMove = (appointment: Appointment, startTime: string) => {
+    rescheduleAppointment.mutate(
+      buildAppointmentMoveInput({
+        appointment,
+        startTime,
+        timeZone: calendarTimeZone,
+      })
+    );
+  };
+
   const handleCancelRecurringSeries = (seriesId: string) => {
     if (
       !window.confirm(
@@ -2738,6 +2944,14 @@ function SchedulePageContent() {
     setBookingDefaultTime(undefined);
     setShowBookingForm(true);
   }, [canUseScheduleInteractions, firstClinicDay]);
+
+  useEffect(() => {
+    if (!assistantPatientId || assistantBookingOpened.current || !canUseScheduleInteractions) return;
+    assistantBookingOpened.current = true;
+    setBookingDefaultDate(startOfCalendarDay(new Date()));
+    setBookingDefaultTime(undefined);
+    setShowBookingForm(true);
+  }, [assistantPatientId, canUseScheduleInteractions]);
 
   const goToday = () => setCurrentDate(startOfCalendarDay(new Date()));
   const goPrev = () =>
@@ -2906,6 +3120,7 @@ function SchedulePageContent() {
               className="h-11 w-full min-w-0 appearance-none rounded-md border border-input bg-background pl-8 pr-8 text-xs focus:outline-none focus:ring-2 focus:ring-ring sm:h-9 sm:w-auto"
             >
               <option value="all">{tr("allDoctors")}</option>
+              {doctorFilter !== "all" && doctorFilter === session?.user?.id && !doctors?.some(doc => doc.id === doctorFilter) && <option value={doctorFilter}>{session.user.name}</option>}
               {doctors?.map((doc) => (
                 <option key={doc.id} value={doc.id}>
                   {providerDisplayName(doc.name)}
@@ -3043,6 +3258,11 @@ function SchedulePageContent() {
               : undefined
           }
           onAppointmentClick={setSelectedAppointment}
+          onAppointmentMove={
+            canUseScheduleInteractions && !rescheduleAppointment.isPending
+              ? handleAppointmentMove
+              : undefined
+          }
         />
           )}
           </div>
@@ -3088,7 +3308,10 @@ function SchedulePageContent() {
                   ? scheduleLocations[0]!.id
                   : undefined
             }
+            firstVisit={firstClinicDay}
+            setupPatientId={setupPatientId}
             defaultPatientSearch={setupPatientSearch || undefined}
+            assistantPatientId={assistantPatientId}
             timeZone={verifiedCalendarSettings.timezone}
           />
         )}

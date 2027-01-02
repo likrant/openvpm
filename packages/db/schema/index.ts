@@ -53,5 +53,13 @@ export * from "./lab-report-intake";
 export * from "./offline-field-batches";
 export * from "./scribe-transcripts";
 export * from "./telemetry";
+export * from "./community-checkins";
 export * from "./forms";
 export * from "./preview-allotments";
+
+export * from "./assistant-registration";
+
+export * from './assistant-documents';
+
+export * from './assistant-chats';
+export * from "./assistant-workspace";

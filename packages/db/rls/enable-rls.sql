@@ -63,7 +63,9 @@ DO $$
 DECLARE
   t text;
   tbls text[] := array[
-    'offline_field_batches','scribe_recordings','scribe_transcript_segments','api_keys','appointment_types','appointment_waitlist','appointments','audit_log','booking_pages',
+    'assistant_threads','assistant_events','assistant_tasks','assistant_task_dependencies',
+    'assistant_artifacts','assistant_task_sources','assistant_operations',
+    'offline_field_batches','assistant_chats','assistant_document_drafts','assistant_registration_drafts','scribe_recordings','scribe_transcript_segments','api_keys','appointment_types','appointment_waitlist','appointments','audit_log','booking_pages',
     'capture_sessions','care_reminders','cases','client_contacts','clients','clinical_notes','clinical_record_corrections','communications','consent_forms','consent_receipt_capabilities','consent_requests','controlled_substance_log','dispense_charge_queue','email_suppressions',
     'external_lab_observations','external_lab_reports','form_submissions','form_uploads','forms','external_prescription_fills','external_prescriptions','files','financial_closes','historical_appointments','historical_documents','insurance_claims','inventory_stock_adjustments','insurance_policies','invoices','lab_report_receipts','lab_report_decisions','lab_result_events','lab_result_replacements','lab_results','legacy_financial_allocations','legacy_financial_documents','legacy_financial_line_items','legacy_financial_payments','location_messaging','messaging_registration_events','messaging_registrations','migration_runs',
     'locations','patient_merge_events','patients','payment_disputes','payment_processor_payouts','payment_processor_refunds','payment_processor_settlements','portal_sessions','practice_payment_accounts','preview_reservations','prescription_events','prescriptions','problem_list','procedures','products','purchase_orders',
@@ -123,6 +125,10 @@ GRANT EXECUTE ON FUNCTION public.finalize_consent_request(uuid,uuid,uuid,uuid,te
 REVOKE ALL ON FUNCTION public.transition_signed_consent_file_storage(uuid,uuid,text,text,integer,public.file_storage_status,public.file_storage_status,timestamptz,text,text)
   FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.transition_signed_consent_file_storage(uuid,uuid,text,text,integer,public.file_storage_status,public.file_storage_status,timestamptz,text,text)
+  TO openpims_app;
+REVOKE ALL ON FUNCTION public.record_legacy_signed_consent_file(uuid,uuid,uuid,text,integer,text,timestamptz,text,text)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_legacy_signed_consent_file(uuid,uuid,uuid,text,integer,text,timestamptz,text,text)
   TO openpims_app;
 REVOKE ALL ON FUNCTION public.delete_expired_consent_receipt_capabilities(timestamptz,integer)
   FROM PUBLIC;
@@ -690,6 +696,16 @@ REVOKE ALL ON telemetry_settings, telemetry_instances FROM openpims_app;
 GRANT SELECT, INSERT, UPDATE ON telemetry_settings TO openpims_app;
 GRANT SELECT, INSERT, UPDATE ON telemetry_instances TO openpims_app;
 
+-- Voluntary country check-ins are global. Withdrawal clears the answer in place.
+ALTER TABLE community_checkins ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS system_only ON community_checkins;
+CREATE POLICY system_only ON community_checkins
+  USING (app_rls_bypass())
+  WITH CHECK (app_rls_bypass());
+REVOKE ALL ON community_checkins FROM PUBLIC;
+REVOKE ALL ON community_checkins FROM openpims_app;
+GRANT SELECT, INSERT, UPDATE ON community_checkins TO openpims_app;
+
 -- 7) Auth-infra tables are NOT tenant-scoped (tokens are used pre-login; the
 --    NextAuth session/verification tables are unused under the JWT strategy). We
 --    don't put tenant RLS on them; instead we revoke the Supabase data-API roles
@@ -703,7 +719,7 @@ BEGIN
   FOREACH r IN ARRAY ARRAY['anon', 'authenticated'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format(
-        'REVOKE ALL ON auth_email_attempts, auth_email_delivery_events, auth_email_provider_identity_conflicts, auth_email_webhook_conflicts, auth_tokens, backup_runs, clinic_pilot_events, clinic_pilots, clinical_record_corrections, demo_accesses, dispense_charge_queue, file_object_replicas, file_storage_events, financial_closes, funnel_events, growth_lead_emails, growth_leads, inventory_stock_adjustments, lab_result_events, lab_result_replacements, messaging_registration_events, patient_allergies, patient_merge_events, payment_disputes, payment_processor_payouts, payment_processor_refunds, payment_processor_settlements, platform_email_identity, platform_email_identity_aliases, platform_email_preference_events, platform_email_preferences, practice_conversion_milestones, practice_nps_responses, prescription_events, recent_clinical_items, sessions, sms_delivery_event_history, sms_delivery_events, sms_provider_event_conflict_reviews, sms_provider_event_conflicts, sms_provider_event_resolutions, sms_provider_events, sms_send_attempt_events, sms_send_attempts, stripe_events, telemetry_instances, telemetry_settings, verification_tokens FROM %I', r
+        'REVOKE ALL ON auth_email_attempts, auth_email_delivery_events, auth_email_provider_identity_conflicts, auth_email_webhook_conflicts, auth_tokens, backup_runs, clinic_pilot_events, clinic_pilots, clinical_record_corrections, community_checkins, demo_accesses, dispense_charge_queue, file_object_replicas, file_storage_events, financial_closes, funnel_events, growth_lead_emails, growth_leads, inventory_stock_adjustments, lab_result_events, lab_result_replacements, messaging_registration_events, patient_allergies, patient_merge_events, payment_disputes, payment_processor_payouts, payment_processor_refunds, payment_processor_settlements, platform_email_identity, platform_email_identity_aliases, platform_email_preference_events, platform_email_preferences, practice_conversion_milestones, practice_nps_responses, prescription_events, recent_clinical_items, sessions, sms_delivery_event_history, sms_delivery_events, sms_provider_event_conflict_reviews, sms_provider_event_conflicts, sms_provider_event_resolutions, sms_provider_events, sms_send_attempt_events, sms_send_attempts, stripe_events, telemetry_instances, telemetry_settings, verification_tokens FROM %I', r
       );
       EXECUTE format(
         'REVOKE ALL ON FUNCTION public.validate_payment_processor_refund_tenant() FROM %I', r

@@ -29,6 +29,13 @@ import { apiKeysRouter } from "./api-keys";
 import { dosingRouter } from "./dosing";
 import { vitalsRouter } from "./vitals";
 import { agentRouter } from "./agent";
+import { assistantRouter } from "./assistant";
+import { assistantRegistrationRouter } from "./assistant-registration";
+import { assistantDocumentsRouter } from "./assistant-documents";
+import { assistantPlannerRouter } from "./assistant-planner";
+import { assistantActionsRouter } from "./assistant-actions";
+import { assistantArtifactsRouter } from "./assistant-artifacts";
+import { assistantChatsRouter } from "./assistant-chats";
 import { scribeRouter } from "./scribe";
 import { treatmentPlansRouter } from "./treatment-plans";
 import { wellnessRouter } from "./wellness";
@@ -76,6 +83,13 @@ export const appRouter = createRouter({
   dosing: dosingRouter,
   vitals: vitalsRouter,
   agent: agentRouter,
+  assistant: assistantRouter,
+  assistantRegistration: assistantRegistrationRouter,
+  assistantDocuments: assistantDocumentsRouter,
+  assistantChats: assistantChatsRouter,
+  assistantArtifacts: assistantArtifactsRouter,
+  assistantPlanner: assistantPlannerRouter,
+  assistantActions: assistantActionsRouter,
   scribe: scribeRouter,
   treatmentPlans: treatmentPlansRouter,
   wellness: wellnessRouter,

@@ -64,7 +64,7 @@ describe("patient history search UI", () => {
 
   it("provides responsive accessible filters, result states, counts, and paging", () => {
     for (const marker of [
-      'aria-label="Find in patient history"',
+      'aria-label="Search patient history"',
       "aria-pressed={selected}",
       "aria-pressed={state === value}",
       'aria-live="polite"',

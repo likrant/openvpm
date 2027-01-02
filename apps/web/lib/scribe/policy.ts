@@ -6,6 +6,8 @@ import type { ScribeLanguage } from "./language";
  * free of server-only imports so the page can use it.
  */
 
+export const SCRIBE_CORRECTION_MAX_LENGTH = 4_000;
+
 /** Room for a full 45-minute recording of fast conversation. */
 export const SCRIBE_TRANSCRIPT_MAX_LENGTH = 60_000;
 /** How much of the transcript so far is sent along with the next segment. */

@@ -6,6 +6,7 @@ import {
 } from "@/lib/agent/runner";
 import { modelUsageFromSdk, type ModelUsage } from "@/lib/ai/model-usage";
 import { SOAP_SECTION_MAX_LENGTH } from "@/lib/records/soap-content";
+import { z } from "zod";
 
 /**
  * One-shot AI draft of a SOAP visit note. Unlike ai.createSoapFromAI (the
@@ -24,12 +25,20 @@ Rules:
 - Where information is missing, write a short prompt for the clinician instead (for example "Owner reports: [add]").
 - Keep each section short, factual, and clinical.`;
 
-export interface SoapDraft {
-  subjective: string;
-  objective: string;
-  assessment: string;
-  plan: string;
-}
+/** The response contract, its TypeScript type and the prompt example share one schema. */
+export const soapDraftSchema = z.object({
+  subjective: z.string().max(SOAP_SECTION_MAX_LENGTH),
+  objective: z.string().max(SOAP_SECTION_MAX_LENGTH),
+  assessment: z.string().max(SOAP_SECTION_MAX_LENGTH),
+  plan: z.string().max(SOAP_SECTION_MAX_LENGTH),
+}).strict();
+export type SoapDraft = z.infer<typeof soapDraftSchema>;
+export const SOAP_DRAFT_EXAMPLE = {
+  subjective: "<reported history>",
+  objective: "<observed findings>",
+  assessment: "<clinician's assessment>",
+  plan: "<clinician's plan>",
+} satisfies SoapDraft;
 
 export interface SoapDraftContext {
   patient: {
@@ -175,12 +184,12 @@ export function parseSoapDraft(text: string): SoapDraft | null {
   }
 
   const record = parsed as Record<string, unknown>;
-  const draft: SoapDraft = {
-    subjective: draftSection(record.subjective),
-    objective: draftSection(record.objective),
-    assessment: draftSection(record.assessment),
-    plan: draftSection(record.plan),
-  };
+  const sections = Object.fromEntries(
+    Object.keys(soapDraftSchema.shape).map((key) => [key, draftSection(record[key])]),
+  );
+  const validated = soapDraftSchema.safeParse(sections);
+  if (!validated.success) return null;
+  const draft = validated.data;
 
   const hasContent = Object.values(draft).some((section) => section.length > 0);
   return hasContent ? draft : null;

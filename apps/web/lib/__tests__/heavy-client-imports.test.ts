@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const PDF_ACTION_PAGES = [
   "app/(dashboard)/billing/page.tsx",
   "app/(dashboard)/patients/[id]/page.tsx",
-  "app/(dashboard)/encounters/[appointmentId]/page.tsx",
+  "components/encounters/encounter-workspace.tsx",
   "app/(dashboard)/records/page.tsx",
   "app/(dashboard)/reports/page.tsx",
   "app/portal/[token]/pets/[petId]/page.tsx",

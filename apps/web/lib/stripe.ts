@@ -9,6 +9,7 @@ import {
 } from "@/lib/stripe-config";
 import { envFlagEnabled } from "@/lib/env-bool";
 import { CLOUD_MONTHLY_PRICE_USD, CLOUD_FIRST_MONTH_USD, type BillingCadence } from "@/lib/billing/catalog";
+import { FIRST_MONTH_OFFER } from "@/lib/billing/first-month-offer";
 import { subscriptionBillingAccount, subscriptionBillingEnv, type SubscriptionBillingAccount } from "@/lib/billing/stripe-accounts";
 import {
   supportsInvoiceCardCurrency,
@@ -59,8 +60,9 @@ async function verifyOpenvpmBillingAccount(client: Stripe): Promise<void> {
     if (!portalId || !process.env.STRIPE_OPENVPM_SUBSCRIPTION_WEBHOOK_SECRET?.trim()) {
       throw new Error("OpenVPM billing requires its webhook and customer portal configuration.");
     }
-    const actual = await client.accounts.retrieve(null);
-    if (!expected || actual.id !== expected) {
+    // Unsetting the id only stops new clinics from joining this account. The
+    // clinics already on it still need Checkout and the portal.
+    if (expected && (await client.accounts.retrieve(null)).id !== expected) {
       throw new Error("OpenVPM billing key does not match its configured Stripe account.");
     }
     const portal = await client.billingPortal.configurations.retrieve(portalId);
@@ -304,11 +306,13 @@ export function parseStripeCheckoutExternalId(
   externalId: string | null | undefined
 ): { sessionId: string; connectedAccountId?: string } | null {
   if (!externalId) return null;
-  const connect = externalId.match(/^stripe:connect:([^:]+):checkout:(.+)$/);
+  const connect = externalId.match(
+    /^stripe:connect:(acct_\w+):checkout:(cs_\w+)$/
+  );
   if (connect) {
     return { connectedAccountId: connect[1]!, sessionId: connect[2]! };
   }
-  const platform = externalId.match(/^stripe:checkout:(.+)$/);
+  const platform = externalId.match(/^stripe:checkout:(cs_\w+)$/);
   if (platform) {
     return { sessionId: platform[1]! };
   }
@@ -322,12 +326,19 @@ export function parseStripeCheckoutExternalId(
  */
 export async function refundStripeCheckoutPayment(data: {
   externalId: string | null | undefined;
+  /** The invoice the payment is recorded on. */
+  invoiceId: string;
   amountCents: number;
   /** Stable local refund identity, e.g. refund:payment:<payment UUID>. */
   idempotencyKey?: string;
 }): Promise<{ refundId: string } | null> {
   const parsed = parseStripeCheckoutExternalId(data.externalId);
-  if (!parsed) return null;
+  if (!parsed) {
+    if (data.externalId?.startsWith("stripe:")) {
+      throw new Error("Unreadable Stripe payment reference.");
+    }
+    return null;
+  }
   if (!stripe) {
     throw new Error("Stripe is not configured; cannot refund a card payment.");
   }
@@ -342,6 +353,11 @@ export async function refundStripeCheckoutPayment(data: {
         accountOptions
       )
     : await stripe.checkout.sessions.retrieve(parsed.sessionId);
+  // The reference is read from our own record, which a restored backup can
+  // bring in. Money only goes back for a payment Stripe took for this invoice.
+  if (session.metadata?.invoiceId !== data.invoiceId) {
+    throw new Error("Stripe Checkout session belongs to another invoice.");
+  }
   const paymentIntent =
     typeof session.payment_intent === "string"
       ? session.payment_intent
@@ -619,6 +635,8 @@ export function buildSubscriptionCheckoutSessionParams(data: {
     practiceId: data.practiceId,
     billingCadence,
     source: data.source ?? "settings",
+    // Read back from the subscription for the renewal notices and receipt.
+    ...(coupon ? { offer: FIRST_MONTH_OFFER } : {}),
   };
   return {
     mode: "subscription",

@@ -185,7 +185,7 @@ describe("billing invoice form UX", () => {
 });
 
 describe("billing invoice payment actions", () => {
-  const source = readEnglishSource("app/(dashboard)/billing/page.tsx", "utf8");
+  const source = readEnglishSource("app/(dashboard)/billing/page.tsx", "utf8") + readEnglishSource("components/billing/payment-section.tsx", "utf8");
 
   it("requires explicit versioned confirmation before converting an estimate", () => {
     expect(source).toContain('title="Convert estimate to invoice?"');
@@ -436,7 +436,7 @@ describe("billing invoice payment actions", () => {
 });
 
 describe("medication dispense billing queue", () => {
-  const source = readEnglishSource("app/(dashboard)/billing/page.tsx", "utf8");
+  const source = readEnglishSource("app/(dashboard)/billing/page.tsx", "utf8") + readEnglishSource("components/billing/payment-section.tsx", "utf8");
 
   it("shows every pending clinic-stock dispense with explicit outcomes", () => {
     expect(source).toContain("Unbilled medication dispenses");

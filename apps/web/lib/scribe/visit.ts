@@ -1,3 +1,4 @@
+import { auditVisitUsage } from "./visit-usage";
 import { TRPCError } from "@trpc/server";
 import { AgentNotConfiguredError } from "@/lib/agent";
 import { loadSoapChartContext } from "@/lib/ai/soap-chart-context";
@@ -22,6 +23,7 @@ import {
 } from "./policy";
 import {
   ScribeAudioUnsupportedError,
+  speechServerUrl,
   transcribeScribeSegment,
 } from "./transcribe";
 import {
@@ -68,8 +70,18 @@ const FINALIZED_MESSAGE =
 export async function requireOpenVisit(
   ctx: ScribeContext,
   appointmentId: string,
+  /**
+   * The chart's patient. Missing where a phone link already binds the visit,
+   * and from charts opened before an update.
+   */
+  patientId?: string,
 ): Promise<ScribeVisit> {
-  const visit = await findScribeVisit(ctx.db, ctx.practiceId, appointmentId);
+  const visit = await findScribeVisit(
+    ctx.db,
+    ctx.practiceId,
+    appointmentId,
+    patientId,
+  );
   if (!visit) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Visit not found." });
   }
@@ -233,7 +245,10 @@ export async function transcribeIntoVisit(
   ctx: ScribeContext,
   input: {
     appointmentId: string;
+    /** The chart's patient. Phone parts are bound by their link instead. */
+    patientId?: string;
     clientKey: string;
+    language?: ScribeLanguage;
     /** Names the recording this part belongs to. */
     recordingKey: string;
     wav: Uint8Array;
@@ -243,7 +258,11 @@ export async function transcribeIntoVisit(
     phoneLinkId?: string;
   },
 ): Promise<{ text: string }> {
-  const visit = await requireOpenVisit(ctx, input.appointmentId);
+  const visit = await requireOpenVisit(
+    ctx,
+    input.appointmentId,
+    input.patientId,
+  );
 
   const existing = await findSegmentByClientKey(
     ctx.db,
@@ -298,10 +317,11 @@ export async function transcribeIntoVisit(
     text = await transcribeScribeSegment(
       {
         wav: input.wav,
+        language: input.language,
         previousTail: transcript.slice(-SCRIBE_PREVIOUS_TAIL_LENGTH) || undefined,
         patientName: visit.patientName,
         species: visit.species,
-        vocabulary: await loadScribeVocabulary(ctx.db, ctx.practiceId),
+        vocabulary: speechServerUrl() ? await loadScribeVocabulary(ctx.db, ctx.practiceId) : undefined,
       },
       { onUsage: (usage) => (model = usage) },
     );
@@ -354,6 +374,7 @@ export async function transcribeIntoVisit(
     model,
   });
 
+  await auditVisitUsage(ctx, visit.id, "audio", model);
   return { text };
 }
 
@@ -366,9 +387,10 @@ export function scribeVisitPreviewKey(appointmentId: string): string {
 export async function draftVisitNote(
   ctx: ScribeContext,
   appointmentId: string,
+  patientId?: string,
   language?: ScribeLanguage,
 ): Promise<SoapDraft> {
-  const visit = await requireOpenVisit(ctx, appointmentId);
+  const visit = await requireOpenVisit(ctx, appointmentId, patientId);
   // The whole transcript, never a cut: a transcript stops taking new parts
   // once it reaches the limit, so it is at most one part over it.
   const transcript = joinSegments(
@@ -381,10 +403,11 @@ export async function draftVisitNote(
     });
   }
 
-  await assertMayCallProvider(ctx, {
+  const call = await assertMayCallProvider(ctx, {
     name: "scribe-draft",
     perMinute: DRAFT_RATE_LIMIT,
     message: "Too many drafts at once. Wait a minute and try again.",
+    includedDraftOf: visit.id,
     previewKey: scribeVisitPreviewKey(visit.id),
   });
 
@@ -410,11 +433,13 @@ export async function draftVisitNote(
       { onUsage: (usage) => (model = usage) },
     );
   } catch (error) {
+    await call.failed(error);
     throw providerError(error, "Could not draft the note. Try again.");
   }
 
   // A visit transcript only ever comes from Scribe recordings.
   await recordScribeDraftUsage(ctx, { fromRecording: true, model });
+  await auditVisitUsage(ctx, visit.id, "note", model);
   await recordScribeAudit(
     ctx,
     "drafted",

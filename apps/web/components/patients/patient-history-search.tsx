@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { AlertTriangle, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,23 +29,23 @@ type AppliedFilters = {
   toDate?: string;
 };
 
-const recordTypeLabels: Record<PatientHistoryRecordType, string> = {
-  soap_note: "SOAP",
-  chart_note: "Chart notes",
-  prescription: "Medications",
-  vaccination: "Vaccines",
-  lab_result: "Labs",
-  procedure: "Procedures",
-  problem: "Problems",
-  vital_sign: "Vitals",
-  allergy: "Allergies",
-};
+const recordTypeLabels = {
+  soap_note: "typeSoap",
+  chart_note: "typeChartNote",
+  prescription: "typePrescription",
+  vaccination: "typeVaccination",
+  lab_result: "typeLab",
+  procedure: "typeProcedure",
+  problem: "typeProblem",
+  vital_sign: "typeVital",
+  allergy: "typeAllergy",
+} as const satisfies Record<PatientHistoryRecordType, string>;
 
-const stateLabels: Record<PatientHistoryStateFilter, string> = {
-  all: "All records",
-  current: "Current",
-  corrected: "Corrected / retained",
-};
+const stateLabels = {
+  all: "stateAll",
+  current: "stateCurrent",
+  corrected: "stateCorrected",
+} as const satisfies Record<PatientHistoryStateFilter, string>;
 
 function statusLabel(value: string): string {
   return value.replaceAll("_", " ");
@@ -61,6 +61,7 @@ export function PatientHistorySearch({
   onSearchModeChange: (active: boolean) => void;
 }) {
   const tr = useTranslations("patientsPatientHistorySearch");
+  const locale = useLocale();
   const [panelOpen, setPanelOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [recordTypes, setRecordTypes] = useState<PatientHistoryRecordType[]>([
@@ -264,7 +265,7 @@ export function PatientHistorySearch({
                   )}
                   onClick={() => toggleRecordType(recordType)}
                 >
-                  {recordTypeLabels[recordType]}
+                  {tr(recordTypeLabels[recordType])}
                 </button>
               );
             })}
@@ -290,7 +291,7 @@ export function PatientHistorySearch({
                 )}
                 onClick={() => setState(value)}
               >
-                {stateLabels[value]}
+                {tr(stateLabels[value])}
               </button>
             ))}
           </div>
@@ -395,8 +396,8 @@ export function PatientHistorySearch({
                         <div>
                           <p className="font-medium">{item.title}</p>
                           <p className="text-xs text-muted-foreground">
-                            {recordTypeLabels[item.recordType]} ·{" "}
-                            {formatClinicalDate(item.occurredAt, timeZone)}
+                            {tr(recordTypeLabels[item.recordType])} ·{" "}
+                            {formatClinicalDate(item.occurredAt, timeZone, "--", locale)}
                             {item.authorLabel && item.authorName
                               ? ` · ${item.authorLabel} ${item.authorName}`
                               : ""}

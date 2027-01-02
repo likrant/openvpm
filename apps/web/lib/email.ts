@@ -6,26 +6,32 @@ import {
   renderSetupRecoveryEmail,
   renderTrialEndingEmail,
   renderPaymentReceiptEmail,
+  renderFirstMonthRenewalEmail,
   renderPaymentFailedEmail,
   renderFirstClinicWinEmail,
   renderCheckoutRecoveryEmail,
   renderDemoFollowupEmail,
   renderTeamInviteEmail,
   renderTrialWinbackEmail,
+  renderComebackOfferEmail,
   renderAdoptionEmail,
   renderNpsSurveyEmail,
   renderBuildFollowupEmail,
+  renderToolUpdateEmail,
   type AdoptionTip,
+  type ComebackOfferAudience,
   type TrialUsage,
 } from "@openpims/email";
+import { greetingName } from "@/lib/account-name";
+import { emailHtml, mailableName, type EmailHtml } from "@/lib/email-html";
 import {
   createEmailPreferenceLinks,
   emailPreferenceRecipientHash,
 } from "@/lib/email-preferences";
+import type { RenewalTerms } from "@/lib/billing/first-month-offer";
 import { billingEnforced, TRIAL_DAYS } from "@/lib/billing/plans";
 import { PREVIEW_HOURS } from "@/lib/billing/preview";
 import {
-  greetingName,
   STOP_REASON_LABELS,
   STOP_REASONS,
   type CheckoutRecoveryStep,
@@ -103,10 +109,30 @@ export interface EmailProviderEvidence {
     | "idempotency_conflict";
   /** HTTP status of a provider error answer, when there was one. */
   providerStatus?: number;
+  /** The provider will not send to this address, so a retry cannot help. */
+  recipientRefused?: true;
 }
 
 function emailSendTimeoutMessage(): string {
   return `Email send timed out after ${EMAIL_SEND_TIMEOUT_MS}ms`;
+}
+
+/**
+ * Whether the provider refused the recipient address itself, such as a
+ * made-up example.com address. Resend names the field only in the message.
+ * Match exactly that, because its answers about our own sender or domain
+ * setup use the same error name and must stay loud and retryable.
+ */
+function isRecipientRefusal(error: {
+  name?: string;
+  message?: string;
+  statusCode?: number | null;
+}): boolean {
+  return (
+    error.name === "validation_error" &&
+    (error.statusCode === 400 || error.statusCode === 422) &&
+    /^invalid `to` field\b/i.test(error.message?.trim() ?? "")
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -115,10 +141,10 @@ function emailSendTimeoutMessage(): string {
 
 function emailLayout(
   practiceName: string,
-  body: string,
-  footer?: string,
+  body: EmailHtml,
+  footer?: EmailHtml,
 ): string {
-  return `<!DOCTYPE html>
+  return emailHtml`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -145,7 +171,7 @@ function emailLayout(
           <!-- Footer -->
           <tr>
             <td style="padding:24px 32px;background-color:#f9fafb;border-top:1px solid #e5e7eb;">
-              ${footer || `<p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">This email was sent by ${practiceName}. If you received this in error, please disregard it.</p>`}
+              ${footer ?? emailHtml`<p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">This email was sent by ${practiceName}. If you received this in error, please disregard it.</p>`}
             </td>
           </tr>
         </table>
@@ -153,23 +179,28 @@ function emailLayout(
     </tr>
   </table>
 </body>
-</html>`;
+</html>`.toString();
 }
 
 function practiceFooter(opts: {
   practiceName: string;
   practicePhone?: string;
   practiceAddress?: string;
-}): string {
-  const lines: string[] = [];
-  lines.push(opts.practiceName);
-  if (opts.practicePhone) lines.push(opts.practicePhone);
-  if (opts.practiceAddress) lines.push(opts.practiceAddress);
-  return `<p style="margin:0;color:#6b7280;font-size:13px;line-height:1.6;">${lines.join("<br/>")}</p>`;
+}): EmailHtml {
+  const contact = [opts.practicePhone, opts.practiceAddress]
+    .filter((line) => line)
+    .map((line) => emailHtml`<br/>${line}`);
+  return emailHtml`<p style="margin:0;color:#6b7280;font-size:13px;line-height:1.6;">${opts.practiceName}${contact}</p>`;
 }
 
-function ctaButton(label: string, url: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+function atPhone(practicePhone: string | undefined): EmailHtml | null {
+  return practicePhone
+    ? emailHtml` at <strong>${practicePhone}</strong>`
+    : null;
+}
+
+function ctaButton(label: string, url: string): EmailHtml {
+  return emailHtml`<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
   <tr>
     <td style="background-color:#0d9488;border-radius:6px;">
       <a href="${url}" target="_blank" style="display:inline-block;padding:12px 28px;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;">${label}</a>
@@ -305,6 +336,7 @@ async function dispatchEmail(
             : noDefiniteAnswer
               ? "provider_unavailable"
               : "provider_rejected",
+        ...(isRecipientRefusal(error) ? { recipientRefused: true } : {}),
       };
     }
 
@@ -356,14 +388,23 @@ export function verificationEmailProvider(): EmailProvider {
   return billingEnforced() ? "resend" : "console";
 }
 
+export type SendOutcome = {
+  success: boolean;
+  id?: string;
+  error?: string;
+  /** Set when the provider refused the address itself. See above. */
+  recipientRefused?: true;
+};
+
 export async function sendEmail(
   options: EmailDispatchOptions,
-): Promise<{ success: boolean; id?: string; error?: string }> {
-  const { success, id, error } = await dispatchEmail(options);
+): Promise<SendOutcome> {
+  const { success, id, error, recipientRefused } = await dispatchEmail(options);
   return {
     success,
     ...(id ? { id } : {}),
     ...(error ? { error } : {}),
+    ...(recipientRefused ? { recipientRefused } : {}),
   };
 }
 
@@ -393,9 +434,11 @@ export async function sendAppointmentReminder(data: {
    */
   idempotencyConflict?: boolean;
 }> {
-  const body = `
-    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${data.clientName},</p>
-    <p style="margin:0 0 24px;color:#111827;font-size:15px;line-height:1.6;">This is a friendly reminder about an upcoming appointment for <strong>${data.patientName}</strong>.</p>
+  const clientName = mailableName(data.clientName, "there");
+  const patientName = mailableName(data.patientName, "your pet");
+  const body = emailHtml`
+    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${clientName},</p>
+    <p style="margin:0 0 24px;color:#111827;font-size:15px;line-height:1.6;">This is a friendly reminder about an upcoming appointment for <strong>${patientName}</strong>.</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background-color:#f0fdfa;border:1px solid #ccfbf1;border-radius:8px;margin-bottom:24px;">
       <tr>
         <td style="padding:20px 24px;">
@@ -406,8 +449,8 @@ export async function sendAppointmentReminder(data: {
         </td>
       </tr>
     </table>
-    <p style="margin:0 0 8px;color:#111827;font-size:15px;line-height:1.6;">If you need to cancel or reschedule, please call us${data.practicePhone ? ` at <strong>${data.practicePhone}</strong>` : ""} as soon as possible.</p>
-    <p style="margin:24px 0 0;color:#111827;font-size:15px;line-height:1.6;">We look forward to seeing you and ${data.patientName}!</p>
+    <p style="margin:0 0 8px;color:#111827;font-size:15px;line-height:1.6;">If you need to cancel or reschedule, please call us${atPhone(data.practicePhone)} as soon as possible.</p>
+    <p style="margin:24px 0 0;color:#111827;font-size:15px;line-height:1.6;">We look forward to seeing you and ${patientName}!</p>
   `;
 
   const footer = practiceFooter({
@@ -422,7 +465,7 @@ export async function sendAppointmentReminder(data: {
   // reminder is never retried after a timeout or idempotency conflict.
   const result = await dispatchEmail({
     to: data.to,
-    subject: `Appointment Reminder for ${data.patientName} – ${data.appointmentDate}`,
+    subject: `Appointment Reminder for ${patientName} – ${data.appointmentDate}`,
     html,
     idempotencyKey: data.idempotencyKey,
   });
@@ -457,9 +500,11 @@ export async function sendVaccinationReminder(data: {
   practiceName: string;
   practicePhone?: string;
 }): Promise<{ success: boolean; id?: string; error?: string }> {
-  const body = `
-    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${data.clientName},</p>
-    <p style="margin:0 0 24px;color:#111827;font-size:15px;line-height:1.6;">It's time to schedule <strong>${data.patientName}</strong>'s <strong>${data.vaccineName}</strong> vaccination.</p>
+  const clientName = mailableName(data.clientName, "there");
+  const patientName = mailableName(data.patientName, "your pet");
+  const body = emailHtml`
+    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${clientName},</p>
+    <p style="margin:0 0 24px;color:#111827;font-size:15px;line-height:1.6;">It's time to schedule <strong>${patientName}</strong>'s <strong>${data.vaccineName}</strong> vaccination.</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background-color:#fffbeb;border:1px solid #fef3c7;border-radius:8px;margin-bottom:24px;">
       <tr>
         <td style="padding:20px 24px;">
@@ -470,7 +515,7 @@ export async function sendVaccinationReminder(data: {
         </td>
       </tr>
     </table>
-    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Please contact us${data.practicePhone ? ` at <strong>${data.practicePhone}</strong>` : ""} to schedule an appointment for ${data.patientName}.</p>
+    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Please contact us${atPhone(data.practicePhone)} to schedule an appointment for ${patientName}.</p>
     ${ctaButton("Schedule Your Pet's Appointment", `tel:${data.practicePhone || ""}`)}
     <p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">Keeping vaccinations up to date is important for your pet's health and safety.</p>
   `;
@@ -484,7 +529,7 @@ export async function sendVaccinationReminder(data: {
 
   const result = await sendEmail({
     to: data.to,
-    subject: `Vaccination Reminder: ${data.vaccineName} for ${data.patientName}`,
+    subject: `Vaccination Reminder: ${data.vaccineName} for ${patientName}`,
     html,
   });
 
@@ -506,9 +551,11 @@ export async function sendCareReminder(data: {
   practiceAddress?: string;
   idempotencyKey: string;
 }): Promise<{ success: boolean; id?: string; error?: string }> {
-  const body = `
-    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${data.clientName},</p>
-    <p style="margin:0 0 24px;color:#111827;font-size:15px;line-height:1.6;">This is a reminder from our veterinary team about <strong>${data.patientName}</strong>.</p>
+  const clientName = mailableName(data.clientName, "there");
+  const patientName = mailableName(data.patientName, "your pet");
+  const body = emailHtml`
+    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${clientName},</p>
+    <p style="margin:0 0 24px;color:#111827;font-size:15px;line-height:1.6;">This is a reminder from our veterinary team about <strong>${patientName}</strong>.</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background-color:#f0fdfa;border:1px solid #ccfbf1;border-radius:8px;margin-bottom:24px;">
       <tr>
         <td style="padding:20px 24px;">
@@ -519,7 +566,7 @@ export async function sendCareReminder(data: {
         </td>
       </tr>
     </table>
-    <p style="margin:0;color:#111827;font-size:15px;line-height:1.6;">Please contact us${data.practicePhone ? ` at <strong>${data.practicePhone}</strong>` : ""} if you have questions or would like to schedule.</p>
+    <p style="margin:0;color:#111827;font-size:15px;line-height:1.6;">Please contact us${atPhone(data.practicePhone)} if you have questions or would like to schedule.</p>
   `;
 
   const html = emailLayout(
@@ -533,7 +580,7 @@ export async function sendCareReminder(data: {
   );
   const result = await sendEmail({
     to: data.to,
-    subject: `Care Reminder for ${data.patientName}`,
+    subject: `Care Reminder for ${patientName}`,
     html,
     idempotencyKey: data.idempotencyKey,
   });
@@ -554,17 +601,18 @@ export async function sendInvoiceEmail(data: {
   practiceName: string;
   practicePhone?: string;
 }): Promise<{ success: boolean; id?: string; error?: string }> {
+  const clientName = mailableName(data.clientName, "there");
   const patientLine = data.patientName
-    ? ` for <strong>${data.patientName}</strong>`
-    : "";
+    ? emailHtml` for <strong>${mailableName(data.patientName, "your pet")}</strong>`
+    : null;
 
   const dueDateBlock = data.dueDate
-    ? `<p style="margin:0 0 4px;color:#6b7280;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Due Date</p>
+    ? emailHtml`<p style="margin:0 0 4px;color:#6b7280;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Due Date</p>
        <p style="margin:0;color:#0f172a;font-size:16px;font-weight:600;">${data.dueDate}</p>`
-    : "";
+    : null;
 
-  const body = `
-    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${data.clientName},</p>
+  const body = emailHtml`
+    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${clientName},</p>
     <p style="margin:0 0 24px;color:#111827;font-size:15px;line-height:1.6;">Here is your invoice${patientLine} from ${data.practiceName}.</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background-color:#f0fdf4;border:1px solid #dcfce7;border-radius:8px;margin-bottom:24px;">
       <tr>
@@ -575,8 +623,8 @@ export async function sendInvoiceEmail(data: {
         </td>
       </tr>
     </table>
-    ${data.portalUrl ? ctaButton("View in Portal", data.portalUrl) : ""}
-    <p style="margin:0;color:#111827;font-size:15px;line-height:1.6;">If you have any questions about this invoice, please contact us${data.practicePhone ? ` at <strong>${data.practicePhone}</strong>` : ""}.</p>
+    ${data.portalUrl ? ctaButton("View in Portal", data.portalUrl) : null}
+    <p style="margin:0;color:#111827;font-size:15px;line-height:1.6;">If you have any questions about this invoice, please contact us${atPhone(data.practicePhone)}.</p>
   `;
 
   const footer = practiceFooter({
@@ -609,16 +657,17 @@ export async function sendClientPaymentReceiptEmail(data: {
   practiceName: string;
   practicePhone?: string;
 }): Promise<{ success: boolean; id?: string; error?: string }> {
+  const clientName = mailableName(data.clientName, "there");
   const patientLine = data.patientName
-    ? ` for <strong>${data.patientName}</strong>`
-    : "";
+    ? emailHtml` for <strong>${mailableName(data.patientName, "your pet")}</strong>`
+    : null;
   const balanceBlock = data.fullyPaid
-    ? `<p style="margin:0;color:#0f172a;font-size:14px;font-weight:600;">This invoice is paid in full.</p>`
-    : `<p style="margin:0 0 4px;color:#6b7280;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Remaining Balance</p>
+    ? emailHtml`<p style="margin:0;color:#0f172a;font-size:14px;font-weight:600;">This invoice is paid in full.</p>`
+    : emailHtml`<p style="margin:0 0 4px;color:#6b7280;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Remaining Balance</p>
        <p style="margin:0;color:#0f172a;font-size:16px;font-weight:600;">${data.balanceRemaining}</p>`;
 
-  const body = `
-    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${data.clientName},</p>
+  const body = emailHtml`
+    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${clientName},</p>
     <p style="margin:0 0 24px;color:#111827;font-size:15px;line-height:1.6;">We got your payment${patientLine}. Thank you!</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;background-color:#f0fdf4;border:1px solid #dcfce7;border-radius:8px;margin-bottom:24px;">
       <tr>
@@ -629,7 +678,7 @@ export async function sendClientPaymentReceiptEmail(data: {
         </td>
       </tr>
     </table>
-    <p style="margin:0;color:#111827;font-size:15px;line-height:1.6;">Keep this email for your records. If anything looks wrong, please contact us${data.practicePhone ? ` at <strong>${data.practicePhone}</strong>` : ""}.</p>
+    <p style="margin:0;color:#111827;font-size:15px;line-height:1.6;">Keep this email for your records. If anything looks wrong, please contact us${atPhone(data.practicePhone)}.</p>
   `;
 
   const footer = practiceFooter({
@@ -652,15 +701,17 @@ export async function sendClientPaymentReceiptEmail(data: {
 // Account: email verification + password reset (hosted auth)
 // ---------------------------------------------------------------------------
 
+// Nobody has shown yet that these addresses are theirs, or that whoever typed
+// them knows the reader. So nothing the account holder typed goes in here, not
+// even a name.
 interface VerificationEmailData {
   to: string;
-  name: string;
   verifyUrl: string;
 }
 
 function verificationEmailContent(data: VerificationEmailData) {
-  const body = `
-    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${data.name},</p>
+  const body = emailHtml`
+    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi there,</p>
     <p style="margin:0 0 8px;color:#111827;font-size:15px;line-height:1.6;">Welcome to OpenVPM! Please confirm your email address to secure your workspace and keep important account messages deliverable.</p>
     ${ctaButton("Confirm email", data.verifyUrl)}
     <p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">This link expires in 24 hours. If you didn't create an OpenVPM account, you can ignore this email.</p>
@@ -701,11 +752,10 @@ export async function sendVerificationEmailWithProviderEvidence(
 
 export async function sendPasswordResetEmail(data: {
   to: string;
-  name: string;
   resetUrl: string;
 }): Promise<{ success: boolean }> {
-  const body = `
-    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi ${data.name},</p>
+  const body = emailHtml`
+    <p style="margin:0 0 16px;color:#111827;font-size:15px;line-height:1.6;">Hi there,</p>
     <p style="margin:0 0 8px;color:#111827;font-size:15px;line-height:1.6;">We received a request to reset your OpenVPM password. Click below to choose a new one.</p>
     ${ctaButton("Reset my password", data.resetUrl)}
     <p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">This link expires in 1 hour. If you didn't request a password reset, you can safely ignore this email — your password won't change.</p>
@@ -726,16 +776,18 @@ export async function sendStaffInviteEmail(data: {
   inviteUrl: string;
   idempotencyKey?: string;
 }): Promise<{ success: boolean }> {
-  const body = `
-    <p style="margin:0 0 8px;color:#111827;font-size:15px;line-height:1.6;"><strong>${data.inviterName}</strong> has invited you to join <strong>${data.practiceName}</strong> on OpenVPM.</p>
+  const inviterName = mailableName(data.inviterName, "A colleague");
+  const practiceName = mailableName(data.practiceName, "your clinic");
+  const body = emailHtml`
+    <p style="margin:0 0 8px;color:#111827;font-size:15px;line-height:1.6;"><strong>${inviterName}</strong> has invited you to join <strong>${practiceName}</strong> on OpenVPM.</p>
     <p style="margin:0 0 8px;color:#111827;font-size:15px;line-height:1.6;">Accept the invite below to set your password and activate your account.</p>
     ${ctaButton("Accept invite", data.inviteUrl)}
     <p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">This link expires in 72 hours. If you weren't expecting this invitation, you can safely ignore this email.</p>
   `;
-  const html = emailLayout(data.practiceName, body);
+  const html = emailLayout(practiceName, body);
   const result = await sendEmail({
     to: data.to,
-    subject: `You're invited to join ${data.practiceName} on OpenVPM`,
+    subject: `You're invited to join ${practiceName} on OpenVPM`,
     html,
     idempotencyKey: data.idempotencyKey,
   });
@@ -775,7 +827,7 @@ export async function sendWelcomeEmail(data: {
   }
   const { subject, html } = await renderWelcomeEmail({
     brand,
-    practiceName: data.practiceName,
+    practiceName: mailableName(data.practiceName, "your clinic"),
     trialDays: data.trialDays ?? 14,
     billingRequired: data.billingRequired,
     previewDays: data.previewEndsAt ? PREVIEW_HOURS / 24 : null,
@@ -822,7 +874,7 @@ export async function sendSetupRecoveryEmail(data: {
   }
   const { subject, html } = await renderSetupRecoveryEmail({
     brand,
-    practiceName: data.practiceName,
+    practiceName: mailableName(data.practiceName, "your clinic"),
     stepTitle: data.stepTitle,
     nextAction: data.nextAction,
     attemptNumber: data.attemptNumber,
@@ -881,8 +933,8 @@ export async function sendCheckoutRecoveryEmail(data: {
   const { subject, html } = await renderCheckoutRecoveryEmail({
     brand,
     step: data.step,
-    practiceName: data.practiceName,
-    greetingName: greetingName(data.adminName),
+    practiceName: mailableName(data.practiceName, "your clinic"),
+    greetingName: greetingName(data.adminName, data.to),
     senderName: sender.name,
     trialDays: TRIAL_DAYS,
     resumeUrl: data.previewActive
@@ -919,7 +971,7 @@ export async function sendDemoFollowupEmail(data: {
   topTool: string | null;
   anonymousId: string | null;
   idempotencyKey: string;
-}): Promise<{ success: boolean; id?: string; error?: string }> {
+}): Promise<SendOutcome> {
   const brand = openvpmBrand();
   const recipientHash = emailPreferenceRecipientHash(data.to);
   const preferenceLinks = recipientHash
@@ -996,7 +1048,7 @@ export async function sendTrialEndingEmail(data: {
   }
   const { subject, html } = await renderTrialEndingEmail({
     brand,
-    practiceName: data.practiceName,
+    practiceName: mailableName(data.practiceName, "your clinic"),
     daysLeft: data.daysLeft,
     trialEndDate: data.trialEndDate,
     monthlyPrice: data.monthlyPrice ?? "$99",
@@ -1047,7 +1099,7 @@ export async function sendFirstClinicWinEmail(data: {
   }
   const { subject, html } = await renderFirstClinicWinEmail({
     brand,
-    practiceName: data.practiceName,
+    practiceName: mailableName(data.practiceName, "your clinic"),
     trialEndDate: data.trialEndDate,
     billingUrl,
     unsubscribeUrl: preferenceLinks.preferencesUrl,
@@ -1072,15 +1124,46 @@ export async function sendPaymentReceiptEmail(data: {
   amount: string;
   periodLabel: string;
   invoiceUrl?: string;
+  /** The first charge at the regular price, on a first-month receipt. */
+  nextCharge?: RenewalTerms;
   idempotencyKey?: string;
 }): Promise<{ success: boolean; id?: string; error?: string }> {
   const brand = openvpmBrand();
   const { subject, html } = await renderPaymentReceiptEmail({
     brand,
-    practiceName: data.practiceName,
+    practiceName: mailableName(data.practiceName, "your clinic"),
     amount: data.amount,
     periodLabel: data.periodLabel,
     invoiceUrl: data.invoiceUrl,
+    billingUrl: `${brand.appUrl}/settings?tab=billing`,
+    nextCharge: data.nextCharge,
+  });
+  return sendEmail({
+    to: data.to,
+    subject,
+    html,
+    replyTo: brand.supportEmail,
+    idempotencyKey: data.idempotencyKey,
+  });
+}
+
+/** Billing notice sent before a low first month renews at the regular price. */
+export async function sendFirstMonthRenewalEmail(data: {
+  to: string;
+  practiceName: string;
+  renewal: RenewalTerms;
+  finalReminder?: boolean;
+  idempotencyKey: string;
+}): Promise<{ success: boolean; id?: string; error?: string }> {
+  const brand = openvpmBrand();
+  const { subject, html } = await renderFirstMonthRenewalEmail({
+    brand,
+    practiceName: mailableName(data.practiceName, "your clinic"),
+    amount: data.renewal.amount,
+    renewalDate: data.renewal.date,
+    breakdown: data.renewal.breakdown,
+    billingUrl: `${brand.appUrl}/settings?tab=billing`,
+    finalReminder: data.finalReminder,
   });
   return sendEmail({
     to: data.to,
@@ -1104,7 +1187,7 @@ export async function sendPaymentFailedEmail(data: {
   const billingUrl = data.billingUrl ?? `${brand.appUrl}/settings?tab=billing`;
   const { subject, html } = await renderPaymentFailedEmail({
     brand,
-    practiceName: data.practiceName,
+    practiceName: mailableName(data.practiceName, "your clinic"),
     amount: data.amount,
     nextRetryDate: data.nextRetryDate,
     billingUrl,
@@ -1119,15 +1202,23 @@ export async function sendPaymentFailedEmail(data: {
 }
 
 // ---------------------------------------------------------------------------
-// Customer lifecycle: team invite, trial win-back, adoption, NPS
+// Customer lifecycle: team invite, trial win-back, come-back offer, adoption, NPS
 // ---------------------------------------------------------------------------
 
-type SendOutcome = { success: boolean; id?: string; error?: string };
+/**
+ * A retried email has to be identical, or the provider refuses it as a changed
+ * message and a second copy can go out a day later. These links never expire,
+ * so they can all carry one date.
+ */
+const PREFERENCE_LINK_DATE = new Date("2026-01-01T00:00:00Z");
 
 function recipientPreferenceLinks(to: string) {
   const recipientHash = emailPreferenceRecipientHash(to);
   return recipientHash
-    ? createEmailPreferenceLinks({ kind: "recipient", id: recipientHash })
+    ? createEmailPreferenceLinks(
+        { kind: "recipient", id: recipientHash },
+        { now: PREFERENCE_LINK_DATE },
+      )
     : null;
 }
 
@@ -1170,8 +1261,8 @@ export async function sendTeamInviteNudgeEmail(data: {
   const sender = growthSender(brand.supportEmail);
   const rendered = await renderTeamInviteEmail({
     brand,
-    practiceName: data.practiceName,
-    greetingName: greetingName(data.adminName),
+    practiceName: mailableName(data.practiceName, "your clinic"),
+    greetingName: greetingName(data.adminName, data.to),
     senderName: sender.name,
     appointments: data.appointments,
     inviteUrl: `${brand.appUrl}/settings?tab=staff`,
@@ -1210,12 +1301,39 @@ export async function sendTrialWinbackEmail(data: {
   const rendered = await renderTrialWinbackEmail({
     brand,
     step: data.step,
-    practiceName: data.practiceName,
-    greetingName: greetingName(data.adminName),
+    practiceName: mailableName(data.practiceName, "your clinic"),
+    greetingName: greetingName(data.adminName, data.to),
     senderName: sender.name,
     usageSummary: data.usageSummary,
     reactivateUrl: `${brand.appUrl}/settings?tab=billing`,
     reasonLinks,
+    unsubscribeUrl: preferenceLinks.preferencesUrl,
+  });
+  return sendGrowthNote(data, rendered, preferenceLinks, sender);
+}
+
+export async function sendComebackOfferEmail(data: {
+  to: string;
+  practiceName: string;
+  adminName: string | null;
+  audience: ComebackOfferAudience;
+  when: string;
+  newSinceThen: boolean;
+  idempotencyKey: string;
+}): Promise<SendOutcome> {
+  const brand = openvpmBrand();
+  const preferenceLinks = recipientPreferenceLinks(data.to);
+  if (!preferenceLinks) return PREFERENCES_UNAVAILABLE;
+  const sender = growthSender(brand.supportEmail);
+  const rendered = await renderComebackOfferEmail({
+    brand,
+    audience: data.audience,
+    practiceName: mailableName(data.practiceName, "your clinic"),
+    greetingName: greetingName(data.adminName, data.to),
+    senderName: sender.name,
+    when: data.when,
+    newSinceThen: data.newSinceThen,
+    billingUrl: `${brand.appUrl}/settings?tab=billing`,
     unsubscribeUrl: preferenceLinks.preferencesUrl,
   });
   return sendGrowthNote(data, rendered, preferenceLinks, sender);
@@ -1261,8 +1379,8 @@ export async function sendAdoptionEmail(data: {
   const sender = growthSender(brand.supportEmail);
   const rendered = await renderAdoptionEmail({
     brand,
-    practiceName: data.practiceName,
-    greetingName: greetingName(data.adminName),
+    practiceName: mailableName(data.practiceName, "your clinic"),
+    greetingName: greetingName(data.adminName, data.to),
     senderName: sender.name,
     tips: data.gaps.map((gap) => {
       const { path, ...tip } = ADOPTION_TIPS[gap];
@@ -1298,8 +1416,8 @@ export async function sendNpsSurveyEmail(data: {
   const sender = growthSender(brand.supportEmail);
   const rendered = await renderNpsSurveyEmail({
     brand,
-    practiceName: data.practiceName,
-    greetingName: greetingName(data.adminName),
+    practiceName: mailableName(data.practiceName, "your clinic"),
+    greetingName: greetingName(data.adminName, data.to),
     senderName: sender.name,
     scoreUrls,
     unsubscribeUrl: preferenceLinks.preferencesUrl,
@@ -1337,7 +1455,7 @@ export async function sendBuildFollowupEmail(data: {
   const rendered = await renderBuildFollowupEmail({
     brand,
     step: data.step,
-    clinicName: data.state.clinicName.trim() || "Your clinic",
+    clinicName: mailableName(data.state.clinicName, "Your clinic"),
     brandColor: data.state.brandColor,
     currentSystem:
       !system || system === "paper" || system === "other"
@@ -1379,16 +1497,32 @@ export async function sendNewsletterEmail(data: {
   return sendGrowthNote(data, rendered, preferenceLinks, sender);
 }
 
+/** News of a new tool, to someone who asked on the website to hear about them. */
+export async function sendToolUpdateEmail(data: {
+  to: string;
+  idempotencyKey: string;
+}): Promise<SendOutcome> {
+  const brand = openvpmBrand();
+  const preferenceLinks = recipientPreferenceLinks(data.to);
+  if (!preferenceLinks) return PREFERENCES_UNAVAILABLE;
+  const sender = growthSender(brand.supportEmail);
+  const rendered = await renderToolUpdateEmail({
+    brand,
+    senderName: sender.name,
+    unsubscribeUrl: preferenceLinks.preferencesUrl,
+  });
+  return sendGrowthNote(data, rendered, preferenceLinks, sender);
+}
+
 // ---------------------------------------------------------------------------
 // Hosted usage warnings (80% and 100% of a usage allowance or trial cap)
 // ---------------------------------------------------------------------------
 
-function escapeEmailText(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+function emailParagraphs(paragraphs: string[]): EmailHtml[] {
+  return paragraphs.map(
+    (paragraph) =>
+      emailHtml`<p style="margin:0 0 12px;color:#111827;font-size:15px;line-height:1.6;">${paragraph}</p>`,
+  );
 }
 
 export interface UsageWarningEmailContent {
@@ -1404,13 +1538,7 @@ export async function sendUsageWarningEmail(data: {
   idempotencyKey?: string;
 }): Promise<{ success: boolean; id?: string; error?: string }> {
   const brand = openvpmBrand();
-  const paragraphs = data.content.paragraphs
-    .map(
-      (paragraph) =>
-        `<p style="margin:0 0 12px;color:#111827;font-size:15px;line-height:1.6;">${escapeEmailText(paragraph)}</p>`,
-    )
-    .join("");
-  const body = `${paragraphs}${ctaButton("See usage", `${brand.appUrl}/settings?tab=billing`)}
+  const body = emailHtml`${emailParagraphs(data.content.paragraphs)}${ctaButton("See usage", `${brand.appUrl}/settings?tab=billing`)}
     <p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">You receive this because you are an administrator of this clinic on OpenVPM Cloud.</p>`;
   return sendEmail({
     to: data.to,
@@ -1442,18 +1570,12 @@ export async function sendFormAlertEmail(data: {
   };
   idempotencyKey?: string;
 }): Promise<{ success: boolean; id?: string; error?: string }> {
-  const paragraphs = data.content.paragraphs
-    .map(
-      (paragraph) =>
-        `<p style="margin:0 0 12px;color:#111827;font-size:15px;line-height:1.6;">${escapeEmailText(paragraph)}</p>`,
-    )
-    .join("");
-  const body = `${paragraphs}${ctaButton(escapeEmailText(data.content.buttonLabel), escapeEmailText(data.content.url))}`;
-  const footer = `<p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">${escapeEmailText(data.content.footnote)}</p>`;
+  const body = emailHtml`${emailParagraphs(data.content.paragraphs)}${ctaButton(data.content.buttonLabel, data.content.url)}`;
+  const footer = emailHtml`<p style="margin:0;color:#6b7280;font-size:13px;line-height:1.5;">${data.content.footnote}</p>`;
   return sendEmail({
     to: data.to,
     subject: data.content.subject,
-    html: emailLayout(escapeEmailText(data.practiceName), body, footer),
+    html: emailLayout(mailableName(data.practiceName, "OpenVPM"), body, footer),
     idempotencyKey: data.idempotencyKey,
   });
 }

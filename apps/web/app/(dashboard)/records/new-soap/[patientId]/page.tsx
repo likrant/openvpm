@@ -27,17 +27,23 @@ import {
   VisitScribePanel,
 } from "@/components/scribe/visit-scribe-panel";
 import type { SoapDraft } from "@/lib/ai/soap-draft";
+import { VisitSummary } from "@/components/assistant/visit-summary";
+import { useVisitReview, VisitReview } from "@/components/assistant/visit-review";
+import { VisitCorrectionPanel } from "@/components/assistant/visit-correction-panel";
 import { toast } from "sonner";
 import {
   hasSoapContent,
   normalizeSoapSection,
+  soapLengthMessage,
   soapSectionText,
 } from "@/lib/records/soap-content";
 import {
   SOAP_NOTE_TEMPLATES,
   applySoapTemplateToSections,
   getSoapTemplateById,
+  hasUnresolvedScribeReviewMarkers,
   hasUnresolvedSoapTemplatePrompts,
+  SCRIBE_REVIEW_MARKER_MESSAGE,
 } from "@/lib/records/soap-templates";
 import {
   guardedSoapNavigationDestination,
@@ -152,6 +158,15 @@ export default function NewSoapNotePage() {
     ? `/encounters/${encodeURIComponent(appointmentId)}`
     : "/records";
 
+  const [capturePending, setCapturePending] = useState(false);
+  const captureRef = useRef(false);
+  const onCapturePending = useCallback((pending: boolean) => {
+    captureRef.current = pending;
+    setCapturePending(pending);
+  }, []);
+  const [pendingCorrection, setPendingCorrection] = useState(false);
+  const pendingCorrectionRef = useRef(false);
+  const onPendingCorrectionChange = useCallback((pending: boolean) => { pendingCorrectionRef.current = pending; setPendingCorrection(pending); }, []);
   const [subjective, setSubjective] = useState("");
   const [objective, setObjective] = useState("");
   const [assessment, setAssessment] = useState("");
@@ -167,7 +182,25 @@ export default function NewSoapNotePage() {
     assessment,
     plan,
   });
-  const canSubmit = canSave && !hasTemplatePrompts;
+  const reviewText = useTranslations("scribeVisitScribePanel");
+  const needsClarification = [subjective, objective, assessment, plan].some(
+    section => /\[unclear\]/i.test(soapSectionText(section)),
+  );
+  // Scribe marks what it could not settle; each must be resolved first.
+  const hasReviewMarkers = hasUnresolvedScribeReviewMarkers({
+    subjective,
+    objective,
+    assessment,
+    plan,
+  });
+  const tooLong = soapLengthMessage({
+    subjective,
+    objective,
+    assessment,
+    plan,
+  });
+  const canSubmit =
+    canSave && !hasTemplatePrompts && !hasReviewMarkers && !tooLong && !needsClarification;
   const selectedTemplate = getSoapTemplateById(selectedTemplateId);
 
   const {
@@ -326,9 +359,10 @@ export default function NewSoapNotePage() {
         } else {
           setSaveState("error");
           toast.error(
-            error instanceof Error
-              ? error.message
-              : tr("sOAPDraftCouldNotBeSaved"),
+            soapLengthMessage(sections) ??
+              (error instanceof Error
+                ? error.message
+                : tr("sOAPDraftCouldNotBeSaved")),
           );
         }
         return null;
@@ -424,6 +458,10 @@ export default function NewSoapNotePage() {
   // Scribe records the visit and drafts into this editor (when switched on).
   const scribeUsable = useVisitScribe(userRole);
 
+  const review = useVisitReview(scribeUsable && canCreateSoapNote && !finalizedElsewhere, appointmentId, params.patientId,
+    [subjective, objective, assessment, plan].map(section => soapSectionText(section)).join("\n"),
+    patient?.weights[0]?.weightKg?.toString() ?? null);
+
   function handleDraftWithAi() {
     if (
       finalizedElsewhereRef.current ||
@@ -441,7 +479,7 @@ export default function NewSoapNotePage() {
   }
 
   async function handleFinalize() {
-    if (finalizedElsewhereRef.current) return;
+    if (finalizedElsewhereRef.current || pendingCorrectionRef.current || captureRef.current) return;
     if (!appointmentId) {
       toast.error(tr("openAnActiveVisitBeforeFinalizingA"));
       return;
@@ -454,12 +492,17 @@ export default function NewSoapNotePage() {
       toast.error(tr("addAtLeastOneSOAPSectionBefore"));
       return;
     }
+    if (needsClarification || review.pending) return;
     if (hasTemplatePrompts) {
       toast.error(tr("replaceOrDeleteEveryDraftPromptBefore"));
       return;
     }
+    if (hasReviewMarkers) {
+      toast.error(SCRIBE_REVIEW_MARKER_MESSAGE);
+      return;
+    }
     const saved = await persistDraft();
-    if (!saved) return;
+    if (!saved || pendingCorrectionRef.current || captureRef.current || review.changed()) return;
     if (
       !window.confirm(
         tr("finalizeThisSOAPNoteTheSignedNote"),
@@ -467,6 +510,7 @@ export default function NewSoapNotePage() {
     ) {
       return;
     }
+    if (pendingCorrectionRef.current || captureRef.current) return;
     try {
       const result = await finalizeMutation.mutateAsync({
         patientId: params.patientId,
@@ -958,11 +1002,36 @@ export default function NewSoapNotePage() {
       <div className="mt-6 space-y-6">
         {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere ? (
           <VisitScribePanel
+            onCapturePending={onCapturePending}
             appointmentId={appointmentId}
+            patientId={params.patientId}
             noteHasText={canSave}
+            noteVersion={JSON.stringify([subjective, objective, assessment, plan])}
             onDraft={applyAiDraft}
             disabled={!isOnline}
             startOpen={searchParams.get("scribe") === "1"}
+          />
+        ) : null}
+        {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere ? (
+          <VisitCorrectionPanel
+            key={JSON.stringify([session?.user.practiceId, session?.user.id, appointmentId, params.patientId])}
+            actor={session!.user.id}
+            saved={saveState === "saved" && !conflictDraft && soapDraftFingerprint(sectionsRef.current) === lastSavedFingerprintRef.current}
+            onPendingChange={onPendingCorrectionChange}
+            appointmentId={appointmentId}
+            patientId={params.patientId}
+            note={{ subjective: soapSectionText(subjective), objective: soapSectionText(objective), assessment: soapSectionText(assessment), plan: soapSectionText(plan) }}
+            noteVersion={JSON.stringify([subjective, objective, assessment, plan])}
+            disabled={!isOnline || Boolean(conflictDraft) || !canSave}
+            onApply={(changes) => {
+              for (const change of changes) {
+                const text = draftTextToHtml(change.text);
+                if (change.section === "subjective") setSubjective(text);
+                else if (change.section === "objective") setObjective(text);
+                else if (change.section === "assessment") setAssessment(text);
+                else setPlan(text);
+              }
+            }}
           />
         ) : null}
         <div
@@ -1107,12 +1176,25 @@ export default function NewSoapNotePage() {
           </p>
         </div>
 
+        {scribeUsable && appointmentId && canCreateSoapNote && !finalizedElsewhere && (
+          <VisitReview review={review} />
+        )}
+        {needsClarification && <p role="alert" className="text-sm text-destructive">{reviewText("resolveMarkers")}</p>}
         {hasTemplatePrompts ? (
           <div
             role="alert"
             className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
           >
             {tr("thisDraftStillContainsTemplatePromptsReplace")}
+          </div>
+        ) : hasReviewMarkers ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"
+          >
+            Scribe marked what it could not confirm. Fill in each [add], check
+            each [confirm] against the visit, and replace each [inaudible],
+            then remove the marker.
           </div>
         ) : null}
 
@@ -1179,6 +1261,13 @@ export default function NewSoapNotePage() {
           </div>
         </div>
 
+        {scribeUsable && appointmentId && session?.user.id && canCreateSoapNote && !finalizedElsewhere && (
+          <VisitSummary userId={session.user.id} patientId={params.patientId} appointmentId={appointmentId}
+            saved={saveState === "saved" && !conflictDraft}
+            unresolved={review.pending || pendingCorrection || capturePending || !canSubmit || !!conflictDraft}
+            review={review} />
+        )}
+
         {/* Actions */}
         <div className="flex items-center gap-3">
           <Button
@@ -1189,7 +1278,7 @@ export default function NewSoapNotePage() {
               saveState === "saving" ||
               saveState === "error" ||
               saveState === "conflict" ||
-              !canSubmit
+              !canSubmit || pendingCorrection || capturePending || review.pending
             }
           >
             <Save className="mr-2 h-4 w-4" />
@@ -1204,6 +1293,14 @@ export default function NewSoapNotePage() {
           ) : hasTemplatePrompts ? (
             <p className="text-sm text-amber-700 dark:text-amber-300">
               {tr("replaceOrDeleteEveryDraftPromptBefore2")}
+            </p>
+          ) : hasReviewMarkers ? (
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              {SCRIBE_REVIEW_MARKER_MESSAGE}
+            </p>
+          ) : tooLong ? (
+            <p className="text-sm text-amber-700 dark:text-amber-300">
+              {tooLong}
             </p>
           ) : null}
           <Button

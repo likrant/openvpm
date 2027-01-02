@@ -41,7 +41,11 @@ export default function PrivacyPage() {
           {tr.rich("anonymousJourneyIdDescription", { strong: (chunks) => <strong>{chunks}</strong> })}
         </li>
         <li>
-          {tr.rich("demoVisitorsDescription", { strong: (chunks) => <strong>{chunks}</strong> })}
+          <strong>Demo visitors:</strong> choose a role to explore a shared
+          clinic with sample data. No email is required. We use a signed
+          access cookie and limit requests to prevent abuse. If you previously
+          provided an email at demo entry, you may still receive the follow-up
+          emails described at the time. Each includes an unsubscribe link.
         </li>
         <li>
           {tr.rich("scribeRecordingsDescription", { strong: (chunks) => <strong>{chunks}</strong> })}

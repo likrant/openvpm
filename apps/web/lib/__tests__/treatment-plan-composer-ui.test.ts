@@ -6,7 +6,7 @@ const composer = readEnglishSource(
   "utf8",
 );
 const encounter = readEnglishSource(
-  "app/(dashboard)/encounters/[appointmentId]/page.tsx",
+  "components/encounters/encounter-workspace.tsx",
   "utf8",
 );
 const providers = readEnglishSource("lib/providers.tsx", "utf8");

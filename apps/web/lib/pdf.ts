@@ -1,6 +1,7 @@
 import type { Language } from "@/i18n/config";
 import { summaryText, type SummaryLabel } from "@/lib/medical-summary-labels";
-import jsPDF from "jspdf";
+import type jsPDF from "jspdf";
+import { createPdf } from "@/lib/pdf-text";
 import { soapSectionText } from "@/lib/records/soap-content";
 
 // ---------------------------------------------------------------------------
@@ -112,7 +113,7 @@ export interface InvoiceData {
 }
 
 export function generateInvoicePdf(data: InvoiceData): jsPDF {
-  const doc = new jsPDF();
+  const doc = createPdf();
   let y = PAGE_MARGIN;
 
   // --- Header: Practice info -------------------------------------------------
@@ -327,88 +328,125 @@ export interface PrescriptionLabelData {
   refillsRemaining?: number;
 }
 
+// Standard 4 x 2 inch label stock, in mm.
+const LABEL_WIDTH = 101.6;
+const LABEL_HEIGHT = 50.8;
+const LABEL_MARGIN = 4;
+
 export function generatePrescriptionLabelPdf(
   data: PrescriptionLabelData,
 ): jsPDF {
-  // 4" x 2" landscape at 72 DPI  ➜  288 x 144 points
-  const doc = new jsPDF({ format: [144, 288], orientation: "landscape" });
+  const doc = createPdf({
+    format: [LABEL_HEIGHT, LABEL_WIDTH],
+    orientation: "landscape",
+  });
+  const left = LABEL_MARGIN;
+  const right = LABEL_WIDTH - LABEL_MARGIN;
+  const width = right - left;
+  let y = LABEL_MARGIN + 3;
 
-  // Convert points to mm for internal use (1 pt = 0.3528 mm)
-  const W = 288 * 0.3528; // ~101.6 mm
-  const H = 144 * 0.3528; // ~50.8 mm
-  const M = 4; // margin in mm
-  let y = M + 3;
+  function setStyle(style: "normal" | "bold", size: number, color: string) {
+    doc.setFont(FONT, style);
+    doc.setFontSize(size);
+    setColor(doc, color);
+  }
+
+  // Directions must never run off the label. What does not fit continues on a
+  // second one, and both say so.
+  function writeLine(
+    text: string,
+    height: number,
+    align: "left" | "center" = "left",
+  ) {
+    for (const line of doc.splitTextToSize(text, width) as string[]) {
+      // Leaves room for the "continued" line.
+      if (y > LABEL_HEIGHT - 6) {
+        const font = doc.getFont();
+        const size = doc.getFontSize();
+        const color = doc.getTextColor();
+        setStyle("bold", 7, COLOR_DARK);
+        doc.text("Continued on next label", right, LABEL_HEIGHT - 3, {
+          align: "right",
+        });
+        doc.addPage();
+        y = LABEL_MARGIN + 3;
+        const heading = `${data.patientName}, ${data.medicationName} (continued)`;
+        for (const part of doc.splitTextToSize(heading, width) as string[]) {
+          doc.text(part, left, y);
+          y += 3.5;
+        }
+        doc.setFont(font.fontName, font.fontStyle);
+        doc.setFontSize(size);
+        doc.setTextColor(color);
+      }
+      doc.text(line, align === "center" ? LABEL_WIDTH / 2 : left, y, { align });
+      y += height;
+    }
+  }
+
+  /** Two values on one line, or on two when they would run into each other. */
+  function writePair(first: string, second: string, height: number) {
+    if (doc.getTextWidth(first) + doc.getTextWidth(second) + 3 > width) {
+      writeLine(first, height);
+      writeLine(second, height);
+      return;
+    }
+    writeLine(first, height);
+    doc.text(second, right, y - height, { align: "right" });
+  }
 
   // Practice info
-  doc.setFont(FONT, "bold");
-  doc.setFontSize(9);
-  setColor(doc, COLOR_TEAL);
-  doc.text(data.practiceName, W / 2, y, { align: "center" });
-  y += 3.5;
-
+  setStyle("bold", 9, COLOR_TEAL);
+  writeLine(data.practiceName, 3.5, "center");
   if (data.practicePhone) {
-    doc.setFont(FONT, "normal");
-    doc.setFontSize(7);
-    setColor(doc, COLOR_GRAY);
-    doc.text(data.practicePhone, W / 2, y, { align: "center" });
-    y += 3;
+    setStyle("normal", 7, COLOR_GRAY);
+    writeLine(data.practicePhone, 3, "center");
   }
 
   // Divider
   const [lr, lg, lb] = hexToRgb(COLOR_LIGHT_GRAY);
   doc.setDrawColor(lr, lg, lb);
   doc.setLineWidth(0.3);
-  doc.line(M, y, W - M, y);
+  doc.line(left, y, right, y);
   y += 3;
 
   // Patient / Client
-  doc.setFont(FONT, "normal");
-  doc.setFontSize(7);
-  setColor(doc, COLOR_DARK);
-  doc.text(`Patient: ${data.patientName} (${data.species})`, M, y);
-  doc.text(`Owner: ${data.clientName}`, W - M, y, { align: "right" });
-  y += 4;
+  setStyle("normal", 7, COLOR_DARK);
+  writePair(
+    `Patient: ${data.patientName} (${data.species})`,
+    `Owner: ${data.clientName}`,
+    4,
+  );
 
   // Medication (bold, larger)
-  doc.setFont(FONT, "bold");
-  doc.setFontSize(10);
-  setColor(doc, COLOR_DARK);
-  doc.text(data.medicationName, M, y);
-  y += 4;
+  setStyle("bold", 10, COLOR_DARK);
+  writeLine(data.medicationName, 4);
 
   // Dosage & frequency
-  doc.setFontSize(8);
-  doc.text(`${data.dosage}  —  ${data.frequency}`, M, y);
-  y += 4;
+  setStyle("bold", 8, COLOR_DARK);
+  writeLine(`${data.dosage}  —  ${data.frequency}`, 4);
 
   // Instructions
   if (data.instructions) {
-    doc.setFont(FONT, "normal");
-    doc.setFontSize(7);
-    setColor(doc, COLOR_DARK);
-    const lines = doc.splitTextToSize(data.instructions, W - M * 2);
-    doc.text(lines, M, y);
-    y += lines.length * 3;
+    setStyle("normal", 7, COLOR_DARK);
+    writeLine(data.instructions, 3);
   }
-
   y += 1;
 
   // Prescriber & date
-  doc.setFont(FONT, "normal");
-  doc.setFontSize(6.5);
-  setColor(doc, COLOR_GRAY);
-  doc.text(`Prescribed by: ${data.prescribedBy}`, M, y);
-  doc.text(`Date: ${data.startDate}`, W - M, y, { align: "right" });
-  y += 3;
+  setStyle("normal", 6.5, COLOR_GRAY);
+  writePair(
+    `Prescribed by: ${data.prescribedBy}`,
+    `Date: ${data.startDate}`,
+    3,
+  );
 
   // Quantity & refills
   const extras: string[] = [];
   if (data.quantity) extras.push(`Qty: ${data.quantity}`);
   if (data.refillsRemaining !== undefined)
     extras.push(`Refills: ${data.refillsRemaining}`);
-  if (extras.length > 0) {
-    doc.text(extras.join("   |   "), M, y);
-  }
+  if (extras.length > 0) writeLine(extras.join("   |   "), 3);
 
   return doc;
 }
@@ -417,9 +455,15 @@ export function generatePrescriptionLabelPdf(
 // 3. Medical Record Summary PDF
 // ---------------------------------------------------------------------------
 
+export interface MedicalSummaryFonts {
+  regular: string;
+  bold: string;
+  italic: string;
+}
+
 export interface MedicalSummaryData {
   locale?: Language;
-  fontBase64?: string;
+  font?: MedicalSummaryFonts | null;
   practiceName: string;
   practiceAddress?: string;
   practicePhone?: string;
@@ -478,9 +522,9 @@ export interface MedicalSummaryData {
   generatedDate?: string;
 }
 
-export async function loadMedicalSummaryFont(): Promise<string> {
-  const response = await fetch("/fonts/NotoSans-Regular.ttf");
-  if (!response.ok) throw new Error("Unable to load PDF font");
+async function readPdfFont(path: string): Promise<string> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`Unable to load PDF font: ${path}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = "";
   for (let i = 0; i < bytes.length; i += 8192) {
@@ -489,17 +533,50 @@ export async function loadMedicalSummaryFont(): Promise<string> {
   return btoa(binary);
 }
 
+export function loadRegularPdfFont() {
+  return readPdfFont("/fonts/NotoSans-Regular.ttf");
+}
+
+export async function loadMedicalSummaryFont(): Promise<MedicalSummaryFonts | null> {
+  try {
+    const [regular, bold, italic] = await Promise.all([
+      loadRegularPdfFont(),
+      readPdfFont("/fonts/NotoSans-Bold.ttf"),
+      readPdfFont("/fonts/NotoSans-Italic.ttf"),
+    ]);
+    return { regular, bold, italic };
+  } catch {
+    // Keep PDF export available with jsPDF's built-in font if Noto Sans is unavailable.
+    return null;
+  }
+}
+
+const BUILT_IN_FONT_LACKS =
+  /[^\t\n\r\x20-\x7e\xa0-\xff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/u;
+
+/** Whether any value that will be written to a summary needs the Unicode font. */
+export function medicalSummaryNeedsUnicodeFont(value: unknown): boolean {
+  if (typeof value === "string") return BUILT_IN_FONT_LACKS.test(value);
+  if (Array.isArray(value)) return value.some(medicalSummaryNeedsUnicodeFont);
+  if (!value || typeof value !== "object") return false;
+  return Object.values(value as Record<string, unknown>).some(
+    medicalSummaryNeedsUnicodeFont,
+  );
+}
+
 export function generateMedicalSummaryPdf(data: MedicalSummaryData): jsPDF {
-  const doc = new jsPDF();
+  const doc = createPdf();
   const locale = data.locale ?? "en";
   const label = (key: SummaryLabel, values?: Record<string, string | number>) =>
     summaryText(locale, key, values);
-  const FONT = data.fontBase64 ? "NotoSans" : "helvetica";
-  if (data.fontBase64) {
-    doc.addFileToVFS("NotoSans-Regular.ttf", data.fontBase64);
-    for (const style of ["normal", "bold", "italic"] as const) {
-      doc.addFont("NotoSans-Regular.ttf", FONT, style, "Identity-H");
-    }
+  const FONT = data.font?.regular ? "NotoSans" : "helvetica";
+  if (data.font?.regular) {
+    doc.addFileToVFS("NotoSans-Regular.ttf", data.font.regular);
+    doc.addFileToVFS("NotoSans-Bold.ttf", data.font.bold);
+    doc.addFileToVFS("NotoSans-Italic.ttf", data.font.italic);
+    doc.addFont("NotoSans-Regular.ttf", FONT, "normal", "Identity-H");
+    doc.addFont("NotoSans-Bold.ttf", FONT, "bold", "Identity-H");
+    doc.addFont("NotoSans-Italic.ttf", FONT, "italic", "Identity-H");
     doc.setFont(FONT);
   } else if (locale !== "en") {
     throw new Error("A Unicode font is required for translated medical summaries");
@@ -999,7 +1076,7 @@ export interface VaccinationCertificateData {
 export function generateVaccinationCertificatePdf(
   data: VaccinationCertificateData,
 ): jsPDF {
-  const doc = new jsPDF();
+  const doc = createPdf();
   let y = PAGE_MARGIN;
 
   doc.setFont(FONT, "bold");
@@ -1275,7 +1352,7 @@ function drawCertificateFooter(
 export function generateVaccinationHistoryCertificatePdf(
   data: StaffVaccinationCertificateData,
 ): jsPDF {
-  const doc = new jsPDF();
+  const doc = createPdf();
   let y = drawCertificateHeader(doc, data, "VACCINATION CERTIFICATE");
   y = drawCertificateIdentity(doc, data, y);
 
@@ -1369,7 +1446,7 @@ export function generateVaccinationHistoryCertificatePdf(
 export function generateRabiesVaccinationCertificatePdf(
   data: RabiesVaccinationCertificateData,
 ): jsPDF {
-  const doc = new jsPDF();
+  const doc = createPdf();
   let y = drawCertificateHeader(doc, data, "RABIES VACCINATION CERTIFICATE");
   y = drawCertificateIdentity(doc, data, y);
 
@@ -1487,7 +1564,7 @@ export interface ReportPdfData {
 }
 
 export function generateReportPdf(data: ReportPdfData): jsPDF {
-  const doc = new jsPDF({
+  const doc = createPdf({
     orientation: data.columns.length > 4 ? "landscape" : "portrait",
   });
   const margin = 16;
@@ -1606,10 +1683,56 @@ export interface DischargeInstructionsData {
   emergencyNotes?: string;
 }
 
+/** Render only owner-facing fields from a signed closeout. No printing or sending. */
+export function ownerInstructionsPdf(data: DischargeInstructionsData, locale: string, font: string) {
+  const uk = locale === "uk";
+  const doc = createPdf();
+  doc.addFileToVFS("NotoSans-Regular.ttf", font);
+  doc.addFont("NotoSans-Regular.ttf", "NotoSans", "normal", "Identity-H");
+  doc.setFont("NotoSans");
+  let y = PAGE_MARGIN;
+  function header() {
+    y = PAGE_MARGIN;
+    doc.setFontSize(11);
+    doc.setTextColor(COLOR_TEAL);
+    doc.text(data.patientName + " · " + data.visitDate, PAGE_MARGIN, y, { maxWidth: CONTENT_WIDTH });
+    y += 6 * doc.splitTextToSize(data.patientName + " · " + data.visitDate, CONTENT_WIDTH).length + 4;
+  }
+  function block(text?: string, heading = false) {
+    if (!text?.trim()) return;
+    doc.setFontSize(heading ? 13 : 11);
+    const lines: string[] = doc.splitTextToSize(text.trim(), CONTENT_WIDTH);
+    for (const line of lines) {
+      if (y > 297 - PAGE_MARGIN - (heading ? 10 : 0)) { doc.addPage(); header(); }
+      doc.setFontSize(heading ? 13 : 11);
+      doc.setTextColor(heading ? COLOR_TEAL : COLOR_DARK);
+      doc.text(line, PAGE_MARGIN, y);
+      y += 6;
+    }
+    y += 3;
+  }
+  header();
+  block(uk ? "Рекомендації для власника" : "Discharge instructions", true);
+  block([data.practiceName, data.practicePhone, data.doctorName].filter(Boolean).join(" · "));
+  block([data.clientName, data.species].filter(Boolean).join(" · "));
+  block(data.diagnosis);
+  if (data.medications.length) block(uk ? "Призначення" : "Medications", true);
+  for (const med of data.medications) block([med.name, med.dosage, med.frequency, med.instructions].filter(Boolean).join(" · "));
+  if (data.instructions.length) block(uk ? "Догляд удома" : "Home care", true);
+  for (const line of data.instructions) block(line);
+  if (data.followUpDate) { block(uk ? "Повторний прийом" : "Follow-up", true); block(data.followUpDate); }
+  if (data.emergencyNotes) { block(uk ? "Тривожні ознаки" : "Warning signs", true); block(data.emergencyNotes); }
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i); doc.setFontSize(9); doc.text(i + " / " + pages, 190, 286, { align: "right" });
+  }
+  return doc;
+}
+
 export function generateDischargeInstructions(
   data: DischargeInstructionsData,
 ): jsPDF {
-  const doc = new jsPDF();
+  const doc = createPdf();
   let y = PAGE_MARGIN;
 
   // Header

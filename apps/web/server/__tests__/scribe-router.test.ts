@@ -1,3 +1,4 @@
+import { APICallError, RetryError } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import {
@@ -11,9 +12,16 @@ const mocks = vi.hoisted(() => ({
   reservePreviewAi: vi.fn(),
   recordAuditLog: vi.fn(async () => undefined),
   draftScribeNote: vi.fn(),
+  proposeVisitCorrection: vi.fn(),
+  proposeOwnerSummary: vi.fn(),
+  findScribeVisit: vi.fn(),
+  requireOpenVisit: vi.fn(),
   transcribeScribeSegment: vi.fn(),
   isScribeAudioConfigured: vi.fn(() => true),
-  rateLimit: vi.fn(async () => ({ success: true })),
+  rateLimit: vi.fn(
+    async (): Promise<{ success: boolean; resetAt?: Date }> => ({ success: true }),
+  ),
+  refundRateLimit: vi.fn(async () => undefined),
   recordUsage: vi.fn(async () => undefined),
   readHostedAiAccess: vi.fn(async () => ({
     allowed: true,
@@ -53,6 +61,11 @@ vi.mock("@/lib/audit", () => ({ recordAuditLog: mocks.recordAuditLog }));
 vi.mock("@/lib/scribe/draft", () => ({
   draftScribeNote: mocks.draftScribeNote,
 }));
+vi.mock("@/lib/scribe/visit-correction", () => ({ proposeVisitCorrection: mocks.proposeVisitCorrection, proposeOwnerSummary: mocks.proposeOwnerSummary }));
+vi.mock("@/lib/scribe/visit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/scribe/visit")>()),
+  requireOpenVisit: mocks.requireOpenVisit,
+}));
 vi.mock("@/lib/scribe/transcribe", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scribe/transcribe")>()),
   transcribeScribeSegment: mocks.transcribeScribeSegment,
@@ -61,6 +74,7 @@ vi.mock("@/lib/scribe/transcribe", async (importOriginal) => ({
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
   rateLimit: mocks.rateLimit,
+  refundRateLimit: mocks.refundRateLimit,
 }));
 vi.mock("@/lib/billing/usage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/billing/usage")>()),
@@ -89,9 +103,11 @@ vi.mock("@/lib/scribe/recordings", async (importOriginal) => ({
 vi.mock("@/lib/scribe/visit-store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/scribe/visit-store")>()),
   purgePracticeScribeData: mocks.purgePracticeScribeData,
+  findScribeVisit: mocks.findScribeVisit,
 }));
 
 const { scribeRouter } = await import("../routers/scribe");
+const { SoapDraftUnavailableError } = await import("@/lib/ai/soap-draft");
 
 const PRACTICE_ID = "00000000-0000-0000-0000-0000000000aa";
 const USER_ID = "00000000-0000-0000-0000-000000000001";
@@ -115,6 +131,7 @@ function createDb(selectResults: unknown[][] = [], updatedRows: unknown[] = []) 
     const result = results.shift() ?? [];
     const builder = {
       from: vi.fn(() => builder),
+      leftJoin: vi.fn(() => builder),
       where: vi.fn(() => builder),
       limit: vi.fn(async () => result),
     };
@@ -158,6 +175,56 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+});
+
+describe("owner summary", () => {
+  const appointmentId = "11111111-1111-4111-8111-111111111111";
+  const patientId = "22222222-2222-4222-8222-222222222222";
+  const input = { appointmentId, patientId, language: "uk" as const };
+  const source = [{ id: "33333333-3333-4333-8333-333333333333", plan: "<p>Follow up in four days.</p>" }];
+  it("returns only a proposal from the unique signed visit plan and audits no clinical text", async () => {
+    mocks.findScribeVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    mocks.proposeOwnerSummary.mockResolvedValueOnce({ text: "Follow up in four days.", uncertainty: [] });
+    const { db, insertValues } = createDb([OPTED_IN, source, OPTED_IN, source]);
+    const result = await caller(db).proposeOwnerSummary(input);
+    expect(result.sourcePlan).toBe("Follow up in four days.");
+    expect(mocks.proposeOwnerSummary.mock.calls.at(-1)?.[0]).toBe("Follow up in four days.");
+    expect(JSON.stringify(insertValues.mock.calls)).not.toContain("Follow up");
+  });
+  it("rejects a wrong patient, ambiguous source, changed source, and unauthorized role", async () => {
+    mocks.findScribeVisit.mockResolvedValueOnce({ id: appointmentId, patientId: "another" });
+    await expect(caller(createDb([OPTED_IN]).db).proposeOwnerSummary(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    mocks.findScribeVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    await expect(caller(createDb([OPTED_IN, [...source, ...source]]).db).proposeOwnerSummary(input)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    mocks.findScribeVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    mocks.proposeOwnerSummary.mockResolvedValueOnce({ text: "Draft", uncertainty: [] });
+    await expect(caller(createDb([OPTED_IN, source, OPTED_IN, [{ ...source[0], plan: "Changed" }]]).db).proposeOwnerSummary(input)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(caller(createDb().db, "viewer").proposeOwnerSummary(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+describe("visit correction", () => {
+  const appointmentId = "11111111-1111-4111-8111-111111111111";
+  const patientId = "22222222-2222-4222-8222-222222222222";
+  const input = { appointmentId, patientId, note: DRAFT, instruction: "Four days", language: "uk" as const };
+
+  it("returns a proposal only for the selected patient's open visit and audits no content", async () => {
+    mocks.requireOpenVisit.mockResolvedValueOnce({ id: appointmentId, patientId });
+    mocks.proposeVisitCorrection.mockResolvedValueOnce({ changes: [{ section: "subjective", text: "Four days" }], question: "" });
+    const { db, insertValues } = createDb([OPTED_IN]);
+    const result = await caller(db).proposeVisitCorrection(input);
+    expect(result.changes).toHaveLength(1);
+    expect(mocks.requireOpenVisit).toHaveBeenCalledWith(expect.anything(), appointmentId);
+    expect(JSON.stringify(insertValues.mock.calls)).not.toContain(input.instruction);
+    expect(mocks.recordUsage).toHaveBeenCalled();
+  });
+
+  it("refuses a different patient and unauthorized role before calling the model", async () => {
+    mocks.requireOpenVisit.mockResolvedValueOnce({ id: appointmentId, patientId: "33333333-3333-4333-8333-333333333333" });
+    await expect(caller(createDb().db).proposeVisitCorrection(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(caller(createDb().db, "viewer").proposeVisitCorrection(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.proposeVisitCorrection).not.toHaveBeenCalled();
+  });
 });
 
 describe("scribe availability", () => {
@@ -365,6 +432,7 @@ describe("scribe drafting", () => {
       "scribe.transcribeSegment",
       "scribe.transcribeVisitSegment",
       "scribe.draftVisitNote",
+      "scribe.correctionRecovery", "scribe.proposeVisitCorrection",
     ]) {
       expect(skipList).toContain(`"${path}"`);
     }
@@ -472,6 +540,110 @@ describe("scribe drafting", () => {
   });
 });
 
+describe("drafts included with a recording", () => {
+  const ownRecording = {
+    createdBy: USER_ID,
+    appointmentId: null,
+    source: "browser",
+    audioSeconds: 1,
+    deviceKeyHash: null,
+  };
+
+  it("ends after a day's worth, before the provider is called", async () => {
+    mocks.findRecording.mockResolvedValueOnce(ownRecording);
+    mocks.rateLimit
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: false });
+
+    await expect(
+      caller(createDb([OPTED_IN]).db).draftFromTranscript({
+        transcript: TRANSCRIPT,
+        recordingKey: RECORDING_KEY,
+      }),
+    ).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: expect.stringContaining("drafted many times today"),
+    });
+
+    expect(mocks.rateLimit).toHaveBeenLastCalledWith({
+      key: `scribe-included-draft:${PRACTICE_ID}:${RECORDING_KEY}`,
+      limit: 20,
+      windowMs: 24 * 60 * 60 * 1000,
+    });
+    expect(mocks.draftScribeNote).not.toHaveBeenCalled();
+  });
+
+  const refused = (statusCode?: number) =>
+    new APICallError({
+      message: "No answer",
+      url: "https://ai.example.com",
+      requestBodyValues: {},
+      statusCode,
+    });
+
+  it.each([
+    ["the provider is overloaded", refused(529), true],
+    [
+      "it stays overloaded",
+      new RetryError({
+        message: "Gave up",
+        reason: "maxRetriesExceeded",
+        errors: [refused(529), refused(529)],
+      }),
+      true,
+    ],
+    ["it can't be reached", refused(), true],
+    [
+      "Google refuses our sign-in",
+      Object.assign(new Error("Error code invalid_target"), {
+        response: { status: 400 },
+        code: 400,
+      }),
+      true,
+    ],
+    [
+      "Google's sign-in can't be reached",
+      Object.assign(new Error("request failed"), { code: "ENOTFOUND" }),
+      true,
+    ],
+    ["our time limit ends its work", new DOMException("Too slow", "TimeoutError"), false],
+    ["its answer can't be read", refused(200), false],
+    ["its answer has no note", new SoapDraftUnavailableError(), false],
+  ])("when %s, the draft is given back: %#", async (_when, error, givenBack) => {
+    const resetAt = new Date("2026-05-02T09:00:00Z");
+    mocks.findRecording.mockResolvedValueOnce(ownRecording);
+    mocks.rateLimit
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: true, resetAt });
+    mocks.draftScribeNote.mockRejectedValueOnce(error);
+
+    await expect(
+      caller(createDb([OPTED_IN]).db).draftFromTranscript({
+        transcript: TRANSCRIPT,
+        recordingKey: RECORDING_KEY,
+      }),
+    ).rejects.toThrow();
+
+    expect(mocks.refundRateLimit.mock.calls).toEqual(
+      givenBack
+        ? [[`scribe-included-draft:${PRACTICE_ID}:${RECORDING_KEY}`, resetAt]]
+        : [],
+    );
+  });
+
+  it("does not limit pasted transcripts, which are counted one by one", async () => {
+    await caller(createDb([OPTED_IN]).db).draftFromTranscript({
+      transcript: TRANSCRIPT,
+    });
+    expect(mocks.rateLimit).toHaveBeenCalledTimes(1);
+    expect(mocks.recordUsage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ billableQuantity: 1 }),
+      expect.anything(),
+    );
+  });
+});
+
 describe("scribe recording", () => {
   it("transcribes a segment and hands the decoded audio to the provider", async () => {
     const { db } = createDb([OPTED_IN]);
@@ -488,7 +660,7 @@ describe("scribe recording", () => {
     expect(input.wav).toBeInstanceOf(Uint8Array);
     expect(input.wav.length).toBe(44 + SCRIBE_SAMPLE_RATE * 2);
     expect(input).toMatchObject({
-      vocabulary: ["Otomax"],
+      vocabulary: undefined,
       previousTail: "and he is off his food",
       species: "Dog",
     });

@@ -1,7 +1,12 @@
+import {speechLanguageName} from "@/lib/assistant/spoken-language";
+import {spokenPosition} from "@/lib/assistant/meaning";
+import { auditVisitUsage } from "@/lib/scribe/visit-usage";
+import { nextAuthSecret } from "@/lib/auth-secret";
+import { recoveryInput, recoverCorrection } from "@/lib/scribe/correction-recovery";
 import { z } from "zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { captureSessions, practices } from "@openpims/db";
+import { captureSessions, practices, soapNotes, clinicalRecordCorrections } from "@openpims/db";
 import {
   createRouter,
   protectedProcedure,
@@ -9,9 +14,11 @@ import {
   requireRole,
 } from "../trpc";
 import { AgentNotConfiguredError, isAgentConfigured } from "@/lib/agent";
-import { SoapDraftUnavailableError } from "@/lib/ai/soap-draft";
+import { SoapDraftUnavailableError, soapDraftSchema } from "@/lib/ai/soap-draft";
+import { proposeVisitCorrection, proposeOwnerSummary } from "@/lib/scribe/visit-correction";
+import { soapSectionText } from "@/lib/records/soap-content";
 import { readHostedAiAccess } from "@/lib/billing/ai-access";
-import type { ModelUsage } from "@/lib/ai/model-usage";
+import { addModelUsage,type ModelUsage } from "@/lib/ai/model-usage";
 import {
   clinicalTextInput,
   optionalClinicalTextInput,
@@ -68,11 +75,13 @@ import {
   SCRIBE_PATIENT_NAME_MAX_LENGTH,
   SCRIBE_SPECIES_MAX_LENGTH,
   SCRIBE_TRANSCRIPT_MAX_LENGTH,
+  SCRIBE_CORRECTION_MAX_LENGTH,
 } from "@/lib/scribe/policy";
 import {
   isScribeAudioConfigured,
   SCRIBE_PREVIOUS_TAIL_MAX_LENGTH,
   ScribeAudioUnsupportedError,
+  speechServerUrl,
   transcribeScribeSegment,
 } from "@/lib/scribe/transcribe";
 
@@ -92,6 +101,19 @@ const UNAVAILABLE = {
  */
 const TRANSCRIBE_RATE_LIMIT = 30;
 const DRAFT_RATE_LIMIT = 10;
+
+/**
+ * A visit as the chart names it. The patient is checked against the visit,
+ * so a recording, draft or phone link can only belong to the chart it was
+ * started from. A chart opened before an update doesn't name the patient, and
+ * must still be able to finish its note.
+ */
+const visitInput = z
+  .object({
+    appointmentId: z.string().guid(),
+    patientId: z.string().guid().optional(),
+  })
+  .strict();
 
 /** Both gates (deployment switch and the clinic's opt-in), no provider call. */
 async function assertScribeOpen(ctx: ScribeContext) {
@@ -206,6 +228,9 @@ export const scribeRouter = createRouter({
       z
         .object({
           audio: z.string().min(1).max(SCRIBE_SEGMENT_MAX_BASE64_LENGTH),
+          language: z.enum(SCRIBE_LANGUAGES).optional(),
+          spokenLanguage:z.string().length(2).refine(code=>!!speechLanguageName(code)).optional(),
+          picker: z.enum(["patient","slot"]).optional(),
           /** Names the recording this part belongs to (chosen by the page). */
           recordingKey: z.string().uuid(),
           previousTail: z
@@ -246,10 +271,12 @@ export const scribeRouter = createRouter({
         text = await transcribeScribeSegment(
           {
             wav,
+            language: input.language,
+            spokenLanguage:input.spokenLanguage,
             previousTail: input.previousTail,
             patientName: input.patientName,
             species: input.species,
-            vocabulary: await loadScribeVocabulary(ctx.db, ctx.practiceId),
+            vocabulary: speechServerUrl() ? await loadScribeVocabulary(ctx.db, ctx.practiceId) : undefined,
           },
           { onUsage: (usage) => (model = usage) },
         );
@@ -269,6 +296,8 @@ export const scribeRouter = createRouter({
         });
       }
 
+      const selection = input.picker && text ? await spokenPosition(text,input.picker) : null;
+      if(selection) model=model ? addModelUsage(model,selection.usage) : selection.usage;
       // Metered by how much audio the server itself measured.
       await meterRecordedAudio(ctx, {
         ...recording,
@@ -276,7 +305,7 @@ export const scribeRouter = createRouter({
         model,
       });
 
-      return { text };
+      return { text, position:selection?.position };
     }),
 
   /**
@@ -323,7 +352,7 @@ export const scribeRouter = createRouter({
             ctx.user.id,
           )
         : false;
-      await assertMayCallProvider(ctx, {
+      const call = await assertMayCallProvider(ctx, {
         name: "scribe-draft",
         perMinute: DRAFT_RATE_LIMIT,
         message: "Too many drafts at once. Wait a minute and try again.",
@@ -331,7 +360,10 @@ export const scribeRouter = createRouter({
         ...(fromRecording ? {} : { unit: "ai_action" as const }),
         // ...and in a preview it shares that recording's AI action.
         ...(fromRecording && recordingKey
-          ? { previewKey: scribeRecordingPreviewKey(recordingKey) }
+          ? {
+              includedDraftOf: recordingKey,
+              previewKey: scribeRecordingPreviewKey(recordingKey),
+            }
           : {}),
       });
 
@@ -346,6 +378,7 @@ export const scribeRouter = createRouter({
           { onUsage: (usage) => (model = usage) },
         );
       } catch (e) {
+        await call.failed(e);
         if (e instanceof AgentNotConfiguredError) {
           throw new TRPCError({
             code: "PRECONDITION_FAILED",
@@ -378,13 +411,14 @@ export const scribeRouter = createRouter({
   /** The visit's transcript so far, and whether a phone is recording it. */
   visitTranscript: protectedProcedure
     .use(requireRole("admin", "veterinarian"))
-    .input(z.object({ appointmentId: z.string().guid() }).strict())
+    .input(visitInput)
     .query(async ({ ctx, input }) => {
       await assertScribeOpen(ctx);
       const visit = await findScribeVisit(
         ctx.db,
         ctx.practiceId,
         input.appointmentId,
+        input.patientId,
       );
       if (!visit) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Visit not found." });
@@ -420,20 +454,20 @@ export const scribeRouter = createRouter({
     .use(requireRole("admin", "veterinarian"))
     .use(requireFeature("agent"))
     .input(
-      z
-        .object({
-          appointmentId: z.string().guid(),
-          clientKey: z.string().uuid(),
-          recordingKey: z.string().uuid(),
-          audio: z.string().min(1).max(SCRIBE_SEGMENT_MAX_BASE64_LENGTH),
-        })
-        .strict(),
+      visitInput.extend({
+        language: z.enum(SCRIBE_LANGUAGES).optional(),
+        clientKey: z.string().uuid(),
+        recordingKey: z.string().uuid(),
+        audio: z.string().min(1).max(SCRIBE_SEGMENT_MAX_BASE64_LENGTH),
+      }),
     )
     .mutation(async ({ ctx, input }) => {
       const { wav, durationSeconds } = readSegmentAudio(input.audio);
       return transcribeIntoVisit(ctx, {
         appointmentId: input.appointmentId,
+        patientId: input.patientId,
         clientKey: input.clientKey,
+        language: input.language,
         recordingKey: input.recordingKey,
         wav,
         durationSeconds,
@@ -445,18 +479,100 @@ export const scribeRouter = createRouter({
   draftVisitNote: protectedProcedure
     .use(requireRole("admin", "veterinarian"))
     .use(requireFeature("agent"))
-    .input(z.object({ appointmentId: z.string().guid(), language: z.enum(SCRIBE_LANGUAGES).optional() }).strict())
-    .mutation(async ({ ctx, input }) => draftVisitNote(ctx, input.appointmentId, input.language)),
+    .input(visitInput.extend({ language: z.enum(SCRIBE_LANGUAGES).optional() }))
+    .mutation(async ({ ctx, input }) =>
+      draftVisitNote(ctx, input.appointmentId, input.patientId, input.language),
+    ),
+
+  correctionRecovery: protectedProcedure
+    .use(requireRole("admin", "veterinarian"))
+    .use(requireFeature("agent"))
+    .input(recoveryInput)
+    .mutation(async ({ ctx, input }) => {
+      const visit = await requireOpenVisit(ctx, input.appointmentId);
+      if (visit.patientId !== input.patientId) throw new TRPCError({ code: "NOT_FOUND" });
+      const secret = nextAuthSecret();
+      if (!secret) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+      try {
+        return recoverCorrection(input, ctx.practiceId, ctx.user.id, secret);
+      } catch {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Correction unavailable." });
+      }
+    }),
+
+  /** A proposed correction only; the existing SOAP editor owns persistence. */
+  proposeVisitCorrection: protectedProcedure
+    .use(requireRole("admin", "veterinarian"))
+    .use(requireFeature("agent"))
+    .input(z.object({
+      appointmentId: z.string().guid(),
+      patientId: z.string().guid(),
+      note: soapDraftSchema,
+      instruction: z.string().trim().min(1).max(SCRIBE_CORRECTION_MAX_LENGTH),
+      language: z.enum(SCRIBE_LANGUAGES),
+    }).strict())
+    .mutation(async ({ ctx, input }) => {
+      const visit = await requireOpenVisit(ctx, input.appointmentId);
+      if (visit.patientId !== input.patientId) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Visit not found for this patient." });
+      }
+      await assertMayCallProvider(ctx, { name: "scribe-correction", perMinute: DRAFT_RATE_LIMIT,
+        message: "Too many requests. Wait a minute and try again.", unit: "ai_action" });
+      let model: ModelUsage | null = null;
+      try {
+        const proposal = await proposeVisitCorrection(input, { onUsage: (usage) => { model = usage; } });
+        await recordScribeDraftUsage(ctx, { fromRecording: false, model });
+        await auditVisitUsage(ctx, visit.id, "correction", model);
+        await recordScribeAudit(ctx, "drafted", { correctionCharacters: input.instruction.length }, visit.id);
+        return proposal;
+      } catch {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not prepare the correction. Try again." });
+      }
+    }),
+
+  /** Suggest owner-facing wording from one current signed visit plan. */
+  proposeOwnerSummary: protectedProcedure
+    .use(requireRole("admin", "veterinarian"))
+    .use(requireFeature("agent"))
+    .input(z.object({ appointmentId: z.string().guid(), patientId: z.string().guid(), language: z.enum(SCRIBE_LANGUAGES) }).strict())
+    .mutation(async ({ ctx, input }) => {
+      await assertScribeOpen(ctx);
+      const visit = await findScribeVisit(ctx.db, ctx.practiceId, input.appointmentId);
+      if (!visit || visit.patientId !== input.patientId) throw new TRPCError({ code: "NOT_FOUND", message: "Visit not found for this patient." });
+      const loadPlan = async () => {
+        const rows = await ctx.db.select({ id: soapNotes.id, plan: soapNotes.plan }).from(soapNotes)
+          .leftJoin(clinicalRecordCorrections, and(eq(clinicalRecordCorrections.soapNoteId, soapNotes.id), eq(clinicalRecordCorrections.practiceId, ctx.practiceId)))
+          .where(and(eq(soapNotes.practiceId, ctx.practiceId), eq(soapNotes.patientId, input.patientId), eq(soapNotes.appointmentId, input.appointmentId), eq(soapNotes.status, "finalized"), isNull(soapNotes.deletedAt), isNull(clinicalRecordCorrections.id))).limit(2);
+        if (rows.length !== 1) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Select one current signed visit note before preparing instructions." });
+        const row = rows[0]!;
+        const plan = soapSectionText(row.plan);
+        if (!plan) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The signed visit note has no plan." });
+        return { id: row.id, plan };
+      };
+      const source = await loadPlan();
+      await assertMayCallProvider(ctx, { name: "scribe-owner-summary", perMinute: DRAFT_RATE_LIMIT, message: "Too many requests. Wait a minute and try again.", unit: "ai_action" });
+      let model: ModelUsage | null = null;
+      let proposal;
+      try { proposal = await proposeOwnerSummary(source.plan, input.language, { onUsage: usage => { model = usage; } }); }
+      catch { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not prepare owner instructions." }); }
+      await recordScribeDraftUsage(ctx, { fromRecording: false, model });
+      const latest = await loadPlan();
+      if (latest.id !== source.id || latest.plan !== source.plan) throw new TRPCError({ code: "CONFLICT", message: "The signed source changed. Prepare the instructions again." });
+      await auditVisitUsage(ctx, visit.id, "instructions", model);
+      await recordScribeAudit(ctx, "drafted", { ownerSummary: 1 }, visit.id);
+      return { ...proposal, sourcePlan: source.plan, sourceId: source.id };
+    }),
 
   /** Throw away the visit's transcript and stop any phone recording. */
   clearVisitTranscript: protectedProcedure
     .use(requireRole("admin", "veterinarian"))
-    .input(z.object({ appointmentId: z.string().guid() }).strict())
+    .input(visitInput)
     .mutation(async ({ ctx, input }) => {
       const visit = await findScribeVisit(
         ctx.db,
         ctx.practiceId,
         input.appointmentId,
+        input.patientId,
       );
       if (!visit) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Visit not found." });
@@ -472,7 +588,7 @@ export const scribeRouter = createRouter({
   startPhoneRecording: protectedProcedure
     .use(requireRole("admin", "veterinarian"))
     .use(requireFeature("agent"))
-    .input(z.object({ appointmentId: z.string().guid() }).strict())
+    .input(visitInput)
     .mutation(async ({ ctx, input }) => {
       await assertScribeOpen(ctx);
       if (!isScribeAudioConfigured()) {
@@ -481,7 +597,11 @@ export const scribeRouter = createRouter({
           message: "Recording needs an AI model that accepts audio.",
         });
       }
-      const visit = await requireOpenVisit(ctx, input.appointmentId);
+      const visit = await requireOpenVisit(
+        ctx,
+        input.appointmentId,
+        input.patientId,
+      );
       await endPhoneLinks(ctx.db, ctx.practiceId, visit.id);
       const token = generateCaptureToken();
       const expiresAt = new Date(Date.now() + SCRIBE_PHONE_LINK_TTL_MS);

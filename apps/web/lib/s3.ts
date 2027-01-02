@@ -93,6 +93,8 @@ export type ObjectReadResult =
       contentType?: string;
       etag?: string;
       versionId?: string;
+      /** When storage says these bytes were saved. */
+      lastModified?: Date;
     }
   | { status: "missing" }
   | { status: "failed" };
@@ -328,6 +330,15 @@ function objectUrl(config: StorageConfig, key: string): string {
 
 export const OBJECT_STORAGE_IO_TIMEOUT_MS = 15_000;
 
+/**
+ * Uploads fit in that time. A large clinic's backup is many times bigger, so
+ * every two megabytes over 20 add a second. That still leaves the nightly job
+ * enough time for the others.
+ */
+function ioTimeoutMs(bytes = 0): number {
+  return OBJECT_STORAGE_IO_TIMEOUT_MS + Math.max(0, bytes - 20_000_000) / 2_000;
+}
+
 async function putObject(
   config: StorageConfig,
   key: string,
@@ -338,7 +349,7 @@ async function putObject(
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
-    OBJECT_STORAGE_IO_TIMEOUT_MS,
+    ioTimeoutMs(body.byteLength),
   );
 
   try {
@@ -461,7 +472,7 @@ async function readObject(
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
-    OBJECT_STORAGE_IO_TIMEOUT_MS,
+    ioTimeoutMs(options.maxBytes),
   );
 
   try {
@@ -507,6 +518,7 @@ async function readObject(
         contentType: res.blob.contentType,
         etag: res.blob.etag,
         ...(responseVersionId ? { versionId: responseVersionId } : {}),
+        ...(res.blob.uploadedAt ? { lastModified: res.blob.uploadedAt } : {}),
       };
     }
 
@@ -544,6 +556,7 @@ async function readObject(
       ...(res.ContentType ? { contentType: res.ContentType } : {}),
       ...(res.ETag ? { etag: res.ETag } : {}),
       ...(responseVersionId ? { versionId: responseVersionId } : {}),
+      ...(res.LastModified ? { lastModified: res.LastModified } : {}),
     };
   } catch (error) {
     return {
@@ -627,7 +640,7 @@ export async function getSignedUrl(
  *
  * @param key Object key to delete
  */
-export async function deleteFile(key: string): Promise<void> {
+export async function deleteFile(key: string, versionId?: string): Promise<void> {
   const config = primaryStorageConfig();
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -650,6 +663,7 @@ export async function deleteFile(key: string): Promise<void> {
       new DeleteObjectCommand({
         Bucket: config.bucket,
         Key: key,
+        ...(versionId ? { VersionId: versionId } : {}),
       }),
       { abortSignal: controller.signal },
     );

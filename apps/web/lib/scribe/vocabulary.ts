@@ -55,6 +55,20 @@ export function buildScribeVocabulary(names: readonly string[]): string[] {
   return terms;
 }
 
+// Opt-in deployment setting. Single spelling tokens only. These are untrusted data, never instructions.
+export function clinicHints(practiceId: string, raw?: string): string[] {
+  if (!raw || raw.length > 65536) return [];
+  try {
+    const dictionary = JSON.parse(raw);
+    if (!dictionary || !Object.hasOwn(dictionary, practiceId)) return [];
+    const hints = dictionary[practiceId];
+    if (!Array.isArray(hints)) return [];
+    return hints.filter((hint): hint is string => typeof hint === "string" &&
+      /^[\p{L}][\p{L}'’-]{2,31}$/u.test(hint) &&
+      hint.normalize("NFC") === hint).slice(0, 20);
+  } catch { return []; }
+}
+
 /** The clinic's medicines and preventives first, then everything else. */
 export async function loadScribeVocabulary(
   db: Database,
@@ -69,5 +83,5 @@ export async function loadScribeVocabulary(
       asc(products.name),
     )
     .limit(PRODUCT_SCAN_LIMIT);
-  return buildScribeVocabulary(rows.map((row) => row.name));
+  return buildScribeVocabulary([...clinicHints(practiceId, process.env.SCRIBE_CLINIC_HINTS), ...rows.map((row) => row.name)]);
 }

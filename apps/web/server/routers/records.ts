@@ -19,6 +19,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { TRPCError } from "@trpc/server";
 import { createRouter, protectedProcedure, requireRole } from "../trpc";
+import { soapProcedure } from "../soap-procedure";
 import {
   soapNotes,
   vaccinationRecords,
@@ -56,7 +57,6 @@ import {
   normalizeSoapSection,
   SOAP_SECTION_MAX_LENGTH,
 } from "@/lib/records/soap-content";
-import { hasUnresolvedSoapTemplatePrompts } from "@/lib/records/soap-templates";
 import {
   clinicalDateInput,
   clinicalTextInput,
@@ -155,6 +155,7 @@ import {
   type PatientHistoryRawRow,
 } from "../patient-history";
 import { effectiveAmbulatoryWorkspaceSettings } from "@/server/ambulatory-rollout";
+import { clinicUnits, type ClinicUnits } from "@/lib/clinic-units";
 
 export { PRESCRIPTION_INSTRUCTIONS_MAX_LENGTH } from "@/lib/records/prescription-policy";
 export {
@@ -265,6 +266,7 @@ async function practiceSettings(ctx: RecordsContext): Promise<{
   phone: string | null;
   email: string | null;
   timezone: string | null;
+  units: ClinicUnits;
   ambulatoryWorkspace: ReturnType<typeof effectiveAmbulatoryWorkspaceSettings>;
 }> {
   const [practice] = await ctx.db
@@ -293,6 +295,7 @@ async function practiceSettings(ctx: RecordsContext): Promise<{
     phone: practice.phone ?? null,
     email: practice.email ?? null,
     timezone: practice.timezone ?? null,
+    units: clinicUnits(practice.settings),
     ambulatoryWorkspace: effectiveAmbulatoryWorkspaceSettings(
       practice.settings,
     ),
@@ -452,6 +455,7 @@ const createPrescriptionInput = z
       PRESCRIPTION_INSTRUCTIONS_MAX_LENGTH,
     ),
     acknowledgeSafetyWarnings: z.boolean().default(false),
+    expectedWarningsHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   })
   .superRefine((input, ctx) => {
     if (
@@ -466,7 +470,7 @@ const createPrescriptionInput = z
     }
   });
 
-const createLabResultInput = z
+export const createLabResultInput = z
   .object({
     patientId: z.string().guid(),
     appointmentId: z.string().guid().optional(),
@@ -1326,6 +1330,284 @@ function rethrowSoapLifecycleError(error: unknown): never {
   throw error;
 }
 
+/** Shared clinical path used by dashboard and reviewed document import. */
+export async function createLabResultRecord(
+  ctx: { db: Database; practiceId: string; user: { id: string; name: string; role: string }; postCommitEffect?: (effect: (rootDb: Database) => Promise<void>) => void },
+  input: z.infer<typeof createLabResultInput>,
+) {
+      if (input.replacesLabResultId && ctx.user.role === "technician") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message:
+            "A veterinarian or administrator must create a replacement lab result.",
+        });
+      }
+      const creationPayloadHash = labOperationHash({
+        kind: "create",
+        patientId: input.patientId,
+        appointmentId: input.appointmentId ?? null,
+        testName: input.testName,
+        resultValue: input.resultValue ?? null,
+        unit: input.unit ?? null,
+        referenceRangeLow: input.referenceRangeLow ?? null,
+        referenceRangeHigh: input.referenceRangeHigh ?? null,
+        status: input.status,
+        resultFlag: input.resultFlag,
+        replacesLabResultId: input.replacesLabResultId ?? null,
+      });
+      const operation = await ctx.db.transaction(async (tx) => {
+        const txCtx: RecordsContext = { db: tx, practiceId: ctx.practiceId };
+        await lockLabOperation(txCtx, input.operationId);
+        if (input.replacesLabResultId) {
+          await lockLabResultSource(txCtx, input.replacesLabResultId);
+        }
+        const existingReplay = await tx
+          .select(getTableColumns(labResults))
+          .from(labResults)
+          .where(
+            and(
+              eq(labResults.practiceId, ctx.practiceId),
+              eq(labResults.creationOperationId, input.operationId),
+            ),
+          )
+          .limit(1);
+        if (existingReplay[0]) {
+          if (existingReplay[0].creationPayloadHash !== creationPayloadHash) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "This lab creation id was already used for different result data.",
+            });
+          }
+          if (input.replacesLabResultId) {
+            await assertLabReplacementReplay(txCtx, {
+              sourceLabResultId: input.replacesLabResultId,
+              replacementLabResultId: existingReplay[0].id,
+              operationId: input.operationId,
+              payloadHash: creationPayloadHash,
+            });
+          }
+          return { result: existingReplay[0], replayed: true as const };
+        }
+        await assertPatientBelongsToPractice(txCtx, input.patientId);
+        let replacementCorrectionId: string | null = null;
+        let shouldRegisterVisitWork = Boolean(input.appointmentId);
+        if (input.replacesLabResultId) {
+          const [source] = await tx
+            .select({
+              id: labResults.id,
+              correctionId: clinicalRecordCorrections.id,
+            })
+            .from(labResults)
+            .innerJoin(
+              clinicalRecordCorrections,
+              and(
+                eq(clinicalRecordCorrections.practiceId, ctx.practiceId),
+                eq(clinicalRecordCorrections.labResultId, labResults.id),
+              ),
+            )
+            .where(
+              and(
+                eq(labResults.id, input.replacesLabResultId),
+                eq(labResults.practiceId, ctx.practiceId),
+                activePracticePredicate(ctx.practiceId),
+                isNull(labResults.deletedAt),
+              ),
+            )
+            .limit(1)
+            .for("share", { of: labResults });
+          if (!source) {
+            throw new TRPCError({
+              code: "PRECONDITION_FAILED",
+              message:
+                "A replacement must point to an entered-in-error result in this patient chart.",
+            });
+          }
+          replacementCorrectionId = source.correctionId;
+
+          const [existingReplacement] = await tx
+            .select({ id: labResults.id })
+            .from(labResultReplacements)
+            .innerJoin(
+              labResults,
+              and(
+                eq(labResults.id, labResultReplacements.replacementLabResultId),
+                eq(labResults.practiceId, ctx.practiceId),
+              ),
+            )
+            .where(
+              and(
+                eq(labResultReplacements.practiceId, ctx.practiceId),
+                eq(labResultReplacements.sourceLabResultId, source.id),
+                isNull(labResults.deletedAt),
+              ),
+            )
+            .limit(1);
+          if (existingReplacement) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message:
+                "This entered-in-error result already has a replacement. Refresh the chart.",
+            });
+          }
+          const [sourceWork] = await tx
+            .select({ status: visitWorkItems.status })
+            .from(visitWorkItems)
+            .where(
+              and(
+                eq(visitWorkItems.practiceId, ctx.practiceId),
+                eq(visitWorkItems.labResultId, source.id),
+                isNull(visitWorkItems.deletedAt),
+              ),
+            )
+            .limit(1);
+          if (
+            sourceWork?.status === "charged" ||
+            sourceWork?.status === "no_charge"
+          ) {
+            shouldRegisterVisitWork = false;
+          }
+        }
+        if (input.appointmentId) {
+          if (input.replacesLabResultId) {
+            const [replacementAppointment] = await tx
+              .select({ status: appointments.status })
+              .from(appointments)
+              .where(
+                and(
+                  eq(appointments.id, input.appointmentId),
+                  eq(appointments.patientId, input.patientId),
+                  eq(appointments.practiceId, ctx.practiceId),
+                  activePracticePredicate(ctx.practiceId),
+                  isNull(appointments.deletedAt),
+                ),
+              )
+              .limit(1)
+              .for("update", { of: appointments });
+            if (!replacementAppointment) {
+              throw new TRPCError({
+                code: "NOT_FOUND",
+                message: "Appointment not found",
+              });
+            }
+            shouldRegisterVisitWork =
+              shouldRegisterVisitWork &&
+              (replacementAppointment.status === "checked_in" ||
+                replacementAppointment.status === "in_exam");
+          } else {
+            await lockOpenAppointmentForClinicalWork(
+              txCtx,
+              input.appointmentId,
+              input.patientId,
+              "lab work",
+            );
+          }
+        }
+        const occurredAt = new Date();
+        const {
+          operationId,
+          replacesLabResultId: _replacementIntent,
+          ...resultInput
+        } = input;
+        const [created] = await tx
+          .insert(labResults)
+          .values({
+            ...resultInput,
+            completedAt: input.status === "completed" ? occurredAt : null,
+            orderedBy: ctx.user.id,
+            practiceId: ctx.practiceId,
+            creationOperationId: operationId,
+            creationPayloadHash,
+          })
+          .onConflictDoNothing()
+          .returning();
+        if (!created) {
+          const [replay] = await tx
+            .select(getTableColumns(labResults))
+            .from(labResults)
+            .where(
+              and(
+                eq(labResults.practiceId, ctx.practiceId),
+                eq(labResults.creationOperationId, operationId),
+              ),
+            )
+            .limit(1);
+          if (!replay || replay.creationPayloadHash !== creationPayloadHash) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message: input.replacesLabResultId
+                ? "This entered-in-error result already has a replacement, or this creation id conflicts. Refresh the chart."
+                : "This lab creation id conflicts with different result data.",
+            });
+          }
+          if (input.replacesLabResultId) {
+            await assertLabReplacementReplay(txCtx, {
+              sourceLabResultId: input.replacesLabResultId,
+              replacementLabResultId: replay.id,
+              operationId: input.operationId,
+              payloadHash: creationPayloadHash,
+            });
+          }
+          return { result: replay, replayed: true as const };
+        }
+        await tx.insert(labResultEvents).values({
+          practiceId: ctx.practiceId,
+          labResultId: created.id,
+          patientId: created.patientId,
+          appointmentId: created.appointmentId,
+          eventType: "created",
+          createdAt: created.createdAt,
+          statusBefore: null,
+          statusAfter: created.status,
+          resultValue: created.resultValue,
+          unit: created.unit,
+          referenceRangeLow: created.referenceRangeLow,
+          referenceRangeHigh: created.referenceRangeHigh,
+          resultFlag: created.resultFlag,
+          followUpStatus: created.followUpStatus,
+          actorId: ctx.user.id,
+          actorName: ctx.user.name,
+          note:
+            created.status === "completed"
+              ? "Result values available at entry."
+              : null,
+          operationId,
+          operationPayloadHash: creationPayloadHash,
+        });
+        if (input.replacesLabResultId && replacementCorrectionId) {
+          await tx.insert(labResultReplacements).values({
+            practiceId: ctx.practiceId,
+            correctionId: replacementCorrectionId,
+            sourceLabResultId: input.replacesLabResultId,
+            replacementLabResultId: created.id,
+            actorId: ctx.user.id,
+            actorName: ctx.user.name,
+            operationId,
+            operationPayloadHash: creationPayloadHash,
+          });
+        }
+        if (created?.appointmentId && shouldRegisterVisitWork) {
+          await registerVisitWorkItem(txCtx, created.appointmentId, {
+            labResultId: created.id,
+          });
+        }
+        return { result: created, replayed: false as const };
+      });
+      if (!operation.replayed) {
+        const dispatch = () => dispatchWebhookEvent(ctx.practiceId, "lab_result.created", {
+          id: operation.result.id,
+          patientId: operation.result.patientId,
+          testName: operation.result.testName,
+          status: operation.result.status,
+          orderedBy: operation.result.orderedBy,
+          source: "dashboard",
+        });
+        if (ctx.postCommitEffect) ctx.postCommitEffect(async () => { await dispatch(); });
+        else await dispatch();
+      }
+      return operation.result;
+}
+
 export const recordsRouter = createRouter({
   settings: protectedProcedure.query(async ({ ctx }) => practiceSettings(ctx)),
 
@@ -1506,7 +1788,7 @@ export const recordsRouter = createRouter({
       }));
     }),
 
-  markSoapNoteEnteredInError: protectedProcedure
+  markSoapNoteEnteredInError: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1596,7 +1878,14 @@ export const recordsRouter = createRouter({
           })
           .onConflictDoNothing()
           .returning();
-        if (created) return created;
+        if (created) {
+          ctx.setSoapAudit(created.id, {
+            patientId: source.patientId,
+            noteId: source.id,
+            replayed: false,
+          });
+          return created;
+        }
 
         const [existing] = await tx
           .select()
@@ -1616,6 +1905,11 @@ export const recordsRouter = createRouter({
                 "This SOAP note already has a different permanent correction reason. Refresh the chart.",
             });
           }
+          ctx.setSoapAudit(existing.id, {
+            patientId: source.patientId,
+            noteId: source.id,
+            replayed: true,
+          });
           return existing;
         }
 
@@ -1626,7 +1920,7 @@ export const recordsRouter = createRouter({
       }),
     ),
 
-  replaceSoapNote: protectedProcedure
+  replaceSoapNote: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1658,6 +1952,13 @@ export const recordsRouter = createRouter({
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
+      ctx.setSoapAudit(result.note.id, {
+        patientId: result.note.patientId,
+        appointmentId: result.note.appointmentId,
+        noteId: result.note.id,
+        sourceNoteId: input.sourceNoteId,
+        replayed: result.replayed,
+      });
       if (!result.replayed) {
         const dispatch = () =>
           dispatchWebhookEvent(ctx.practiceId, "soap_note.created", {
@@ -1677,7 +1978,7 @@ export const recordsRouter = createRouter({
       return result.note;
     }),
 
-  createSoapNote: protectedProcedure
+  createSoapNote: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1696,8 +1997,14 @@ export const recordsRouter = createRouter({
             appointmentId: input.appointmentId,
             actor: { id: ctx.user.id, name: ctx.user.name },
             sections: input,
+            rejectReviewMarkers: true,
           }),
         );
+        ctx.setSoapAudit(note.id, {
+          patientId: note.patientId,
+          appointmentId: note.appointmentId,
+          noteId: note.id,
+        });
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
@@ -1732,7 +2039,7 @@ export const recordsRouter = createRouter({
       }),
     ),
 
-  saveSoapDraft: protectedProcedure
+  saveSoapDraft: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1745,7 +2052,7 @@ export const recordsRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        return await ctx.db.transaction((tx) =>
+        const result = await ctx.db.transaction((tx) =>
           saveAppointmentSoapDraft(tx as unknown as Database, {
             practiceId: ctx.practiceId,
             ...input,
@@ -1753,12 +2060,22 @@ export const recordsRouter = createRouter({
             sections: input,
           }),
         );
+        const saved =
+          result.outcome === "already_finalized" ? result.note : result.draft;
+        ctx.setSoapAudit(saved.id, {
+          patientId: input.patientId,
+          appointmentId: input.appointmentId,
+          noteId: saved.id,
+          outcome: result.outcome,
+          revision: saved.revision,
+        });
+        return result;
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
     }),
 
-  finalizeSoapNote: protectedProcedure
+  finalizeSoapNote: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1781,6 +2098,13 @@ export const recordsRouter = createRouter({
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
+      ctx.setSoapAudit(result.note.id, {
+        patientId: input.patientId,
+        appointmentId: input.appointmentId,
+        noteId: result.note.id,
+        revision: result.note.revision,
+        outcome: result.outcome,
+      });
       if (result.outcome === "finalized" && result.transitioned) {
         const note = result.note;
         const dispatch = () =>
@@ -1800,7 +2124,7 @@ export const recordsRouter = createRouter({
       return result;
     }),
 
-  discardSoapDraft: protectedProcedure
+  discardSoapDraft: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1812,18 +2136,25 @@ export const recordsRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        return await ctx.db.transaction((tx) =>
+        const result = await ctx.db.transaction((tx) =>
           discardAppointmentSoapDraft(tx as unknown as Database, {
             practiceId: ctx.practiceId,
             ...input,
           }),
         );
+        ctx.setSoapAudit(input.noteId, {
+          patientId: input.patientId,
+          appointmentId: input.appointmentId,
+          noteId: input.noteId,
+          outcome: result.outcome,
+        });
+        return result;
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
     }),
 
-  addSoapNoteAddendum: protectedProcedure
+  addSoapNoteAddendum: soapProcedure("records")
     .use(requireRole("admin", "veterinarian"))
     .input(
       z.object({
@@ -1835,13 +2166,18 @@ export const recordsRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        return await ctx.db.transaction((tx) =>
+        const result = await ctx.db.transaction((tx) =>
           addFinalizedSoapAddendum(tx as unknown as Database, {
             practiceId: ctx.practiceId,
             ...input,
             actor: { id: ctx.user.id, name: ctx.user.name },
           }),
         );
+        ctx.setSoapAudit(result.id, {
+          patientId: input.patientId,
+          noteId: result.soapNoteId,
+        });
+        return result;
       } catch (error) {
         rethrowSoapLifecycleError(error);
       }
@@ -2829,6 +3165,16 @@ export const recordsRouter = createRouter({
           }
         }
 
+        if (
+          input.expectedWarningsHash &&
+          input.expectedWarningsHash !==
+            createHash("sha256").update(JSON.stringify(safety.warnings)).digest("hex")
+        ) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "Prescription warnings changed. Review safety again.",
+          });
+        }
         if (safety.requiresOverride && !input.acknowledgeSafetyWarnings) {
           throw new TRPCError({
             code: "PRECONDITION_FAILED",
@@ -2911,7 +3257,7 @@ export const recordsRouter = createRouter({
         return { rx: rx!, replayed: false as const };
       });
       if (!result.replayed) {
-        await dispatchWebhookEvent(ctx.practiceId, "prescription.created", {
+        const sendCreated = () => dispatchWebhookEvent(ctx.practiceId, "prescription.created", {
           id: result.rx.id,
           patientId: result.rx.patientId,
           appointmentId: result.rx.appointmentId,
@@ -2920,6 +3266,13 @@ export const recordsRouter = createRouter({
           productId: result.rx.productId,
           source: "dashboard",
         });
+        if (ctx.postCommitEffect) {
+          ctx.postCommitEffect(async () => {
+            await sendCreated();
+          });
+        } else {
+          await sendCreated();
+        }
       }
       return result.rx;
     }),
@@ -3701,277 +4054,7 @@ export const recordsRouter = createRouter({
   createLabResult: protectedProcedure
     .use(requireRole("admin", "veterinarian", "technician"))
     .input(createLabResultInput)
-    .mutation(async ({ ctx, input }) => {
-      if (input.replacesLabResultId && ctx.user.role === "technician") {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message:
-            "A veterinarian or administrator must create a replacement lab result.",
-        });
-      }
-      const creationPayloadHash = labOperationHash({
-        kind: "create",
-        patientId: input.patientId,
-        appointmentId: input.appointmentId ?? null,
-        testName: input.testName,
-        resultValue: input.resultValue ?? null,
-        unit: input.unit ?? null,
-        referenceRangeLow: input.referenceRangeLow ?? null,
-        referenceRangeHigh: input.referenceRangeHigh ?? null,
-        status: input.status,
-        resultFlag: input.resultFlag,
-        replacesLabResultId: input.replacesLabResultId ?? null,
-      });
-      const operation = await ctx.db.transaction(async (tx) => {
-        const txCtx: RecordsContext = { db: tx, practiceId: ctx.practiceId };
-        await lockLabOperation(txCtx, input.operationId);
-        if (input.replacesLabResultId) {
-          await lockLabResultSource(txCtx, input.replacesLabResultId);
-        }
-        const existingReplay = await tx
-          .select(getTableColumns(labResults))
-          .from(labResults)
-          .where(
-            and(
-              eq(labResults.practiceId, ctx.practiceId),
-              eq(labResults.creationOperationId, input.operationId),
-            ),
-          )
-          .limit(1);
-        if (existingReplay[0]) {
-          if (existingReplay[0].creationPayloadHash !== creationPayloadHash) {
-            throw new TRPCError({
-              code: "CONFLICT",
-              message:
-                "This lab creation id was already used for different result data.",
-            });
-          }
-          if (input.replacesLabResultId) {
-            await assertLabReplacementReplay(txCtx, {
-              sourceLabResultId: input.replacesLabResultId,
-              replacementLabResultId: existingReplay[0].id,
-              operationId: input.operationId,
-              payloadHash: creationPayloadHash,
-            });
-          }
-          return { result: existingReplay[0], replayed: true as const };
-        }
-        await assertPatientBelongsToPractice(txCtx, input.patientId);
-        let replacementCorrectionId: string | null = null;
-        let shouldRegisterVisitWork = Boolean(input.appointmentId);
-        if (input.replacesLabResultId) {
-          const [source] = await tx
-            .select({
-              id: labResults.id,
-              correctionId: clinicalRecordCorrections.id,
-            })
-            .from(labResults)
-            .innerJoin(
-              clinicalRecordCorrections,
-              and(
-                eq(clinicalRecordCorrections.practiceId, ctx.practiceId),
-                eq(clinicalRecordCorrections.labResultId, labResults.id),
-              ),
-            )
-            .where(
-              and(
-                eq(labResults.id, input.replacesLabResultId),
-                eq(labResults.practiceId, ctx.practiceId),
-                activePracticePredicate(ctx.practiceId),
-                isNull(labResults.deletedAt),
-              ),
-            )
-            .limit(1)
-            .for("share", { of: labResults });
-          if (!source) {
-            throw new TRPCError({
-              code: "PRECONDITION_FAILED",
-              message:
-                "A replacement must point to an entered-in-error result in this patient chart.",
-            });
-          }
-          replacementCorrectionId = source.correctionId;
-
-          const [existingReplacement] = await tx
-            .select({ id: labResults.id })
-            .from(labResultReplacements)
-            .innerJoin(
-              labResults,
-              and(
-                eq(labResults.id, labResultReplacements.replacementLabResultId),
-                eq(labResults.practiceId, ctx.practiceId),
-              ),
-            )
-            .where(
-              and(
-                eq(labResultReplacements.practiceId, ctx.practiceId),
-                eq(labResultReplacements.sourceLabResultId, source.id),
-                isNull(labResults.deletedAt),
-              ),
-            )
-            .limit(1);
-          if (existingReplacement) {
-            throw new TRPCError({
-              code: "CONFLICT",
-              message:
-                "This entered-in-error result already has a replacement. Refresh the chart.",
-            });
-          }
-          const [sourceWork] = await tx
-            .select({ status: visitWorkItems.status })
-            .from(visitWorkItems)
-            .where(
-              and(
-                eq(visitWorkItems.practiceId, ctx.practiceId),
-                eq(visitWorkItems.labResultId, source.id),
-                isNull(visitWorkItems.deletedAt),
-              ),
-            )
-            .limit(1);
-          if (
-            sourceWork?.status === "charged" ||
-            sourceWork?.status === "no_charge"
-          ) {
-            shouldRegisterVisitWork = false;
-          }
-        }
-        if (input.appointmentId) {
-          if (input.replacesLabResultId) {
-            const [replacementAppointment] = await tx
-              .select({ status: appointments.status })
-              .from(appointments)
-              .where(
-                and(
-                  eq(appointments.id, input.appointmentId),
-                  eq(appointments.patientId, input.patientId),
-                  eq(appointments.practiceId, ctx.practiceId),
-                  activePracticePredicate(ctx.practiceId),
-                  isNull(appointments.deletedAt),
-                ),
-              )
-              .limit(1)
-              .for("update", { of: appointments });
-            if (!replacementAppointment) {
-              throw new TRPCError({
-                code: "NOT_FOUND",
-                message: "Appointment not found",
-              });
-            }
-            shouldRegisterVisitWork =
-              shouldRegisterVisitWork &&
-              (replacementAppointment.status === "checked_in" ||
-                replacementAppointment.status === "in_exam");
-          } else {
-            await lockOpenAppointmentForClinicalWork(
-              txCtx,
-              input.appointmentId,
-              input.patientId,
-              "lab work",
-            );
-          }
-        }
-        const occurredAt = new Date();
-        const {
-          operationId,
-          replacesLabResultId: _replacementIntent,
-          ...resultInput
-        } = input;
-        const [created] = await tx
-          .insert(labResults)
-          .values({
-            ...resultInput,
-            completedAt: input.status === "completed" ? occurredAt : null,
-            orderedBy: ctx.user.id,
-            practiceId: ctx.practiceId,
-            creationOperationId: operationId,
-            creationPayloadHash,
-          })
-          .onConflictDoNothing()
-          .returning();
-        if (!created) {
-          const [replay] = await tx
-            .select(getTableColumns(labResults))
-            .from(labResults)
-            .where(
-              and(
-                eq(labResults.practiceId, ctx.practiceId),
-                eq(labResults.creationOperationId, operationId),
-              ),
-            )
-            .limit(1);
-          if (!replay || replay.creationPayloadHash !== creationPayloadHash) {
-            throw new TRPCError({
-              code: "CONFLICT",
-              message: input.replacesLabResultId
-                ? "This entered-in-error result already has a replacement, or this creation id conflicts. Refresh the chart."
-                : "This lab creation id conflicts with different result data.",
-            });
-          }
-          if (input.replacesLabResultId) {
-            await assertLabReplacementReplay(txCtx, {
-              sourceLabResultId: input.replacesLabResultId,
-              replacementLabResultId: replay.id,
-              operationId: input.operationId,
-              payloadHash: creationPayloadHash,
-            });
-          }
-          return { result: replay, replayed: true as const };
-        }
-        await tx.insert(labResultEvents).values({
-          practiceId: ctx.practiceId,
-          labResultId: created.id,
-          patientId: created.patientId,
-          appointmentId: created.appointmentId,
-          eventType: "created",
-          createdAt: created.createdAt,
-          statusBefore: null,
-          statusAfter: created.status,
-          resultValue: created.resultValue,
-          unit: created.unit,
-          referenceRangeLow: created.referenceRangeLow,
-          referenceRangeHigh: created.referenceRangeHigh,
-          resultFlag: created.resultFlag,
-          followUpStatus: created.followUpStatus,
-          actorId: ctx.user.id,
-          actorName: ctx.user.name,
-          note:
-            created.status === "completed"
-              ? "Result values available at entry."
-              : null,
-          operationId,
-          operationPayloadHash: creationPayloadHash,
-        });
-        if (input.replacesLabResultId && replacementCorrectionId) {
-          await tx.insert(labResultReplacements).values({
-            practiceId: ctx.practiceId,
-            correctionId: replacementCorrectionId,
-            sourceLabResultId: input.replacesLabResultId,
-            replacementLabResultId: created.id,
-            actorId: ctx.user.id,
-            actorName: ctx.user.name,
-            operationId,
-            operationPayloadHash: creationPayloadHash,
-          });
-        }
-        if (created?.appointmentId && shouldRegisterVisitWork) {
-          await registerVisitWorkItem(txCtx, created.appointmentId, {
-            labResultId: created.id,
-          });
-        }
-        return { result: created, replayed: false as const };
-      });
-      if (!operation.replayed) {
-        await dispatchWebhookEvent(ctx.practiceId, "lab_result.created", {
-          id: operation.result.id,
-          patientId: operation.result.patientId,
-          testName: operation.result.testName,
-          status: operation.result.status,
-          orderedBy: operation.result.orderedBy,
-          source: "dashboard",
-        });
-      }
-      return operation.result;
-    }),
+    .mutation(async ({ ctx, input }) => createLabResultRecord(ctx, input)),
 
   updateLabResultStatus: protectedProcedure
     .use(requireRole("admin", "veterinarian", "technician"))
@@ -4457,6 +4540,7 @@ export const recordsRouter = createRouter({
       return ctx.db
         .select({
           id: procedures.id,
+          appointmentId: procedures.appointmentId,
           name: procedures.name,
           description: procedures.description,
           performedByName: users.name,

@@ -1,4 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import * as schema from "../../../../packages/db/schema/index";
@@ -6,6 +10,7 @@ import {
   restorePracticeData,
   exportPracticeData,
   PRACTICE_EXPORT_SECRET_REPLACEMENTS,
+  readPracticeExport,
 } from "@/lib/backup/export";
 import { withTenant, withTenantReadOnlySnapshot } from "@/lib/tenant-db";
 import {
@@ -20,6 +25,43 @@ const integration =
   process.env.DISPOSABLE_RESTORE_DB_INTEGRATION === "1"
     ? describe
     : describe.skip;
+/** Runs the owner's recovery commands exactly as the runbook has them. */
+function runRecoveryCommands(
+  backup: object,
+  clinic: { id: string; ownerUrl: string },
+): Record<string, unknown>[] {
+  const root = resolve(process.cwd(), "../..");
+  const commands = readFileSync(
+    join(root, "docs/backup-restore-runbook.md"),
+    "utf8",
+  )
+    .split("```sh")
+    .map((part) => part.split("```")[0]!)
+    .find((block) => block.includes("backup:recover-practice"))!;
+  const folder = mkdtempSync(join(tmpdir(), "openvpm-recovery-"));
+  try {
+    const file = join(folder, "backup.json");
+    writeFileSync(file, JSON.stringify(backup));
+    const output = execFileSync(
+      "sh",
+      [
+        "-ec",
+        commands
+          .replaceAll("<owner connection>", clinic.ownerUrl)
+          .replaceAll("PRACTICE_UUID", clinic.id)
+          .replaceAll("/verified/backup.json", file),
+      ],
+      { cwd: root, encoding: "utf8", timeout: 90_000 },
+    );
+    return output
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 integration("Disposable restore drill", () => {
   it("restores a completed synthetic clinic, rolls back a failed restore and retains the recovery hold", async () => {
     const source = await disposableClinic();
@@ -28,14 +70,80 @@ integration("Disposable restore drill", () => {
     try {
       process.env.DATABASE_URL = source.appUrl;
       const scenario = await runGoldenClinic(source);
+      // A corrected note and a note with an addendum are each restored through
+      // their own database function.
+      const { recordsRouter } = await import("../routers/records");
+      const records = recordsRouter.createCaller(scenario.context());
+      const corrected = await records.replaceSoapNote({
+        patientId: scenario.patient.id,
+        sourceNoteId: scenario.soap.id,
+        operationId: randomUUID(),
+        reason: "Synthetic correction of the wrong finding",
+        subjective: "Synthetic corrected history",
+        objective: "Synthetic corrected exam",
+        assessment: "Synthetic corrected assessment",
+        plan: "Synthetic corrected plan",
+      });
+      await records.addSoapNoteAddendum({
+        patientId: scenario.patient.id,
+        noteId: corrected.id,
+        operationId: randomUUID(),
+        content: "Synthetic addendum",
+      });
+      const exported = await withTenantReadOnlySnapshot(
+        source.db,
+        scenario.practice.id,
+        (tx) =>
+          exportPracticeData(
+            tx,
+            scenario.practice.id,
+            new Date().toISOString(),
+          ),
+      );
+      expect(exported.soapNoteReplacements).toHaveLength(1);
+      expect(exported.soapNoteAddenda).toHaveLength(1);
       // Exercise the JSON download/upload boundary, including timestamp coercion.
-      const backup = JSON.parse(JSON.stringify(scenario.backup));
+      const backup = JSON.parse(JSON.stringify(exported));
       // Older backups have no visibility marker; those notes must stay private.
       for (const note of backup.clinicalNotes) {
         if (note.id === scenario.internalNote.id) delete note.isChartNote;
       }
       process.env.DATABASE_URL = originalUrl;
       target = await disposableClinic();
+
+      // The owner's command creates the clinic and brings everything back.
+      const sourceClinic = scenario.practice.id;
+      expect(
+        runRecoveryCommands(backup, {
+          id: sourceClinic,
+          ownerUrl: target.ownerUrl,
+        }),
+      ).toEqual([
+        expect.objectContaining({ status: "verified", dryRun: true }),
+        expect.objectContaining({
+          status: "restored",
+          shell: "created",
+          recoveryHold: "held",
+        }),
+      ]);
+      const recovered = await withTenantReadOnlySnapshot(
+        target.db,
+        sourceClinic,
+        (tx) => exportPracticeData(tx, sourceClinic, new Date().toISOString()),
+      );
+      for (const section of [
+        "soapNotes",
+        "soapNoteReplacements",
+        "soapNoteAddenda",
+        "invoiceItems",
+        "payments",
+      ] as const) {
+        expect(recovered[section].length, section).toBe(
+          exported[section].length,
+        );
+      }
+      await target.owner.unsafe("truncate practices, audit_log cascade");
+
       const practiceId = randomUUID();
       const [destination, unrelated] = await target.ownerDb
         .insert(schema.practices)
@@ -109,6 +217,8 @@ integration("Disposable restore drill", () => {
         "patients",
         "appointments",
         "soapNotes",
+        "soapNoteReplacements",
+        "soapNoteAddenda",
         "vitalSigns",
         "procedures",
         "invoices",
@@ -118,10 +228,19 @@ integration("Disposable restore drill", () => {
         "visitCloseouts",
       ] as const) {
         expect(restored[section].length, section).toBe(
-          scenario.backup[section].length,
+          exported[section].length,
         );
       }
-      expect(restored.soapNotes[0]).toMatchObject({
+      // Everything but the owning practice comes back exactly as it was saved.
+      for (const section of ["soapNoteReplacements", "soapNoteAddenda"] as const) {
+        expect(restored[section], section).toEqual(
+          exported[section].map((row) => ({ ...(row as object), practiceId })),
+        );
+      }
+      const restoredNotes = restored.soapNotes as { id: string }[];
+      expect(
+        restoredNotes.find((note) => note.id === scenario.soap.id),
+      ).toMatchObject({
         id: scenario.soap.id,
         subjective: scenario.soap.subjective,
         status: "finalized",
@@ -213,6 +332,65 @@ integration("Disposable restore drill", () => {
         ),
       ).toEqual([]);
       expect(await target.db.select().from(schema.patients)).toEqual([]);
+
+      // An old signed form whose PDF was never recorded breaks a restore rule.
+      // The nightly backup still gets the clinic's data and the reason, while
+      // the on-demand export and a restore both keep refusing it.
+      const sourceId = scenario.practice.id;
+      const oldFormId = randomUUID();
+      const fileKey = `${sourceId}/consents/synthetic-old-form.pdf`;
+      await source.owner.unsafe("set session_replication_role = replica");
+      const [oldFile] = await source.ownerDb
+        .insert(schema.files)
+        .values({
+          practiceId: sourceId,
+          uploadedBy: scenario.doctor.id,
+          entityType: "patient",
+          entityId: scenario.patient.id,
+          patientId: scenario.patient.id,
+          fileName: "synthetic-old-form.pdf",
+          fileKey,
+          fileUrl: `/api/files/${fileKey}`,
+          mimeType: "application/pdf",
+          category: "consents",
+          source: "consent_signature",
+          idempotencyKey: oldFormId,
+        })
+        .returning();
+      await source.ownerDb.insert(schema.consentRequests).values({
+        id: oldFormId,
+        practiceId: sourceId,
+        patientId: scenario.patient.id,
+        expiresAt: new Date(),
+        title: "Synthetic old form",
+        bodyText: "Synthetic old form body",
+        status: "signed",
+        signerName: "Synthetic Owner",
+        signedAt: new Date(),
+        fileId: oldFile!.id,
+      });
+      await source.owner.unsafe("set session_replication_role = default");
+      const exportedAt = new Date().toISOString();
+      const kept = await withTenantReadOnlySnapshot(source.db, sourceId, (tx) =>
+        readPracticeExport(tx, sourceId, exportedAt),
+      );
+      expect(kept.restoreErrors.join()).toContain(
+        "legacy_frozen_pdf_manifest_missing",
+      );
+      expect(kept.data.soapNotes).toHaveLength(exported.soapNotes.length);
+      expect(kept.data.signedConsentEvidence).toHaveLength(1);
+      await expect(
+        withTenantReadOnlySnapshot(source.db, sourceId, (tx) =>
+          exportPracticeData(tx, sourceId, exportedAt),
+        ),
+      ).rejects.toThrow("failed restore validation");
+      await expect(
+        withTenant(target.db, unrelated!.id, (tx) =>
+          restorePracticeData(tx, unrelated!.id, kept.data, {
+            recoveryHoldDb: target!.db,
+          }),
+        ),
+      ).rejects.toThrow("invalid restore data");
     } finally {
       process.env.DATABASE_URL = originalUrl;
       await target?.close();

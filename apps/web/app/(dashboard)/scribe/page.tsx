@@ -252,6 +252,7 @@ function ScribeTool({
         try {
           const result = await transcribeRef.current({
             ...input,
+            language: scribeDocumentLanguage(),
             patientName: patientRef.current.patientName.trim() || undefined,
             species: patientRef.current.species.trim() || undefined,
           });

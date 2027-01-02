@@ -5,7 +5,9 @@ import { TRPCError } from "@trpc/server";
 import { createRouter, protectedProcedure, requireRole } from "../trpc";
 import { practices, webhooks } from "@openpims/db";
 import type { Database } from "@openpims/db/client";
+import { PRACTICE_EXPORT_SECRET_REPLACEMENTS } from "@/lib/backup/export";
 import { WEBHOOK_EVENTS } from "@/lib/webhook-events";
+import { canEnableWebhook } from "@/lib/webhook-delivery";
 import {
   WEBHOOK_URL_MAX_LENGTH,
   isWebhookDeliveryUrl,
@@ -27,7 +29,7 @@ const webhookUrlInput = z
   .url("Webhook URL must be a valid URL.")
   .refine(
     isWebhookDeliveryUrl,
-    "Webhook URL must use the HTTP or HTTPS scheme."
+    "Enter a public HTTP or HTTPS webhook URL without embedded credentials."
   );
 
 function hasUniqueItems<T>(items: T[]): boolean {
@@ -49,6 +51,15 @@ function activePracticePredicate(practiceId: string) {
 
 function practiceNotFound(): TRPCError {
   return new TRPCError({ code: "NOT_FOUND", message: "Practice not found" });
+}
+
+async function requirePublicDestination(url: string) {
+  if (!(await canEnableWebhook(url))) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "We couldn't verify a public webhook address. Check the destination and try again.",
+    });
+  }
 }
 
 async function assertActivePractice(db: Database, practiceId: string) {
@@ -100,6 +111,7 @@ export const webhooksRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       await assertActivePractice(ctx.db, ctx.practiceId);
+      await requirePublicDestination(input.url);
       const secret = randomUUID();
 
       const [webhook] = await ctx.db
@@ -141,7 +153,11 @@ export const webhooksRouter = createRouter({
     .mutation(async ({ ctx, input }) => {
       // Get current state
       const [existing] = await ctx.db
-        .select({ active: webhooks.active })
+        .select({
+          active: webhooks.active,
+          url: webhooks.url,
+          secret: webhooks.secret,
+        })
         .from(webhooks)
         .where(
           and(
@@ -155,6 +171,21 @@ export const webhooksRouter = createRouter({
       if (!existing) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Webhook not found" });
       }
+      // Always allow disabling a stale subscription, including during an
+      // outage. Only enable the exact destination we just validated.
+      if (!existing.active) {
+        // A backup leaves the signing secret out, and its stand-in is public.
+        if (
+          existing.secret === PRACTICE_EXPORT_SECRET_REPLACEMENTS.webhookSecret
+        ) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "This webhook came from a backup without its signing secret. Create it again to get a new one.",
+          });
+        }
+        await requirePublicDestination(existing.url);
+      }
 
       const [updated] = await ctx.db
         .update(webhooks)
@@ -162,6 +193,8 @@ export const webhooksRouter = createRouter({
         .where(
           and(
             eq(webhooks.id, input.id),
+            eq(webhooks.active, existing.active),
+            eq(webhooks.url, existing.url),
             eq(webhooks.practiceId, ctx.practiceId),
             activePracticePredicate(ctx.practiceId),
             isNull(webhooks.deletedAt)
