@@ -48,6 +48,8 @@ export function useClinical(
   const current = trpc.records.getSoapDraft.useQuery(
     appointmentId && !prescribing ? { patientId, appointmentId } : skipToken,
   );
+  const correcting = card.kind === "soap.update";
+  const correction = trpc.scribe.proposeVisitCorrection.useMutation();
   const scribe = trpc.scribe.draftFromTranscript.useMutation();
   const [source, setSource] = useState<string>();
   const transcript = source ?? (active ? reviewContext(card, data) : "");
@@ -77,18 +79,20 @@ export function useClinical(
     check(false);
     setEdited(undefined);
     setRx(emptyRx);
+    correction.reset();
     scribe.reset();
   }
   return {
     active,
     prescribing,
+    fixedVisit: !!card.appointmentId,
     options,
     appointmentId,
     select,
     note,
     rx,
     loaded: current.isSuccess,
-    failed: current.isError || scribe.isError,
+    failed: current.isError || scribe.isError || correction.isError,
     command: parsed?.success ? parsed.data : undefined,
     change: (k: keyof typeof blank, text: string) =>
       setEdited({ ...note, [k]: text }),
@@ -99,10 +103,32 @@ export function useClinical(
     correct: (value: string) => {
       setSource(value);
       check(false);
+      correction.reset();
       scribe.reset();
     },
-    propose: () => scribe.mutate({ transcript, language }),
-    pending: scribe.isPending,
+    propose: () => {
+      if (!correcting) return scribe.mutate({ transcript, language });
+      if (!appointmentId) return;
+      const { subjective, objective, assessment, plan } = note;
+      correction.mutate({
+        appointmentId,
+        patientId,
+        language,
+        instruction: transcript,
+        note: { subjective, objective, assessment, plan },
+      });
+    },
+    pending: scribe.isPending || correction.isPending,
+    correcting,
+    correction: correction.data,
+    applyCorrection: () => {
+      if (!correction.data?.changes.length) return;
+      const next = { ...note };
+      for (const change of correction.data.changes)
+        next[change.section] = change.text;
+      setEdited(next);
+      correction.reset();
+    },
     proposal: scribe.data,
     apply: () => {
       const p = scribe.data;
@@ -111,6 +137,7 @@ export function useClinical(
       for (const k of sections)
         if (p[k]) next[k] = [note[k], p[k]].filter(Boolean).join("\n");
       setEdited(next);
+      correction.reset();
       scribe.reset();
     },
   };

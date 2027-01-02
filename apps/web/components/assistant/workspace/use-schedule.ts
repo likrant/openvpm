@@ -2,13 +2,17 @@ import { useState } from "react";
 import { skipToken } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 import type { Command } from "@/server/assistant-action-handlers";
-import type { Card } from "./model";
+import { visitDurations } from "@/lib/assistant/plan";
+import { suggestions, type Card } from "./model";
 
 export function useSchedule(card: Card, selection: string, open: boolean) {
   const booking = card.kind === "appointment.create";
   const starting = card.kind === "appointment.start";
-  const [date, setDate] = useState("");
-  const [durationMinutes, setDuration] = useState(30);
+  const draft = suggestions(card.input)?.booking;
+  const [date, setDate] = useState(draft?.date ?? "");
+  const [durationMinutes, setDuration] = useState<number>(
+    visitDurations.find((min) => min === draft?.durationMinutes) ?? 30,
+  );
   const [locationId, setLocation] = useState("");
   const [choice, choose] = useState("");
   const enabled = open && !!selection;

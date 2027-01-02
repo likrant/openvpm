@@ -16,6 +16,7 @@ export const reportInfo = z.object({
   appointmentId: z.string().uuid().nullable().optional(),
   labIds: z.array(z.string().uuid()),
   sourceDate: z.string(),
+  summary: z.string().max(600).optional(),
   title: z.string(),
   signature: z.string(),
   references: z.array(z.object({ label: z.string(), reference: z.string() })),

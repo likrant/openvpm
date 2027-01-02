@@ -1,6 +1,9 @@
+import { CheckCircle2 } from "lucide-react";
 import {
   anchor,
   cardState,
+  suggestions,
+  confirmedReport,
   details,
   fields,
   status,
@@ -18,18 +21,29 @@ export function TaskCard({
   card,
   index,
   locked,
+  mobile = false,
+  compact = false,
 }: {
   m: Workspace;
   data: Conversation;
   card: Card;
   index: number;
   locked: boolean;
+  mobile?: boolean;
+  compact?: boolean;
 }) {
   const { t, w } = m;
   const appointmentLabel = m.w("booking");
   const { dependencies, sources, operations, editable, canPreview, deferred } =
     cardState(data, card);
   const validation = details(card);
+  const saved = confirmedReport(card);
+  const document = saved ?? suggestions(card.input)?.document;
+  const needsVisit =
+    card.status === "blocked" &&
+    validation.missing?.includes("appointmentId") &&
+    !data.defaults.appointmentId &&
+    card.kind.startsWith("soap.");
   const labels: Record<string, string> = {
     "client.find": t("actionFindClient"),
     "client.create": t("actionClient"),
@@ -45,37 +59,102 @@ export function TaskCard({
     "soap.update": w("editNote"),
     "prescription.create": w("prescription"),
   };
-  return (
-    <article
-      id={"task-" + card.id}
-      tabIndex={-1}
-      className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm [overflow-wrap:anywhere] focus:ring-2 focus:ring-primary"
-    >
+  const completed = mobile && card.status === "completed";
+  const label =
+    saved?.title ??
+    (card.kind === "appointment.start"
+      ? card.title
+      : (labels[card.kind] ?? t("proposedAction")));
+  const folded = completed || (compact && !card.kind.endsWith(".find"));
+  const visitReview = canPreview && !!card.patientId && !!card.appointmentId;
+  const badge = deferred
+    ? w("deferred")
+    : visitReview &&
+        !validation.uncertainty?.length &&
+        !validation.missing?.length &&
+        ["draft", "ready", "needs_input"].includes(card.status)
+      ? t("visitReview")
+      : w(status(card.status));
+  const content = (
+    <>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="text-muted-foreground">
-          #{index + 1} · {labels[card.kind] ?? t("proposedAction")} · v
-          {card.revision}
+        <span className="text-muted-foreground max-lg:text-sm max-lg:font-semibold max-lg:text-foreground">
+          {mobile ? (
+            label
+          ) : (
+            <>
+              #{index + 1} · {label} · v{card.revision}
+            </>
+          )}
         </span>
         <span className="rounded-full bg-primary/10 px-2 py-1 font-medium">
-          {deferred ? w("deferred") : w(status(card.status))}
+          {badge}
         </span>
       </div>
-      <h3 className="text-base font-semibold">{card.title}</h3>
-      {fields(card.input).map((field, i) => (
-        <div key={i}>
-          <span className="text-muted-foreground">{field.name} · </span>
-          {field.quote}
-          {field.page && " · p. " + field.page}
+      {needsVisit && <p className="text-sm font-medium">{t("chooseExam")}</p>}
+      {document && (!completed || saved) && (
+        <div className="space-y-1">
+          <strong>
+            {w("source")} {fields(card.input).find((f) => f.file)?.file} ·{" "}
+            {document.title}
+          </strong>
+          <p>{document.summary}</p>
         </div>
-      ))}
-      {validation.identityReviewRequired && (
+      )}
+      {!mobile && !document && (
+        <h3 className="text-base font-semibold">{card.title}</h3>
+      )}
+      <details open={!mobile} className={compact ? "text-xs" : ""}>
+        <summary className="cursor-pointer text-xs text-muted-foreground lg:hidden">
+          {w("source")} · {sources.length}
+        </summary>
+        {fields(card.input).map((field, i) => (
+          <div key={i}>
+            {!mobile && (
+              <span className="text-muted-foreground">{field.name} · </span>
+            )}
+            {field.quote}
+            {field.page && " · p. " + field.page}
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          {sources.map((s, i) => {
+            const file = m.files.find((f) => f.id === s.artifactId);
+            return (
+              <button
+                key={s.id}
+                className={jump + " text-left text-xs"}
+                onClick={() =>
+                  anchor(file ? "file-" + file.id : "event-" + s.eventId)
+                }
+              >
+                {w("source")} {i + 1} {!mobile && <>· {s.fieldPath}</>}{" "}
+                {s.artifactId && !file && t("missing")}{" "}
+                {s.disposition &&
+                  w(
+                    s.disposition === "attach"
+                      ? "attachFile"
+                      : s.disposition === "extract_only"
+                        ? "extract"
+                        : s.disposition === "reference"
+                          ? "reference"
+                          : "undecided",
+                  )}
+              </button>
+            );
+          })}
+        </div>
+      </details>
+      {editable && !visitReview && validation.identityReviewRequired && (
         <p className="font-medium">{w("identity")}</p>
       )}
-      {validation.uncertainty?.map((u, i) => (
-        <p key={i}>
-          {t("uncertain")} · {u}
-        </p>
-      ))}
+      {editable &&
+        !card.kind.endsWith(".find") &&
+        validation.uncertainty?.map((u, i) => (
+          <p key={i}>
+            {t("uncertain")} · {u}
+          </p>
+        ))}
       {dependencies.map(({ edge, parent, done }, i) => (
         <div key={i}>
           {done ? "✓" : w("requires")} ·{" "}
@@ -88,33 +167,6 @@ export function TaskCard({
           </button>
         </div>
       ))}
-      <div className="flex flex-wrap gap-2">
-        {sources.map((s, i) => {
-          const file = m.files.find((f) => f.id === s.artifactId);
-          return (
-            <button
-              key={s.id}
-              className={jump + " text-left text-xs"}
-              onClick={() =>
-                anchor(file ? "file-" + file.id : "event-" + s.eventId)
-              }
-            >
-              {w("source")} {i + 1} · {s.fieldPath}{" "}
-              {s.artifactId && !file && t("missing")}{" "}
-              {s.disposition &&
-                w(
-                  s.disposition === "attach"
-                    ? "attachFile"
-                    : s.disposition === "extract_only"
-                      ? "extract"
-                      : s.disposition === "reference"
-                        ? "reference"
-                        : "undecided",
-                )}
-            </button>
-          );
-        })}
-      </div>
       {operations.map((op) => (
         <div key={op.key} role="status">
           {w("operation")} {op.sequence} ·{" "}
@@ -138,7 +190,7 @@ export function TaskCard({
                         : op.entityType === "patient"
                           ? t("patientName")
                           : t("ownerName")}{" "}
-              · {op.entityId}
+              {!mobile && <>· {op.entityId}</>}
               {card.appointmentId &&
                 (op.entityType === "soap_draft" ||
                   op.entityType === "prescription") && (
@@ -196,41 +248,88 @@ export function TaskCard({
           {!supported.includes(card.kind) && (
             <p className="text-muted-foreground">{w("unsupported")}</p>
           )}
-          {canPreview && <Review key={card.revision} m={m} card={card} />}
+          {canPreview && (
+            <Review
+              expanded={folded && visitReview}
+              key={card.revision}
+              m={m}
+              card={card}
+            />
+          )}
           {canPreview &&
-            [
-              "client.create",
-              "patient.create",
-            ].includes(card.kind) && (
+            ["client.create", "patient.create"].includes(card.kind) && (
               <button
                 className={jump}
                 onClick={() => m.decision(card, "switchRegistration")}
               >
                 {t(
-                  card.kind === "client.create" ? "regUseClient" : "regUsePatient",
+                  card.kind === "client.create"
+                    ? "regUseClient"
+                    : "regUsePatient",
                 )}
               </button>
             )}
-          <div className="flex flex-wrap gap-3 text-sm">
-            {!deferred && (
-              <button className={jump} onClick={() => m.select(card)}>
-                {w("correct")}
+          <details open={!mobile} className={compact ? "text-xs" : ""}>
+            <summary className="cursor-pointer text-xs text-muted-foreground lg:hidden">
+              {t("moreTask")}
+            </summary>
+            <div className="flex flex-wrap gap-3 text-sm">
+              {!deferred && (
+                <button className={jump} onClick={() => m.select(card)}>
+                  {w("correct")}
+                </button>
+              )}
+              <button
+                className={jump}
+                onClick={() => m.decision(card, deferred ? "resume" : "defer")}
+              >
+                {w(deferred ? "resume" : "defer")}
               </button>
-            )}
-            <button
-              className={jump}
-              onClick={() => m.decision(card, deferred ? "resume" : "defer")}
-            >
-              {w(deferred ? "resume" : "defer")}
-            </button>
-            <button
-              className="text-destructive underline"
-              onClick={() => m.decision(card, "withdraw")}
-            >
-              {w("reject")}
-            </button>
-          </div>
+              <button
+                className="text-destructive underline"
+                onClick={() => m.decision(card, "withdraw")}
+              >
+                {w("reject")}
+              </button>
+            </div>
+          </details>
         </fieldset>
+      )}
+    </>
+  );
+  return (
+    <article
+      id={"task-" + card.id}
+      tabIndex={-1}
+      className={
+        "rounded-2xl border bg-card text-sm [overflow-wrap:anywhere] focus:ring-2 focus:ring-primary " +
+        (folded
+          ? "border-border"
+          : "space-y-3 border-border p-4 max-lg:space-y-1.5 max-lg:p-3 max-lg:border-primary/30")
+      }
+    >
+      {folded ? (
+        <details>
+          <summary className="relative cursor-pointer px-3 py-3 font-medium text-primary">
+            {completed && <CheckCircle2 className="mr-2 inline size-4" />}
+            {document?.title ?? label}
+            {completed ? (
+              <span className="sr-only">{w("completed")}</span>
+            ) : (
+              <span className="ml-2 text-xs text-muted-foreground">
+                {badge}
+              </span>
+            )}
+            {compact && !completed && document && (
+              <span className="mt-1 block text-sm font-normal text-foreground">
+                {document.summary}
+              </span>
+            )}
+          </summary>
+          <div className="space-y-3 border-t border-border p-3">{content}</div>
+        </details>
+      ) : (
+        content
       )}
     </article>
   );

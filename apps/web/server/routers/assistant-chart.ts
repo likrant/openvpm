@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { reserveManagedUpload } from "@/lib/managed-file-upload";
 import type { DocumentImportPlan } from "@/lib/assistant/document-import";
 import type { Database } from "@openpims/db/client";
-import { documentChartText } from "@/lib/assistant/document-import";
+import { documentChartText, labAppointmentId } from "@/lib/assistant/document-import";
 import {
   createPatientChartNote,
   patientNoteCreateInput,
@@ -81,7 +81,7 @@ export async function writeReviewedChart(
         ctx,
         createLabResultInput.parse({
           patientId: plan.patientId,
-          appointmentId: plan.appointmentId,
+          appointmentId: labAppointmentId(plan),
           testName: `${plan.title}: ${finding.label}`,
           resultValue: finding.value,
           unit: finding.unit || undefined,

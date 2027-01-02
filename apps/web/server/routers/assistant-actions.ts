@@ -31,6 +31,15 @@ import {
 import { inspect } from "./assistant-inspection";
 import { log, receipt, finish, complete } from "./assistant-receipts";
 
+function checkPatientOwner(
+  thread: { clientId: string | null; patientId: string | null },
+  kind: string,
+  ownerId?: string,
+) {
+  if (kind === "patient.find" && !thread.patientId && thread.clientId && thread.clientId !== ownerId)
+    stale();
+}
+
 const procedure = staff.use(async ({ next }) => {
   const result = await next();
   if (!result.ok && result.error.code === "INTERNAL_SERVER_ERROR")
@@ -75,6 +84,7 @@ export const assistantActionsRouter = createRouter({
           ctx.session,
           uploadKey,
         );
+        checkPatientOwner(t, input.command.kind, domain.owner?.id);
         const until = Math.min(
           task.expiresAt!.getTime(),
           Date.now() + 10 * 60000,
@@ -180,6 +190,7 @@ export const assistantActionsRouter = createRouter({
           ctx.session,
           v.uploadKey,
         );
+        checkPatientOwner(t, v.command.kind, check.domain.owner?.id);
         if (
           check.hash !== v.hash ||
           (check.domain.matches.length && !input.acknowledgeMatches)

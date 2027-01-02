@@ -1,3 +1,5 @@
+import { PATIENT_SPECIES } from "@/lib/patients/species";
+import { documentImportBaseSchema } from "./document-import";
 import { sourceSentences } from "./clinical-context";
 import { z } from "zod";
 import { affectedTasks } from "./workspace";
@@ -28,6 +30,29 @@ const field = z
   })
   .strict();
 
+export const visitDurations = [15, 30, 45, 60, 90, 120] as const;
+const booking = z
+  .object({
+    date: z.string().date().optional(),
+    durationMinutes: z.number().int().positive().optional(),
+  })
+  .strict();
+
+const registration = z
+  .object({
+    firstName: z.string().max(100).optional(),
+    lastName: z.string().max(100).optional(),
+    phone: z.string().max(50).optional(),
+    name: z.string().max(100).optional(),
+    species: z.enum(PATIENT_SPECIES).optional(),
+    breed: z.string().max(100).optional(),
+  })
+  .strict();
+
+const documentDraft = documentImportBaseSchema
+  .pick({ title: true, sourceDate: true, findings: true })
+  .extend({ summary: documentImportBaseSchema.shape.summary.unwrap().min(1) });
+
 function planContract<T extends z.ZodType>(source: T) {
   return z
     .object({
@@ -45,7 +70,13 @@ function planContract<T extends z.ZodType>(source: T) {
               searchQueries: z
                 .array(z.string().trim().min(2).max(128))
                 .max(8)
-                .default([]),
+                .default([])
+                .describe(
+                  "For name searches include the original name and its conventional Latin spelling as separate queries when different.",
+                ),
+              registration: registration.nullish(),
+              booking: booking.nullish(),
+              document: documentDraft.nullish(),
               evidence: z.array(source).min(1).max(40),
               uncertainty: z.array(z.string().max(256)).max(12),
             })
@@ -56,6 +87,15 @@ function planContract<T extends z.ZodType>(source: T) {
     .strict();
 }
 export const planSchema = planContract(field);
+export const taskInput = planSchema.shape.changes.element
+  .pick({
+    evidence: true,
+    searchQueries: true,
+    registration: true,
+    document: true,
+    booking: true,
+  })
+  .strip();
 
 // Keep the stored evidence shape stable. Model references are pointers, never free text.
 const lineSource = field
@@ -68,8 +108,14 @@ export const proposedPlanSchema = planContract(
 
 export type ProposedPlan = z.infer<typeof proposedPlanSchema>;
 type Decision = Pick<ProposedPlan["changes"][number], "action" | "kind">;
-export function planFeedback(changes: readonly Decision[], supported: readonly boolean[]) {
-  const review: { supported: Decision[]; rejected: Decision[] } = { supported: [], rejected: [] };
+export function planFeedback(
+  changes: readonly Decision[],
+  supported: readonly boolean[],
+) {
+  const review: { supported: Decision[]; rejected: Decision[] } = {
+    supported: [],
+    rejected: [],
+  };
   changes.forEach(({ action, kind }, index) => {
     const group = supported[index] ? review.supported : review.rejected;
     group.push({ action, kind });
@@ -153,7 +199,8 @@ export function reviewPlan(
     plan.changes.some(
       (change) =>
         (change.kind === "client.find" || change.kind === "patient.find") &&
-        change.action !== "withdraw" && change.searchQueries.length === 0,
+        change.action !== "withdraw" &&
+        change.searchQueries.length === 0,
     )
   ) {
     throw new TranscriptEvidenceError(
@@ -235,6 +282,24 @@ export function reviewPlan(
       identityReviewRequired: message.attachments.length > 1 || files.size > 0,
     };
   });
+  if (!message.text.trim() && message.attachments.length) {
+    const reviewed = new Set(
+      changes.map((change) => change.sources[0]?.artifactId),
+    );
+    if (
+      changes.length !== message.attachments.length ||
+      message.attachments.some((file) => !reviewed.has(file.id)) ||
+      changes.some(
+        (c) =>
+          c.action !== "add" ||
+          !c.document ||
+          (c.kind !== "laboratory.import" && c.kind !== "document.attach"),
+      )
+    )
+      throw new TranscriptEvidenceError(
+        "Review each uploaded document exactly once",
+      );
+  }
   return { reply: plan.reply, changes };
 }
 

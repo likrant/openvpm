@@ -8,6 +8,7 @@ import { PATIENT_SPECIES } from "@/lib/patients/species";
 import type { Command } from "@/server/assistant-action-handlers";
 import {
   canConfirm,
+  suggestions,
   searchQueries,
   type Card,
   type Preview,
@@ -15,9 +16,9 @@ import {
 import type { Workspace } from "./use-workspace";
 import { useSchedule } from "./use-schedule";
 
-export function useReview(m: Workspace, card: Card) {
+export function useReview(m: Workspace, card: Card, expanded = false) {
   const lookup = card.kind === "client.find" || card.kind === "patient.find";
-  const [open, setOpen] = useState(lookup),
+  const [open, setOpen] = useState(lookup || expanded),
     [ack, setAck] = useState(false);
   const patientSearch =
     clinicalKind(card.kind) ||
@@ -30,11 +31,15 @@ export function useReview(m: Workspace, card: Card) {
       ? card.clientId
       : null;
   const boundPatient = patientSearch ? card.patientId : null;
-  const [variants] = useState(() => lookup ? searchQueries(card.input) : []);
+  const [variants] = useState(() => (lookup ? searchQueries(card.input) : []));
   const [chosen, setSelection] = useState(""),
     [query, setQuery] = useState(variants[0] ?? "");
   const selection = boundOwner ?? boundPatient ?? chosen;
   const defaults = m.query.data?.defaults;
+  const ownerId =
+    card.kind === "patient.find" && !defaults?.patientId
+      ? (defaults?.clientId ?? undefined)
+      : undefined;
   const suggestion = patientSearch ? defaults?.patientId : defaults?.clientId;
   const schedule = useSchedule(card, selection, open);
   const clinical = useClinical(card, selection, open, m.query.data);
@@ -53,19 +58,20 @@ export function useReview(m: Workspace, card: Card) {
     );
     return () => clearTimeout(timeout);
   }, [preview]);
-  const [values, setValues] = useState({
+  const [values, setValues] = useState(() => ({
     firstName: "",
     lastName: "",
     phone: "",
     name: "",
     species: "",
     breed: "",
-  });
+    ...suggestions(card.input)?.registration,
+  }));
   const search = trpc.assistantRegistration.search.useMutation();
   const { mutate } = search;
   useEffect(() => {
-    if (variants.length) mutate({ queries: variants });
-  }, [variants, mutate]);
+    if (variants.length) mutate({ queries: variants, ownerId });
+  }, [variants, mutate, ownerId]);
   const stage = trpc.assistantActions.preview.useMutation(),
     confirm = trpc.assistantActions.confirm.useMutation();
   const ref = {
@@ -244,16 +250,21 @@ export function useReview(m: Workspace, card: Card) {
         : { kind: "client.find", clientId: id };
       void m.run(async () => {
         const check = await stage.mutateAsync({
-          ...ref, command, expectedStatus: card.status,
+          ...ref,
+          command,
+          expectedStatus: card.status,
           threadRevision: m.query.data?.revision,
         });
         await confirm.mutateAsync({
-          ...check.ticket, reviewed: true, acknowledgeMatches: false,
+          ...check.ticket,
+          reviewed: true,
+          acknowledgeMatches: false,
         });
       });
     },
-    search: () => mutate({ query }),
-    results: search.data,
+    ownerId,
+    search: () => mutate({ query, ownerId }),
+    results: search.variables?.ownerId === ownerId ? search.data : undefined,
     searching: search.isPending,
     failed: search.isError,
   };
