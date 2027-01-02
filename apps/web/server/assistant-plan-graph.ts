@@ -16,7 +16,7 @@ import {
   taskVersion,
 } from "@/lib/assistant/workspace";
 import {
-  planSchema,
+  replayCorrection,
   reviewPlan,
   taskInput,
   bindVerifiedId,
@@ -203,9 +203,7 @@ export async function applyPlanChange(
       ),
     );
   const links = await db.select().from(edges).where(eq(edges.threadId, t.id));
-  const change = planSchema.shape.changes.element
-    .strip()
-    .parse({ ...raw, target: 1 });
+  const change = replayCorrection({ ...raw, target: 1 }, event.content ?? "");
   const checked = reviewPlan(
     { reply: "", changes: [change] },
     { id: event.id, text: event.content ?? "", attachments },
