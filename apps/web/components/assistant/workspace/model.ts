@@ -1,7 +1,7 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/routers/_app";
 import { z } from "zod";
-import { kinds, planSchema } from "@/lib/assistant/plan";
+import { kinds, planSchema, taskInput } from "@/lib/assistant/plan";
 import { taskVersion } from "@/lib/assistant/workspace";
 
 type Api = inferRouterOutputs<AppRouter>;
@@ -16,9 +16,44 @@ export const evidence = planSchema.shape.changes.element.shape.evidence;
 export const fields = (value: unknown) =>
   z.object({ evidence }).safeParse(value).data?.evidence ?? [];
 export const searchQueries = (value: unknown) =>
-  planSchema.shape.changes.element.pick({ searchQueries: true }).strip()
+  planSchema.shape.changes.element
+    .pick({ searchQueries: true })
+    .strip()
     .safeParse(value).data?.searchQueries ?? [];
+const draftFields = taskInput.omit({ evidence: true, searchQueries: true });
+export const suggestions = (input: unknown) =>
+  draftFields.safeParse(input).data;
+
+export function changedSpan(previous: string, current: string) {
+  const tokens = (s: string) => s.match(/\s+|[^\s]+/gu) ?? [];
+  const a = tokens(previous),
+    b = tokens(current);
+  let start = 0,
+    end = 0;
+  while (start < a.length && a[start] === b[start]) start++;
+  while (
+    end < Math.min(a.length, b.length) - start &&
+    a.at(-1 - end) === b.at(-1 - end)
+  )
+    end++;
+  return {
+    prefix: b.slice(0, start).join(""),
+    removed: a.slice(start, a.length - end).join(""),
+    added: b.slice(start, b.length - end).join(""),
+    suffix: b.slice(b.length - end).join(""),
+  };
+}
+
+const savedReport = z.object({
+  title: z.string(),
+  summary: z.string().optional(),
+  noteId: z.string().uuid(),
+});
+export const confirmedReport = (card: Card) =>
+  savedReport.safeParse(card.output).data;
+
 const validation = z.object({
+  missing: z.array(z.string()).optional(),
   uncertainty: z.array(z.string()).optional(),
   deferred: z.boolean().optional(),
   identityReviewRequired: z.boolean().optional(),
@@ -130,4 +165,25 @@ export function reviewContext(card: Card, data?: Conversation) {
     .filter((row) => row.file !== null)
     .map((row) => row.quote);
   return [...messages, ...extracts].join("\n");
+}
+
+// Keep the original card index for corrections, even if a reply contains multiple tasks.
+export function inlineTasks(
+  events: readonly Pick<
+    Conversation["timeline"][number],
+    "id" | "parentEventId"
+  >[],
+  cards: readonly Pick<Card, "originEventId">[],
+) {
+  const replies = new Map(
+    events.filter((e) => e.parentEventId).map((e) => [e.parentEventId, e.id]),
+  );
+  const groups = new Map<string, number[]>();
+  cards.forEach(({ originEventId }, index) => {
+    const key = replies.get(originEventId) ?? originEventId;
+    const group = groups.get(key);
+    if (group) group.push(index);
+    else groups.set(key, [index]);
+  });
+  return groups;
 }

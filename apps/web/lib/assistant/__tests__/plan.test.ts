@@ -69,6 +69,20 @@ it("does not combine two patients' documents or infer a replacement", () => {
     sources: [{ artifactId: file.id, locator: { page: 1 } }],
   });
 });
+it("requires a separate review for each file even without a text message", () => {
+  const attachments = [file, { ...file, ordinal: 2, id: randomUUID() }];
+  const upload = { ...event, text: "", attachments };
+  const changes = attachments.map(({ordinal}) => ({
+    ...base, kind: "document.attach", searchQueries: [],
+    evidence: [{ name: "Document", file: ordinal, page: 1, quote: "Test" }],
+    document: { title: "Test", sourceDate: "", findings: [], summary: "Report " + ordinal },
+  }));
+  const review = (items: unknown[]) => reviewPlan({ reply: "", changes: items }, upload, [], []);
+  expect(review(changes).changes.map(c => c.sources[0]?.artifactId)).toEqual(attachments.map(a => a.id));
+  expect(() => review(changes.slice(0, 1))).toThrow();
+  expect(() => review([changes[0], changes[0]])).toThrow();
+  expect(() => review([{ ...changes[0], kind: "patient.create" }, changes[1]])).toThrow();
+});
 it("uses only current completed IDs", () => {
   const task = { ...first, status: "completed" };
   const result = { patientId: randomUUID() };

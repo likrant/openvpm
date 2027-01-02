@@ -8,8 +8,16 @@ import type { Workspace } from "./use-workspace";
 import { primary, secondary, input } from "./styles";
 import { VisitFields, VisitPreview } from "./visit-fields";
 
-export function Review({ m, card }: { m: Workspace; card: Card }) {
-  const r = useReview(m, card),
+export function Review({
+  m,
+  card,
+  expanded,
+}: {
+  m: Workspace;
+  card: Card;
+  expanded?: boolean;
+}) {
+  const r = useReview(m, card, expanded),
     species = useTranslations("species");
   const { t } = m;
   if (!r.open)
@@ -29,14 +37,13 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
         {domain.owner && (
           <p>
             {t("ownerName")} · {domain.owner.firstName} {domain.owner.lastName}{" "}
-            · {domain.owner.phone} · {domain.owner.id.slice(-8)}
+            {domain.owner.phone && " · " + domain.owner.phone}
           </p>
         )}
         {domain.selected && (
           <p>
             {t("patientName")} · {domain.selected.name} ·{" "}
-            {species(domain.selected.species)} · {domain.selected.breed} ·{" "}
-            {domain.selected.id.slice(-8)}
+            {species(domain.selected.species)} {domain.selected.breed}
           </p>
         )}
         {command.kind === "client.update" && (
@@ -133,11 +140,7 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
           {t("regUseClient")} · {r.boundOwner.slice(-8)}
         </p>
       )}
-      {r.boundPatient && (
-        <p>
-          {t("regUsePatient")} · {r.boundPatient.slice(-8)}
-        </p>
-      )}
+      {r.boundPatient && <p>{t("regUsePatient")}</p>}
       {card.kind !== "client.create" && !r.boundOwner && !r.boundPatient && (
         <div className="space-y-2">
           {r.suggestion && (
@@ -151,23 +154,25 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
               {r.suggestion.slice(-8)}
             </button>
           )}
-          <label>
-            {r.patientSearch ? t("patientName") : t("ownerName")}
-            <input
-              className={input}
-              value={r.query}
-              disabled={r.searching}
-              maxLength={128}
-              onChange={(e) => r.changeQuery(e.target.value)}
-            />
-          </label>
-          <button
-            className={secondary}
-            onClick={r.search}
-            disabled={r.searching || r.query.trim().length < 2}
-          >
-            {t("regSearch")}
-          </button>
+          <div className="flex items-end gap-2">
+            <label className="min-w-0 flex-1">
+              {r.patientSearch ? t("patientName") : t("ownerName")}
+              <input
+                className={input}
+                value={r.query}
+                disabled={r.searching}
+                maxLength={128}
+                onChange={(e) => r.changeQuery(e.target.value)}
+              />
+            </label>
+            <button
+              className={secondary}
+              onClick={r.search}
+              disabled={r.searching || r.query.trim().length < 2}
+            >
+              {t("regSearch")}
+            </button>
+          </div>
           {r.failed && <p role="alert">{t("regError")}</p>}
           {r.searching && <p role="status">{t("regSearching")}</p>}
           {r.results && !r.lookup && (
@@ -197,20 +202,57 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
           )}
           {r.lookup && r.results && (
             <div role="status">
-              {t("regSearchResults")} · {(r.patientSearch ? r.results.patientMatches : r.results.clientMatches).length}
+              {t(
+                r.results.otherPets && r.results.patientMatches.length
+                  ? "regOtherPets"
+                  : "regSearchResults",
+              )}{" "}
+              ·{" "}
+              {
+                (r.patientSearch
+                  ? r.results.patientMatches
+                  : r.results.clientMatches
+                ).length
+              }
               <ul>
-                {(r.patientSearch ? r.results.patientMatches : r.results.clientMatches).map(row => (
+                {(r.patientSearch
+                  ? r.results.patientMatches
+                  : r.results.clientMatches
+                ).map((row) => (
                   <li key={row.id} className="my-2">
-                    <a className="underline" href={("name" in row ? "/patients/" : "/clients/") + row.id} target="_blank" rel="noopener noreferrer">
-                      {"name" in row && row.name + " · " + species(row.species) + " · "}
-                      {row.firstName} {row.lastName} {"phone" in row && row.phone} · {row.id.slice(-8)}
+                    <a
+                      className="underline"
+                      href={
+                        ("name" in row ? "/patients/" : "/clients/") + row.id
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {"name" in row &&
+                        row.name + " · " + species(row.species) + " · "}
+                      {row.firstName} {row.lastName}{" "}
+                      {"phone" in row && row.phone} · {row.id.slice(-8)}
                     </a>
-                    <button className={secondary} aria-pressed={r.selection === row.id} onClick={() => r.choose(row.id)}>
+                    <button
+                      className={secondary}
+                      aria-pressed={r.selection === row.id}
+                      onClick={() => r.choose(row.id)}
+                    >
                       {t(r.patientSearch ? "regUsePatient" : "regUseClient")}
                     </button>
                   </li>
                 ))}
               </ul>
+              {r.patientSearch && !r.ownerId ? (
+                <p>{t("regAskOwner")}</p>
+              ) : (
+                <button
+                  className={secondary}
+                  onClick={() => m.decision(card, "switchRegistration")}
+                >
+                  {t(r.patientSearch ? "regCreatePatient" : "regCreateClient")}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -274,9 +316,11 @@ export function Review({ m, card }: { m: Workspace; card: Card }) {
         </>
       )}
       <div className="flex flex-wrap gap-2">
-        {!r.lookup && <button className={secondary} onClick={() => r.setOpen(false)}>
-          {t("close")}
-        </button>}
+        {!r.lookup && (
+          <button className={secondary} onClick={() => r.setOpen(false)}>
+            {t("close")}
+          </button>
+        )}
         {!r.lookup && (
           <button className={primary} disabled={!r.valid} onClick={r.review}>
             {t("regPreview")}

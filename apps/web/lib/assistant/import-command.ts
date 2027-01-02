@@ -33,6 +33,7 @@ export const importCommand = z
   })
   .strict()
   .refine(({ kind, plan, use }) => {
+    if (kind !== "laboratory.import" && plan.labOrigin) return false;
     if ((kind === "laboratory.import") !== (plan.destination === "lab_results"))
       return false;
     if (

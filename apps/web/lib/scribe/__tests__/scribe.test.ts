@@ -163,6 +163,19 @@ describe("scribe drafting", () => {
     );
   });
 
+  it("uses the interface language for generation and independent review", async () => {
+    const { auditMeaning } = await import("../../assistant/meaning");
+    const note = { subjective: "Кульгає", objective: "", assessment: "", plan: "" };
+    mocks.generateText.mockResolvedValue({
+      output: { note, evidence: [{ section: "subjective", quote: 1 }] },
+    });
+    await expect(draftScribeNote({ transcript: "Хромает.", language: "uk" })).resolves.toEqual(note);
+    expect(mocks.generateText).toHaveBeenCalledWith(
+      expect.objectContaining({ system: expect.stringContaining("Ukrainian") }),
+    );
+    expect(vi.mocked(auditMeaning).mock.calls.at(-1)?.at(-1)).toBe("uk");
+  });
+
   it("regenerates once on bad citations and accounts for both attempts", async () => {
     const note = { subjective: "Cough", objective: "", assessment: "", plan: "" };
     const response = (quote: number) => ({

@@ -14,7 +14,7 @@ import type { Database } from "@openpims/db/client";
 import { normalizeSoapSections } from "@/lib/records/soap-lifecycle";
 import { sections, type Clinical } from "@/lib/assistant/clinical";
 import { isImport, type ImportCommand } from "@/lib/assistant/import-command";
-import { documentChartText } from "@/lib/assistant/document-import";
+import { documentChartText, labAppointmentId } from "@/lib/assistant/document-import";
 import { chartReceipt, verifyOriginal } from "./assistant-import";
 import type { Task, Operation } from "./routers/assistant-tickets";
 
@@ -173,7 +173,7 @@ async function recoverDocument(ctx: Recovery, command: ImportCommand, uploadKey?
   return { ids, verified: chartReceipt(command.plan, note.id, receipt.labIds, receipt.fileId) };
 }
 async function matchingLabs(
-  { db, practiceId, ids: { patientId, appointmentId }, operation }: Recovery,
+  { db, practiceId, ids: { patientId }, operation }: Recovery,
   command: ImportCommand,
   labIds: string[],
 ) {
@@ -200,7 +200,7 @@ async function matchingLabs(
         !lab ||
         lab.orderedBy !== operation.executedBy ||
         lab.status !== "completed" ||
-        lab.appointmentId !== (appointmentId ?? null) ||
+        lab.appointmentId !== (labAppointmentId(command.plan) ?? null) ||
         lab.testName !== command.plan.title + ": " + row.label ||
         lab.resultValue !== row.value ||
         (lab.unit ?? "") !== row.unit

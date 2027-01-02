@@ -1,5 +1,7 @@
 import { it, expect } from "vitest";
 import {
+  changedSpan,
+  inlineTasks,
   reviewContext,
   searchQueries,
   cardState,
@@ -12,6 +14,16 @@ import {
 } from "../../../components/assistant/workspace/model";
 import { example } from "../plan";
 
+it("preserves surrounding SOAP text and highlights only the changed value", () => {
+  expect(changedSpan("Маса 12 кг.", "Маса 12,4 кг.")).toEqual({
+    prefix: "Маса ", removed: "12", added: "12,4", suffix: " кг.",
+  });
+  for (const [a,b] of [["", "新"], ["old", ""], ["same","same"], ["a b", "a x b"]] as const) {
+    const diff = changedSpan(a, b);
+    expect(diff.prefix + diff.removed + diff.suffix).toBe(a);
+    expect(diff.prefix + diff.added + diff.suffix).toBe(b);
+  }
+});
 it("reads multilingual lookup terms alongside stored evidence", () => {
   const terms = ["Майкл Росси", "Michael Rossi"];
   const evidence = example.changes[0]!.evidence;
@@ -129,4 +141,22 @@ it("uses the current task's messages and file extracts only", () => {
     timeline: [message, { ...message, id: "old", content: "Other patient" }],
   } as unknown as Conversation;
   expect(reviewContext(card, conversation)).toBe("Keep ambiguity\nResult");
+});
+
+it("places tasks once under their reply and keeps the original correction order", () => {
+  const groups = inlineTasks(
+    [
+      { id: "question", parentEventId: null },
+      { id: "next", parentEventId: null },
+      { id: "answer", parentEventId: "question" },
+    ],
+    [
+      { originEventId: "question" },
+      { originEventId: "next" },
+      { originEventId: "question" },
+    ],
+  );
+  expect(groups.get("answer")).toEqual([0, 2]);
+  expect(groups.get("next")).toEqual([1]);
+  expect(groups.has("question")).toBe(false);
 });

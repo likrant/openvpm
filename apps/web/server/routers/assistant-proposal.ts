@@ -22,7 +22,10 @@ import {
   configuredModelId,
   thinkingProviderOptions,
 } from "@/lib/agent/runner";
-import { EvidenceConflict, reviewGeneration } from "@/lib/assistant/review-generation";
+import {
+  EvidenceConflict,
+  reviewGeneration,
+} from "@/lib/assistant/review-generation";
 import { recordUsageEvent } from "@/lib/billing/usage";
 import { assertMayCallProvider, recordScribeAudit } from "@/lib/scribe/guards";
 import { assistantModel } from "@/lib/assistant/model-policy";
@@ -33,6 +36,7 @@ import {
   editableCards,
   planFeedback,
   reviewPlan,
+  taskInput,
   transcriptLines,
 } from "@/lib/assistant/plan";
 import { planningPrompt } from "@/lib/assistant/prompts/planning";
@@ -50,6 +54,7 @@ async function snapshot(
   db: Database,
   thread: typeof threads.$inferSelect,
   eventId: string,
+  visitId?: string,
 ) {
   const [event] = await db
     .select()
@@ -109,42 +114,80 @@ async function snapshot(
     .select({
       id: tasks.id,
       kind: tasks.kind,
+      title: tasks.title,
       revision: tasks.revision,
       status: tasks.status,
     })
     .from(tasks)
     .where(eq(tasks.threadId, thread.id))
     .orderBy(tasks.sortOrder, tasks.id);
-  const [visit] = thread.appointmentId
+  const expected = z
+    .object({ expectedFiles: z.number() })
+    .safeParse(event.payload);
+  if (
+    event.inputType === "visit" &&
+    expected.success &&
+    attachments.length !== expected.data.expectedFiles
+  )
+    throw conflict();
+  const appointmentId = visitId ?? thread.appointmentId;
+  const [visit] = appointmentId
     ? await db
         .select({ status: appointments.status, draft: soapNotes.id })
         .from(appointments)
-        .leftJoin(soapNotes, and(
-          eq(soapNotes.appointmentId, appointments.id),
-          eq(soapNotes.practiceId, appointments.practiceId),
-          eq(soapNotes.patientId, appointments.patientId),
-          eq(soapNotes.status, "draft"),
-          isNull(soapNotes.deletedAt),
-        ))
-        .where(and(
-          eq(appointments.id, thread.appointmentId),
-          eq(appointments.practiceId, thread.practiceId),
-          isNull(appointments.deletedAt),
-        ))
+        .leftJoin(
+          soapNotes,
+          and(
+            eq(soapNotes.appointmentId, appointments.id),
+            eq(soapNotes.practiceId, appointments.practiceId),
+            eq(soapNotes.patientId, appointments.patientId),
+            eq(soapNotes.status, "draft"),
+            isNull(soapNotes.deletedAt),
+          ),
+        )
+        .where(
+          and(
+            eq(appointments.id, appointmentId),
+            visitId && thread.patientId
+              ? eq(appointments.patientId, thread.patientId)
+              : undefined,
+            visitId && thread.clientId
+              ? eq(appointments.clientId, thread.clientId)
+              : undefined,
+            eq(appointments.practiceId, thread.practiceId),
+            isNull(appointments.deletedAt),
+          ),
+        )
     : [];
+  if (visitId && (event.inputType !== "visit" || visit?.status !== "in_exam"))
+    throw conflict();
   const dependencies = await db
     .select()
     .from(edges)
     .where(eq(edges.threadId, thread.id))
     .orderBy(edges.taskId, edges.dependsOnTaskId, edges.inputKey);
+  const pending = editableCards(cards);
   return {
     revision: thread.revision,
+    clientId: thread.clientId,
+    patientId: thread.patientId,
     context: {
       clientSelected: !!thread.clientId,
       patientSelected: !!thread.patientId,
       appointmentStatus: visit?.status ?? null,
       hasSoapDraft: !!visit?.draft,
-      cards: editableCards(cards),
+      cards: pending,
+      pendingPatientSearches: pending
+        .filter((card) => card.kind === "patient.find")
+        .map((card) => cards[card.position - 1]!.title),
+      awaitingOwner:
+        !thread.clientId &&
+        !thread.patientId &&
+        pending.some((card) => card.kind === "patient.find") &&
+        !pending.some(
+          (card) =>
+            card.kind === "client.find" || card.kind === "client.create",
+        ),
     },
     language: language.parse(thread.language),
     event,
@@ -157,6 +200,11 @@ async function snapshot(
 export const propose = procedure
   .input(
     message.extend({
+      language: language.optional(),
+      visitIdentity: z
+        .object({ clientId: uuid, patientId: uuid, appointmentId: uuid })
+        .optional(),
+      identifyingVisit: z.boolean().optional(),
       selectedId: uuid.optional(),
       selectedRevision: z.number().int().optional(),
       selectedStatus: z.string().optional(),
@@ -166,9 +214,19 @@ export const propose = procedure
     // Use a short independent read transaction so provider latency holds no row locks.
     const reader = { db: root, practiceId: ctx.practiceId, user: ctx.user };
     const before = await lockedThread(reader, input.threadId, (db, t) =>
-      snapshot(db, t, input.eventId),
+      snapshot(db, t, input.eventId, input.visitIdentity?.appointmentId),
     );
+    const outputLanguage = input.language ?? before.language;
     const { event, attachments, cards } = before;
+    const visit = event.inputType === "visit";
+    if (
+      visit &&
+      (!input.visitIdentity ||
+        input.visitIdentity.patientId !== before.patientId ||
+        input.visitIdentity.clientId !== before.clientId ||
+        input.selectedId)
+    )
+      throw conflict();
     const selected = cards.findIndex((c) => c.id === input.selectedId);
     if (input.selectedId && selected < 0) throw conflict();
     if (
@@ -188,9 +246,15 @@ export const propose = procedure
       unit: "ai_action",
     });
     const modelId = assistantModel(configuredModelId(), files.length > 0);
-    const context = { ...before.context, selected: selected + 1 || null };
+    const context = {
+      ...before.context,
+      selected: selected + 1 || null,
+      visit,
+      documentsOnly: files.length > 0 && !event.content?.trim(),
+      identifyingVisit: !visit && !!input.identifyingVisit,
+    };
     const requestId = randomUUID();
-    const abortSignal = AbortSignal.timeout(60000);
+    const abortSignal = AbortSignal.timeout(files.length ? 120000 : 60000);
     // Only pass reviewed enum values back. Never turn draft text or file contents into instructions.
     let review: ReturnType<typeof planFeedback> | undefined;
     const { value: plan, usage } = await reviewGeneration(
@@ -199,7 +263,7 @@ export const propose = procedure
         generateText({
           model: configuredModel(modelId),
           output: Output.object({ schema: proposedPlanSchema }),
-          system: planningPrompt(before.language, retry),
+          system: planningPrompt(outputLanguage, retry),
           messages: [
             {
               role: "user",
@@ -236,24 +300,49 @@ export const propose = procedure
           "tasks",
           event.content ?? "",
           plan.changes.length
-            ? plan.changes.map(({ action, kind, title, evidence, searchQueries }) => ({
-                action,
-                kind,
-                title,
-                searchQueries,
-                evidence,
-              }))
+            ? plan.changes.map(
+                ({
+                  action,
+                  kind,
+                  title,
+                  evidence,
+                  searchQueries,
+                  uncertainty,
+                  document,
+                  registration,
+                  booking,
+                }) => ({
+                  document,
+                  registration,
+                  booking,
+                  reply: plan.reply,
+                  uncertainty,
+                  action,
+                  kind,
+                  title,
+                  searchQueries,
+                  evidence,
+                }),
+              )
             : [{ reply: plan.reply }],
           abortSignal,
           files,
           context,
+          outputLanguage,
         );
         review = planFeedback(plan.changes, audit.supported);
         return audit;
       },
-    ).catch(error=>{
-      if(error instanceof EvidenceConflict || error instanceof TranscriptEvidenceError){
-        throw new TRPCError({code:"BAD_REQUEST",message:"Cannot verify this plan. Clarify the requested actions and sources."});
+    ).catch((error) => {
+      if (
+        error instanceof EvidenceConflict ||
+        error instanceof TranscriptEvidenceError
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "Cannot verify this plan. Clarify the requested actions and sources.",
+        });
       }
       throw error;
     });
@@ -272,7 +361,12 @@ export const propose = procedure
       textLength: event.content?.length ?? 0,
     });
     return lockedThread(ctx, input.threadId, async (db, t) => {
-      const now = await snapshot(db, t, event.id);
+      const now = await snapshot(
+        db,
+        t,
+        event.id,
+        input.visitIdentity?.appointmentId,
+      );
       if (JSON.stringify(now) !== JSON.stringify(before)) throw conflict();
       const common = { practiceId: ctx.practiceId, threadId: t.id };
       const sequence = await nextSequence(db, t.id);
@@ -300,9 +394,19 @@ export const propose = procedure
             ...common,
             createdBy: ctx.user.id,
             originEventId: event.id,
+            ...(input.visitIdentity &&
+            [
+              "soap.prepare",
+              "soap.update",
+              "prescription.create",
+              "document.attach",
+              "laboratory.import",
+            ].includes(change.kind)
+              ? input.visitIdentity
+              : {}),
             kind: change.kind,
             title: change.title,
-            input: { evidence: change.evidence, searchQueries: change.searchQueries },
+            input: taskInput.parse(change),
             validation: {
               uncertainty: change.uncertainty,
               identityReviewRequired: change.identityReviewRequired,
@@ -336,7 +440,11 @@ export const propose = procedure
       await connectTasks(db, t, added);
       const [saved] = await db
         .update(threads)
-        .set({ updatedAt: new Date(), revision: sql`${threads.revision}+1` })
+        .set({
+          language: outputLanguage,
+          updatedAt: new Date(),
+          revision: sql`${threads.revision}+1`,
+        })
         .where(eq(threads.id, t.id))
         .returning({ revision: threads.revision });
       return {

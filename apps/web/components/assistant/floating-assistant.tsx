@@ -15,10 +15,14 @@ export function FloatingAssistant() {
   return (
     <Link
       href="/assistant"
-      className="fixed bottom-4 right-4 z-40 inline-flex min-h-14 items-center gap-2 rounded-full bg-primary px-4 font-medium text-primary-foreground shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary print:hidden"
+      aria-label={t("launcherLabel")}
+      title={t("launcherLabel")}
+      className={
+        (path.startsWith("/records/new-soap/") ? "max-lg:hidden " : "") +
+        "fixed bottom-4 right-4 z-40 inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary font-medium text-primary-foreground shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary print:hidden"
+      }
     >
-      <Sparkles aria-hidden="true" className="h-5 w-5" />
-      {t("launcherLabel")}
+      <Sparkles aria-hidden="true" className="h-6 w-6" />
     </Link>
   );
 }

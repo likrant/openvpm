@@ -1,3 +1,4 @@
+import { visitDurations } from "@/lib/assistant/plan";
 import { useTranslations } from "next-intl";
 import { type useSchedule, localTime } from "./use-schedule";
 import { input } from "./styles";
@@ -45,7 +46,7 @@ export function VisitFields({
               value={s.durationMinutes}
               onChange={(e) => s.changeDuration(Number(e.target.value))}
             >
-              {[15, 30, 45, 60, 90, 120].map((min) => (
+              {visitDurations.map((min) => (
                 <option key={min}>{min}</option>
               ))}
             </select>
