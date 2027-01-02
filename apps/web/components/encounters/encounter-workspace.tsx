@@ -650,6 +650,7 @@ export function EncounterWorkspace({ appointmentId, forPatient, treatmentPlans =
   const billingPanel = (
     <div id="charge-capture" className="scroll-mt-4">
       <ChargeCapture
+        allowIssue={Boolean(forPatient) && activeInvoices.length === 1}
         appointmentId={appointmentId}
         clientId={appointment.clientId}
         patientId={appointment.patientId}
@@ -684,7 +685,7 @@ export function EncounterWorkspace({ appointmentId, forPatient, treatmentPlans =
       <div className="grid min-w-0 gap-4">
         {closeoutPanels}
         {appointment.status === "in_exam" && billingPanel}
-        {appointment.status === "in_exam" && canManageBilling(role) && activeInvoices.length === 1 && (
+        {appointment.status === "in_exam" && canManageBilling(role) && activeInvoices.length === 1 && activeInvoices[0]?.status !== "draft" && (
           <VisitPayment key={activeInvoices[0]!.id} invoiceId={activeInvoices[0]!.id}
             appointmentId={appointmentId} timeZone={taxConfigQuery.data?.timezone} />
         )}
@@ -3885,6 +3886,7 @@ function VisitWorkReconciliation({
 }
 
 function ChargeCapture({
+  allowIssue,
   appointmentId,
   clientId,
   patientId,
@@ -3897,6 +3899,7 @@ function ChargeCapture({
   appointmentId: string;
   clientId: string | null;
   patientId: string | null;
+  allowIssue: boolean;
   lock: ChargeCaptureLock | null;
   activeInvoice: { id: string; status: string } | null;
   invoiceStateReady: boolean;
@@ -3916,6 +3919,7 @@ function ChargeCapture({
   }>;
 }) {
   const tr = useTranslations("encountersAppointmentId");
+  const billing = useTranslations("billing");
   const canManage = lock === null;
   const utils = trpc.useUtils();
   const isOnline = useOnlineStatus();
@@ -4175,7 +4179,18 @@ function ChargeCapture({
     },
     onError: (error) => toast.error(error.message),
   });
-  const isSaving = createInvoice.isPending || updateInvoiceItems.isPending;
+  const issue = trpc.billing.updateInvoiceStatus.useMutation({
+    retry: false,
+    onSettled: async (_, __, { id }) => {
+      await Promise.all([
+        utils.billing.listInvoices.invalidate(),
+        utils.billing.getInvoice.invalidate({ id }),
+        utils.encounters.getCloseout.invalidate({ appointmentId }),
+        utils.billing.arSummary.invalidate(),
+      ]);
+    },
+  });
+  const isSaving = createInvoice.isPending || updateInvoiceItems.isPending || issue.isPending;
   const hasUnsavedCharges =
     chargeItemsFingerprint(items) !== lastSavedItemsFingerprintRef.current;
   useUnsavedChangesGuard(
@@ -4587,6 +4602,20 @@ function ChargeCapture({
                 ? tr("updateVisitInvoice")
                 : tr("createVisitInvoice")}
             </Button>
+            {allowIssue && activeInvoice && activeInvoiceIsDraft && (
+              <>
+                <Button
+                  variant="outline"
+                  disabled={!canManage || !isOnline || isSaving || hasUnsavedCharges ||
+                    loadedInvoiceId !== activeInvoice.id || invoiceDetailQuery.isFetching ||
+                    invoiceDetailQuery.isError || invoiceDetailQuery.data?.status !== "draft"}
+                  onClick={() => issue.mutate({ id: activeInvoice.id, status: "sent" })}
+                >
+                  {billing("markAsSent")}
+                </Button>
+                {issue.error && <p role="alert">{issue.error.message}</p>}
+              </>
+            )}
             <p className="text-xs text-muted-foreground">
               {activeInvoiceIsDraft
                 ? tr("unsourcedProductStockIsRestoredAndRe")
