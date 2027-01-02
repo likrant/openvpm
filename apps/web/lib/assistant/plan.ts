@@ -187,6 +187,38 @@ export function transcriptLines(text: string) {
 
 export class TranscriptEvidenceError extends Error {}
 
+// Stored evidence contains resolved quotations. Reconstruct the model's line
+// references by their exact source spans before rechecking the proposal.
+export function replayCorrection(raw: unknown, text: string) {
+  const change = planSchema.shape.changes.element
+    .strip()
+    .extend({
+      sources: z.array(z.object({ locator: z.unknown() })),
+    })
+    .parse(raw);
+  const { sources, evidence, ...rest } = change;
+  const lines = transcriptLines(text);
+  return {
+    ...rest,
+    target: 1,
+    evidence: evidence.map((entry, i) => {
+      if (entry.file !== null) return entry;
+      const { start, end } = z
+        .object({ start: z.number(), end: z.number() })
+        .parse(sources[i]?.locator);
+      const index = lines.findIndex(
+        (line) =>
+          line.start === start &&
+          line.start + line.text.length === end &&
+          line.text === entry.quote,
+      );
+      if (index < 0)
+        throw new TranscriptEvidenceError("Stale transcript evidence");
+      return { name: entry.name, line: index + 1 };
+    }),
+  };
+}
+
 // Only a user-selected target can be amended. Provider ordinals are hints.
 export function reviewPlan(
   raw: unknown,
