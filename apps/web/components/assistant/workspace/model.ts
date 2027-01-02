@@ -10,7 +10,7 @@ export type Card = Conversation["cards"][number];
 export type Attachment = Api["assistantArtifacts"]["list"][number];
 export type Preview = Api["assistantActions"]["preview"];
 export type Target = Pick<Card, "id" | "revision" | "status" | "title">;
-export type Selection = Target | null;
+export type Selection = Target | { group: Target[]; title: string } | null;
 export const supported: readonly string[] = kinds;
 export const evidence = planSchema.shape.changes.element.shape.evidence;
 export const fields = (value: unknown) =>
@@ -105,6 +105,20 @@ export function cardState(data: Conversation, card: Card) {
 }
 export function correctionTarget(cards: Card[], selection: Selection) {
   if (!selection) return {};
+  if ("group" in selection) {
+    return {
+      selectedGroup: selection.group.map(({ id, revision, status }) => {
+        if (
+          !cards.some(
+            (c) =>
+              c.id === id && c.revision === revision && c.status === status,
+          )
+        )
+          throw Error("Stale target");
+        return { id, revision, status };
+      }),
+    };
+  }
   if (
     !cards.some(
       (c) =>

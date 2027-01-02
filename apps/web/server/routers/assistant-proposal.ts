@@ -113,6 +113,7 @@ async function snapshot(
   const cards = await db
     .select({
       id: tasks.id,
+      originEventId: tasks.originEventId,
       kind: tasks.kind,
       title: tasks.title,
       revision: tasks.revision,
@@ -206,6 +207,17 @@ export const propose = procedure
         .optional(),
       identifyingVisit: z.boolean().optional(),
       selectedId: uuid.optional(),
+      selectedGroup: z
+        .array(
+          z.object({
+            id: uuid,
+            revision: z.number().int(),
+            status: z.string(),
+          }),
+        )
+        .min(2)
+        .max(100)
+        .optional(),
       selectedRevision: z.number().int().optional(),
       selectedStatus: z.string().optional(),
     }),
@@ -225,6 +237,23 @@ export const propose = procedure
         input.visitIdentity.patientId !== before.patientId ||
         input.visitIdentity.clientId !== before.clientId ||
         input.selectedId)
+    )
+      throw conflict();
+    const group = input.selectedGroup?.map(({ id, revision, status }) => {
+      const index = cards.findIndex(
+        (c) => c.id === id && c.revision === revision && c.status === status,
+      );
+      const card = cards[index];
+      if (!card || !card.originEventId || !editableCards([card]).length)
+        throw conflict();
+      return { card, position: index + 1 };
+    });
+    if (
+      group &&
+      (visit ||
+        input.selectedId ||
+        new Set(group.map((x) => x.card.originEventId)).size !== 1 ||
+        new Set(group.map((x) => x.position)).size !== group.length)
     )
       throw conflict();
     const selected = cards.findIndex((c) => c.id === input.selectedId);
@@ -249,6 +278,10 @@ export const propose = procedure
     const context = {
       ...before.context,
       selected: selected + 1 || null,
+      editing: group?.map(({ position, card }) => ({
+        position,
+        title: card.title,
+      })),
       visit,
       documentsOnly: files.length > 0 && !event.content?.trim(),
       identifyingVisit: !visit && !!input.identifyingVisit,
@@ -292,7 +325,7 @@ export const propose = procedure
           { id: event.id, text: event.content ?? "", attachments },
           cards,
           before.dependencies,
-          input.selectedId,
+          group?.map((x) => x.card.id) ?? input.selectedId,
         ),
       (error) => error instanceof TranscriptEvidenceError,
       async (plan) => {
