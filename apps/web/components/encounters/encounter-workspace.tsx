@@ -682,7 +682,7 @@ export function EncounterWorkspace({ appointmentId, forPatient, treatmentPlans =
       return <p role="alert">{tr("unableToLoadThisVisit")}</p>;
     }
     return (
-      <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 [&>*]:min-w-0">
         {closeoutPanels}
         {appointment.status === "in_exam" && billingPanel}
         {appointment.status === "in_exam" && canManageBilling(role) && activeInvoices.length === 1 && activeInvoices[0]?.status !== "draft" && (
