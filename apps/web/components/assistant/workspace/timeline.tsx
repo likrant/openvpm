@@ -1,5 +1,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment } from "react";
+import { editableCards } from "@/lib/assistant/plan";
+import { VisitPanel } from "./visit-panel";
 import { TaskCard } from "./task-card";
 import { Sparkles, Paperclip, Mic, Square, Send, FileText } from "lucide-react";
 import { trpc } from "@/lib/trpc";
@@ -162,6 +164,9 @@ export function Timeline({
                 !card.kind.endsWith(".find"),
             )
           : [];
+        const drafts = editableCards(actions).map(
+          ({ position }) => actions[position - 1]!,
+        );
         const visitPlan =
           actions.length > 0 &&
           events.some(
@@ -207,6 +212,11 @@ export function Timeline({
                 <VisitHeading
                   m={m}
                   patientId={patientId}
+                  appointmentId={
+                    actions.find(
+                      (a) => a.patientId === patientId && a.appointmentId,
+                    )?.appointmentId
+                  }
                   done={actions.filter((a) => a.status === "completed").length}
                   count={actions.length}
                 />
@@ -221,6 +231,21 @@ export function Timeline({
                 </details>
               ) : (
                 <p className="whitespace-pre-wrap">{e.content}</p>
+              )}
+              {drafts.length > 1 && (
+                <button
+                  type="button"
+                  className={jump}
+                  disabled={m.busy}
+                  onClick={() =>
+                    m.select({
+                      group: drafts,
+                      title: m.t("taskOverview", { count: drafts.length }),
+                    })
+                  }
+                >
+                  {m.w("correct")} · {drafts.length}
+                </button>
               )}
               {m.files
                 .filter((f) => f.eventId === e.id)
@@ -267,11 +292,13 @@ export function Timeline({
   );
 }
 function VisitHeading({
+  appointmentId,
   patientId,
   done,
   count,
   m,
 }: {
+  appointmentId?: string | null;
   patientId: string;
   done: number;
   count: number;
@@ -291,6 +318,9 @@ function VisitHeading({
         value={done}
         max={count}
       />
+      {appointmentId && (
+        <VisitPanel appointmentId={appointmentId} patientId={patientId} />
+      )}
     </div>
   );
 }
@@ -309,6 +339,7 @@ export function Composer({
       disabled={m.busy}
       className="relative min-w-0 shrink-0 space-y-2 border-border text-sm lg:border-t lg:p-3 max-lg:rounded-2xl max-lg:border max-lg:bg-card max-lg:p-2 max-lg:shadow-sm max-lg:max-h-[44dvh] max-lg:overflow-y-auto"
     >
+      {c.patientId && <VisitPanel key={c.patientId} patientId={c.patientId} />}
       {c.pendingVisit && (
         <div role="status" className="rounded-lg bg-primary/10 p-2">
           {c.visitReady ? (

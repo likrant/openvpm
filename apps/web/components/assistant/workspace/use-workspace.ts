@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { skipToken } from "@tanstack/react-query";
 import { languageChoices } from "@/lib/assistant/spoken-language";
 import {
@@ -202,9 +203,19 @@ export function useComposer(m: Workspace) {
       .filter((e) => e.eventType === "plan.proposed")
       .map((e) => e.parentEventId),
   );
-  const pendingVisit = timeline.find(
-    (e) => e.inputType === "visit" && !planned.has(e.id),
-  );
+  const pendingVisit = timeline.find((e) => {
+    if (e.inputType !== "visit" || planned.has(e.id)) return false;
+    const expected = z
+      .object({ expectedFiles: z.number() })
+      .safeParse(e.payload);
+    return (
+      !expected.success ||
+      expected.data.expectedFiles ===
+        m.files.filter(
+          (f) => f.eventId === e.id && f.storageStatus === "available",
+        ).length
+    );
+  });
   const { clientId, patientId } = m.query.data?.defaults ?? {};
   const canStage = !pendingVisit && !m.target;
   const limit = canStage ? SCRIBE_TRANSCRIPT_MAX_LENGTH : ASSISTANT_TEXT_MAX;

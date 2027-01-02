@@ -1,3 +1,5 @@
+import { db } from "@openpims/db/client";
+import { withTenant } from "@/lib/tenant-db";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
@@ -11,6 +13,7 @@ import {
   listArtifacts,
   readArtifact,
   reservation,
+  cleanupArtifact,
   reserveArtifact,
 } from "../assistant-artifacts";
 
@@ -29,9 +32,12 @@ const staff = protectedProcedure
 const thread = z.object({ threadId: z.string().uuid() }).strict();
 const item = thread.extend({ id: z.string().uuid() });
 export const assistantArtifactsRouter = createRouter({
-  reserve: staff
-    .input(reservation)
-    .mutation(({ ctx, input }) => reserveArtifact(ctx, input)),
+  reserve: staff.input(reservation).mutation(async ({ ctx, input }) => {
+    // Reclaim expired staging objects even on installations without cron.
+    // Keep storage cleanup independent of the reservation transaction.
+    await withTenant(db, ctx.practiceId, (tx) => cleanupArtifact(tx, ctx));
+    return reserveArtifact(ctx, input);
+  }),
   list: staff
     .input(thread)
     .query(({ ctx, input }) => listArtifacts(ctx, input.threadId)),

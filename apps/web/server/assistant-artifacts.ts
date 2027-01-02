@@ -276,13 +276,17 @@ export function readArtifact(
 
 // Run inside a system transaction. Promotion must take the same artifact row
 // lock and check availability before creating an operation or binding a source.
-export async function cleanupArtifact(db: Database) {
+export async function cleanupArtifact(
+  db: Database,
+  owner?: Pick<Context, "practiceId" | "user">,
+) {
   const [row] = await db
     .select()
     .from(files)
     .where(
       sql`
  ${files.expiresAt} <= now() and ${files.deletedAt} is null
+ ${owner ? sql`and ${files.practiceId}=${owner.practiceId} and ${files.uploadedBy}=${owner.user.id}` : sql``}
  and not exists (
  select 1 from assistant_task_sources s join assistant_tasks t on t.id=s.task_id
  where s.artifact_id=${files.id} and (
