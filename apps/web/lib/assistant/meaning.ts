@@ -42,7 +42,7 @@ export function evidenceParts(files: readonly Original[]) {
     { type: "file" as const, data: f.body, mediaType: f.mimeType },
   ]);
 }
-async function classify<T extends z.ZodObject>(
+export async function classify<T extends z.ZodObject>(
   schema: T,
   system: string,
   data: unknown,

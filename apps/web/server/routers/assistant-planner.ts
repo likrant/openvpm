@@ -21,6 +21,8 @@ import {
   conflict,
   language,
 } from "./assistant-thread";
+import { treatmentPlanAuthoringEnabled } from "@/lib/treatment-plan-authoring/policy";
+import { history } from "./assistant-history";
 import { propose } from "./assistant-proposal";
 
 export const assistantPlannerRouter = createRouter({
@@ -125,6 +127,7 @@ export const assistantPlannerRouter = createRouter({
             patientId: t.patientId,
             appointmentId: t.appointmentId,
           },
+          treatmentPlansEnabled:treatmentPlanAuthoringEnabled(),
           timeline,
           operations,
           cards,
@@ -272,5 +275,6 @@ export const assistantPlannerRouter = createRouter({
         return source;
       }),
     ),
+  history,
   propose,
 });

@@ -34,3 +34,5 @@ Planning and semantic review share taskRules in planning.ts and the same selecti
 The proposed plan uses separate numbered message lines and file quotations. Only resolved evidence is stored. Both representations use planContract in plan.ts.
 
 The semantic reviewer selects fact rules for notes and summaries and action rules for proposed tasks and commands. Both use the same numbered evidence and verdict contract.
+
+- `history.ts` ranks current patient chart entries for read-only questions. Only source records are displayed.
