@@ -11,7 +11,7 @@ const patientPage = readEnglishSource(
 );
 const recordsPage = readEnglishSource("app/(dashboard)/records/page.tsx", "utf8");
 const encounterPage = readEnglishSource(
-  "app/(dashboard)/encounters/[appointmentId]/page.tsx",
+  "components/encounters/encounter-workspace.tsx",
   "utf8",
 );
 

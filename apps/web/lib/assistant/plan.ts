@@ -192,7 +192,7 @@ export function reviewPlan(
   message: { id: string; text: string; attachments: Source[] },
   cards: Card[],
   edges: Edge[],
-  selectedId?: string,
+  selectedId?: string | readonly string[],
 ) {
   const plan = proposedPlanSchema.parse(raw);
   if (
@@ -213,12 +213,14 @@ export function reviewPlan(
     const target =
       change.target === null ? undefined : cards[change.target - 1];
     if (change.action === "add") {
-      if (change.target !== null)
+      if (Array.isArray(selectedId) || change.target !== null)
         throw new TranscriptEvidenceError("Unexpected target");
     } else {
       if (
         !target ||
-        target.id !== selectedId ||
+        !(typeof selectedId === "string"
+          ? target.id === selectedId
+          : selectedId?.includes(target.id)) ||
         target.kind !== change.kind ||
         !editable.has(target.status) ||
         touched.has(target.id)

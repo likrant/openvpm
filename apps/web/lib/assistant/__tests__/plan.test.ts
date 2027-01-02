@@ -125,3 +125,15 @@ it("keeps original positions without presenting finished work as editable", () =
     start,
   ])).toEqual([{ position: 3, kind: start.kind, status: "draft" }]);
 });
+
+it("limits group corrections to distinct selected editable drafts", () => {
+  const cards = [first, {...first,id:randomUUID()}, {...first,id:randomUUID()}];
+  const group = cards.slice(0,2).map(c=>c.id);
+  const review = (second:unknown) => reviewPlan({reply:"",changes:[target,second]},event,cards,[],group);
+  expect(review({...target,target:2}).changes).toHaveLength(2);
+  expect(()=>review(target)).toThrow();
+  expect(()=>review({...target,target:3})).toThrow();
+  expect(()=>review(base)).toThrow();
+  cards[1]!.status="completed";
+  expect(()=>review({...target,target:2})).toThrow();
+});

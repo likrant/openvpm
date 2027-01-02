@@ -4,7 +4,7 @@ import { readEnglishSource } from "@/i18n/read-english-source";
 import { describe, expect, it } from "vitest";
 
 const workspaceSource = readEnglishSource(
-  "app/(dashboard)/encounters/[appointmentId]/page.tsx",
+  "components/encounters/encounter-workspace.tsx",
   "utf8",
 );
 const scheduleSource = readEnglishSource(

@@ -116,7 +116,7 @@ describe("visit vitals units", () => {
 
   it("uses the same units for scheduled and field visits", () => {
     const page = readFileSync(
-      "app/(dashboard)/encounters/[appointmentId]/page.tsx",
+      "components/encounters/encounter-workspace.tsx",
       "utf8",
     );
     const start = page.indexOf("<EncounterVitalsCard");

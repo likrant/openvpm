@@ -186,7 +186,7 @@ describe("encounter closeout database locking", () => {
   it("offers an audited no-charge outcome for saved zero-dollar invoices", () => {
     const pageSource = readEnglishSource(
       new URL(
-        "../../app/(dashboard)/encounters/[appointmentId]/page.tsx",
+        "../../components/encounters/encounter-workspace.tsx",
         import.meta.url,
       ),
       "utf8",
@@ -243,7 +243,7 @@ describe("encounter prescription lifecycle semantics", () => {
 
     const pageSource = readEnglishSource(
       new URL(
-        "../../app/(dashboard)/encounters/[appointmentId]/page.tsx",
+        "../../components/encounters/encounter-workspace.tsx",
         import.meta.url,
       ),
       "utf8",
