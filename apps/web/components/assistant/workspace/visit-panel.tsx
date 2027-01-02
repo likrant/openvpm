@@ -64,7 +64,10 @@ function useVisitReview(visit: Visit) {
   return { linked, appointment, draft, close, finalize, sign, t, canSign };
 }
 
-function VisitReview(visit: Visit) {
+function VisitReview({
+  treatmentPlans,
+  ...visit
+}: Visit & { treatmentPlans?: boolean }) {
   const { linked, appointment, draft, close, finalize, sign, t, canSign } =
     useVisitReview(visit);
   const tr = useTranslations("encountersAppointmentId");
@@ -109,6 +112,7 @@ function VisitReview(visit: Visit) {
         <Encounter
           appointmentId={visit.appointmentId}
           forPatient={visit.patientId}
+          treatmentPlans={!!treatmentPlans}
         />
       )}
     </>
@@ -119,7 +123,67 @@ const History = dynamic(() =>
     (x) => x.PatientHistorySearch,
   ),
 );
-function PatientChart({ patientId }: { patientId: string }) {
+type ChartQuestion = { threadId: string; text: string };
+function HistoryMatches({
+  question,
+  patientId,
+}: {
+  question: ChartQuestion;
+  patientId: string;
+}) {
+  const search = trpc.assistantPlanner.history.useMutation({ retry: false });
+  const t = useTranslations("patientsPatientHistorySearch");
+  const ui = useTranslations("floatingAssistant");
+  const result = search.data;
+  return (
+    <section className="space-y-2 rounded-xl border p-3">
+      <p>{question.text}</p>
+      <button
+        type="button"
+        className={secondary}
+        disabled={search.isPending}
+        onClick={() =>
+          search.mutate({
+            threadId: question.threadId,
+            patientId,
+            question: question.text,
+          })
+        }
+      >
+        {search.isPending
+          ? t("searching")
+          : t("searchMedicalHistory") + " · AI"}
+      </button>
+      {search.error && <p role="alert">{ui("requestError")}</p>}
+      {result && result.patientId === patientId && (
+        <>
+          <p>
+            {t("stateCurrent")} · {result.reviewed} / {result.total}
+          </p>
+          {!result.results.length && <p>{t("noMatchingRecords")}</p>}
+          {result.results.map((item) => (
+            <article key={item.recordType + item.id} className="border-t py-2">
+              <strong>
+                {item.occurredAt} · {item.title}
+              </strong>
+              <p className="whitespace-pre-wrap break-words">{item.summary}</p>
+              <small>{item.authorName}</small>
+            </article>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+function PatientChart({
+  treatmentPlans,
+  patientId,
+  question,
+}: {
+  patientId: string;
+  question?: ChartQuestion;
+  treatmentPlans?: boolean;
+}) {
   const patient = trpc.patients.getById.useQuery({ id: patientId });
   const visits = trpc.appointments.listByPatient.useQuery(
     { patientId, limit: 100 },
@@ -142,19 +206,34 @@ function PatientChart({ patientId }: { patientId: string }) {
             <p>
               {a.startTime.toLocaleString()} · {a.doctorName}
             </p>
-            <VisitPanel patientId={patientId} appointmentId={a.id} />
+            <VisitPanel
+              treatmentPlans={treatmentPlans}
+              patientId={patientId}
+              appointmentId={a.id}
+            />
           </div>
         ))}
+      {question && (
+        <HistoryMatches
+          key={question.text}
+          question={question}
+          patientId={patientId}
+        />
+      )}
       <History patientId={patientId} onSearchModeChange={() => {}} />
     </div>
   );
 }
 export function VisitPanel({
+  treatmentPlans,
+  question,
   appointmentId,
   patientId,
 }: {
   patientId: string;
   appointmentId?: string;
+  question?: ChartQuestion;
+  treatmentPlans?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
@@ -188,9 +267,17 @@ export function VisitPanel({
             </button>
           </div>
           {appointmentId ? (
-            <VisitReview appointmentId={appointmentId} patientId={patientId} />
+            <VisitReview
+              treatmentPlans={treatmentPlans}
+              appointmentId={appointmentId}
+              patientId={patientId}
+            />
           ) : (
-            <PatientChart patientId={patientId} />
+            <PatientChart
+              treatmentPlans={treatmentPlans}
+              patientId={patientId}
+              question={question}
+            />
           )}
         </dialog>
       )}

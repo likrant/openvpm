@@ -319,7 +319,11 @@ function VisitHeading({
         max={count}
       />
       {appointmentId && (
-        <VisitPanel appointmentId={appointmentId} patientId={patientId} />
+        <VisitPanel
+          treatmentPlans={m.query.data?.treatmentPlansEnabled}
+          appointmentId={appointmentId}
+          patientId={patientId}
+        />
       )}
     </div>
   );
@@ -339,7 +343,22 @@ export function Composer({
       disabled={m.busy}
       className="relative min-w-0 shrink-0 space-y-2 border-border text-sm lg:border-t lg:p-3 max-lg:rounded-2xl max-lg:border max-lg:bg-card max-lg:p-2 max-lg:shadow-sm max-lg:max-h-[44dvh] max-lg:overflow-y-auto"
     >
-      {c.patientId && <VisitPanel key={c.patientId} patientId={c.patientId} />}
+      {c.patientId && (
+        <VisitPanel
+          key={c.patientId}
+          treatmentPlans={m.query.data?.treatmentPlansEnabled}
+          patientId={c.patientId}
+          question={
+            !c.recording &&
+            !m.target &&
+            !c.files.length &&
+            c.text.trim() &&
+            c.text.length <= 2000
+              ? { threadId: m.threadId, text: c.text }
+              : undefined
+          }
+        />
+      )}
       {c.pendingVisit && (
         <div role="status" className="rounded-lg bg-primary/10 p-2">
           {c.visitReady ? (

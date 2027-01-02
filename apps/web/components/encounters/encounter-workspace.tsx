@@ -75,6 +75,7 @@ import {
   APPOINTMENT_PATIENT_SEARCH_MAX_LENGTH,
   isAppointmentPatientSearchInputValid,
 } from "@/lib/scheduling/appointment-policy";
+import { PaymentSection } from "@/components/billing/payment-section";
 import { ServicePicker } from "@/components/billing/service-picker";
 import { CapturePhotos } from "@/components/records/capture-photos";
 import { RecordVisitButton } from "@/components/scribe/visit-scribe-panel";
@@ -462,7 +463,31 @@ function EncounterLoading() {
   );
 }
 
-export function EncounterWorkspace({ appointmentId, forPatient }: {
+function VisitPayment({invoiceId, appointmentId, timeZone}: {
+  invoiceId: string;
+  appointmentId: string;
+  timeZone?: string | null;
+}) {
+  const tr = useTranslations("billing");
+  const detail = trpc.billing.getInvoice.useQuery({id: invoiceId}, {refetchOnMount:"always"});
+  const invoice = detail.data;
+  if (detail.isLoading) return <p>{tr("loadingInvoiceDetails")}</p>;
+  if (detail.error || !invoice || invoice.appointmentId !== appointmentId || invoice.isEstimate || invoice.status === "void")
+    return <p role="alert">{tr("failedToLoadInvoiceDetails")}</p>;
+  return <PaymentSection
+    invoiceId={invoiceId}
+    invoicePaidAmount={invoice.paidAmount}
+    invoiceAdjustedAmount={invoice.adjustedAmount}
+    invoiceBalanceDue={invoice.balanceDue}
+    invoiceDueDate={invoice.dueDate}
+    invoiceStatus={invoice.status}
+    billingTimeZone={timeZone}
+    canManageBilling
+  />;
+}
+
+export function EncounterWorkspace({ appointmentId, forPatient, treatmentPlans = true }: {
+  treatmentPlans?: boolean;
   appointmentId: string;
   /** In the assistant, show only the visit controls for the selected patient. */
   forPatient?: string;
@@ -574,7 +599,7 @@ export function EncounterWorkspace({ appointmentId, forPatient }: {
         />
       ) : null}
 
-      {!isAmbulatoryWorkspace &&
+      {treatmentPlans && !isAmbulatoryWorkspace &&
       canRecordVitals(role) &&
       appointment.patientId &&
       appointment.clientId ? (
@@ -659,6 +684,10 @@ export function EncounterWorkspace({ appointmentId, forPatient }: {
       <div className="grid min-w-0 gap-4">
         {closeoutPanels}
         {appointment.status === "in_exam" && billingPanel}
+        {appointment.status === "in_exam" && canManageBilling(role) && activeInvoices.length === 1 && (
+          <VisitPayment key={activeInvoices[0]!.id} invoiceId={activeInvoices[0]!.id}
+            appointmentId={appointmentId} timeZone={taxConfigQuery.data?.timezone} />
+        )}
       </div>
     );
   }
